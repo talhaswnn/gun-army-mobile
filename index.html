@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#18202c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Gun Army Defense</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD -->
+    <header class="top-hud" aria-label="Oyun Durumu">
+      <div class="hud-row">
+        <div class="stat-pill gold-pill" title="Altın">
+          <span class="pill-icon" aria-hidden="true">🪙</span>
+          <span id="hud-gold" class="pill-value">0</span>
+        </div>
+        <div class="stat-pill key-pill" title="Dungeon Anahtarı">
+          <span class="pill-icon" aria-hidden="true">🔑</span>
+          <span id="hud-keys" class="pill-value">0</span>
+        </div>
+        <div class="stat-pill wave-pill" title="Dalga">
+          <span class="pill-label">DALGA</span>
+          <span id="hud-wave" class="pill-value">1</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-speed" class="icon-btn" type="button" aria-label="Oyun hızını değiştir">1x</button>
+          <button id="btn-settings" class="icon-btn" type="button" aria-label="Ayarlar">⚙️</button>
+        </div>
+      </div>
+
+      <div class="base-bar-wrap" aria-label="Üs Canı">
+        <div class="base-bar-meta">
+          <span>🛡️ ÜS SAVUNMASI • <strong id="hud-total-dps">0 DPS</strong></span>
+          <span id="hud-base-hp">100 / 100</span>
+        </div>
+        <div class="progress-track">
+          <div id="hud-base-fill" class="progress-fill base-fill" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div id="boss-bar-wrap" class="boss-bar-wrap hidden" aria-label="Boss Canı">
+        <div class="base-bar-meta">
+          <span id="hud-boss-name">💀 DEV ZOMBİ BOSS</span>
+          <span id="hud-boss-hp">0 / 0</span>
+        </div>
+        <div class="progress-track boss-track">
+          <div id="hud-boss-fill" class="progress-fill boss-fill" style="width: 100%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Upper Half: Live 2D Battle Arena -->
+    <main class="arena-wrap">
+      <canvas id="game-canvas" aria-label="Savaş Alanı"></canvas>
+
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+      <div id="defeat-overlay" class="overlay-card hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
+        <h2 id="defeat-title">Üs Aşıldı!</h2>
+        <p id="defeat-desc">Zombiler barikatı geçti. Kasadan daha güçlü silah çıkarıp tekrar dene.</p>
+        <button id="btn-retry-wave" class="primary-cta" type="button">Dalgayı Tekrar Dene</button>
+      </div>
+    </main>
+
+    <!-- Lower-Middle: Smithing Master Style Main Crate Workbench -->
+    <section class="crate-station" aria-label="Ana Kasa Tezgahı">
+      <!-- Default Bench View -->
+      <div id="bench-default" class="bench-grid">
+        <!-- Left: Crate Level Upgrade (like Anvil Level) -->
+        <div class="bench-side">
+          <div class="side-label">KASA SEVİYESİ</div>
+          <div id="crate-level-badge" class="crate-lv-badge">Sv. 1</div>
+          <div id="crate-odds-hint" class="odds-hint">Epik %5 • Efs %1</div>
+          <button id="btn-upgrade-crate" class="mini-action-btn" type="button">🪙 110 Yükselt</button>
+        </div>
+
+        <!-- Center: Big Tactile Main Crate -->
+        <div class="bench-center">
+          <div class="crate-mode-tabs" role="tablist" aria-label="Kasa Türü">
+            <button id="tab-gold-crate" class="mode-pill active" type="button">🪙 Altın</button>
+            <button id="tab-key-crate" class="mode-pill" type="button">🔑 Boss Kasası</button>
+          </div>
+          <button id="btn-main-crate" class="big-crate-btn" type="button" aria-label="Cephane Kasası Aç">
+            <span class="crate-emoji" aria-hidden="true">📦</span>
+            <span id="main-crate-title" class="crate-title">KASA AÇ</span>
+            <span id="main-crate-cost" class="crate-cost">🪙 35</span>
+          </button>
+        </div>
+
+        <!-- Right: Wave & Auto Controls -->
+        <div class="bench-side">
+          <div class="side-label">DALGA KONTROL</div>
+          <button id="btn-start-wave" class="wave-mini-btn" type="button">⚔️ Başlat</button>
+          <label class="auto-mini-toggle">
+            <input id="chk-auto-wave" type="checkbox" checked />
+            <span>Oto Dalga</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Inline Quick Compare Card (appears right here when a weapon rolls!) -->
+      <div id="roll-compare-card" class="roll-compare-card hidden" aria-live="polite">
+        <div class="roll-header">
+          <span id="roll-rarity-badge" class="rarity-tag">NADİR</span>
+          <strong id="roll-weapon-name">AK-47 Taarruz</strong>
+          <span id="roll-dps-delta" class="dps-delta">+70 DPS ▲</span>
+        </div>
+        <div id="roll-compare-sub" class="roll-sub">84 DPS • Boş Slot #4 hazır</div>
+        <div class="roll-actions">
+          <button id="btn-roll-equip" class="primary-cta roll-btn" type="button">✅ Sahaya Kur</button>
+          <button id="btn-roll-salvage" class="salvage-btn roll-btn" type="button">♻️ Parçala (+45 🪙)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Mobile Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Alt Menü">
+      <button id="nav-arsenal" class="nav-btn" type="button" data-modal="modal-arsenal">
+        <span class="nav-icon" aria-hidden="true">🔫</span>
+        <span class="nav-text">Cephanelik</span>
+        <span id="badge-arsenal" class="nav-badge hidden">0</span>
+      </button>
+      <button id="nav-upgrades" class="nav-btn" type="button" data-modal="modal-upgrades">
+        <span class="nav-icon" aria-hidden="true">⚡</span>
+        <span class="nav-text">Yükselt</span>
+      </button>
+      <button id="nav-dungeon" class="nav-btn" type="button" data-modal="modal-dungeon">
+        <span class="nav-icon" aria-hidden="true">💀</span>
+        <span class="nav-text">Boss Avı</span>
+      </button>
+      <button id="nav-skins" class="nav-btn" type="button" data-modal="modal-skins">
+        <span class="nav-icon" aria-hidden="true">🎨</span>
+        <span class="nav-text">Komutan</span>
+      </button>
+    </nav>
+
+    <!-- Modals Backdrop -->
+    <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+
+    <!-- Modal: Arsenal / Slot Placement -->
+    <section id="modal-arsenal" class="sheet-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-arsenal">
+      <div class="sheet-header">
+        <h2 id="title-arsenal">🔫 Cephanelik</h2>
+        <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div id="slot-context-bar" class="slot-context-bar hidden"></div>
+        <div id="arsenal-list" class="arsenal-list"></div>
+      </div>
+    </section>
+
+    <!-- Modal: Upgrades -->
+    <section id="modal-upgrades" class="sheet-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-upgrades">
+      <div class="sheet-header">
+        <h2 id="title-upgrades">⚡ Üs &amp; Komutan Yükseltmeleri</h2>
+        <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div id="upgrades-list" class="upgrade-list"></div>
+      </div>
+    </section>
+
+    <!-- Modal: Boss Dungeon -->
+    <section id="modal-dungeon" class="sheet-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-dungeon">
+      <div class="sheet-header">
+        <h2 id="title-dungeon">💀 Boss Avı</h2>
+        <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="dungeon-card">
+          <div class="dungeon-badge">CANLI BOSS DALGASI</div>
+          <h3>Kanyon Dev Zombisi</h3>
+          <p>Her <strong>10. dalgada</strong> Büyük Boss gelir ve yenildiğinde garantili <strong>Boss Anahtarı (🔑)</strong> düşürür. Anahtarını ister <strong>Boss Kasası</strong> açmak için, ister ekstra Boss çağırmak için kullanabilirsin.</p>
+          <div class="dungeon-rewards">
+            <span>🎁 Yüksek Altın</span>
+            <span>🔑 +1-2 Anahtar</span>
+            <span>📦 Boss Kasası Anahtarı</span>
+          </div>
+          <button id="btn-summon-boss" class="primary-cta full-width" type="button">
+            🔑 1 Anahtarla Boss Çağır
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal: Commander Skins Preview -->
+    <section id="modal-skins" class="sheet-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-skins">
+      <div class="sheet-header">
+        <h2 id="title-skins">🎨 Komutan Görünümü</h2>
+        <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="info-box">
+          <p><strong>Komutan otomatik çalışır:</strong> Kasadan silah kurduğunda elinde kutuyla koşup yerleştirir, yerdeki altınları ve Boss Sandıklarını senin yerine toplar.</p>
+          <p style="margin-top: 8px; color: #38e8ff;">Faz 2'de buraya kilidi açılabilir Komutan kostümleri (Siber Komutan, Çöl Komandosu, Altın Zırh vb.) ve 7 Modüler Eklenti Atölyesi eklenecek!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal: Settings -->
+    <section id="modal-settings" class="sheet-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-settings">
+      <div class="sheet-header">
+        <h2 id="title-settings">⚙️ Ayarlar</h2>
+        <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="info-box">
+          <p><strong>Oynanış Özeti:</strong></p>
+          <ul>
+            <li>Alttaki büyük <strong>Cephane Kasasına</strong> dokunarak anında silah çıkar; <strong>Kur</strong>, <strong>Birleştir</strong> veya <strong>Parçala</strong>.</li>
+            <li><strong>Kasa Seviyesini</strong> yükselterek Epik, Efsanevi ve Mitik şansını artır.</li>
+            <li>Savaş alanındaki herhangi bir slota dokunarak silahını değiştirebilirsin.</li>
+          </ul>
+        </div>
+        <button id="btn-reset-save" class="danger-btn full-width" type="button">Kaydı Sıfırla</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/main.js?v=6"></script>
+</body>
+</html>

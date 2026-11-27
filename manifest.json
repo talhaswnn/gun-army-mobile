@@ -1,0 +1,10 @@
+{
+  "name": "Gun Army Defense",
+  "short_name": "Gun Army",
+  "description": "2D dikey kuş bakışı mobil silah ordusu ve zombi dalga savunma oyunu",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#11161f",
+  "theme_color": "#18202c"
+}
