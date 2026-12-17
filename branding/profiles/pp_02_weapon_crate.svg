@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <radialGradient id="amberBg" cx="50%" cy="48%" r="64%">
+      <stop offset="0%" stop-color="#e39229"/>
+      <stop offset="52%" stop-color="#9c4816"/>
+      <stop offset="86%" stop-color="#4d1f0d"/>
+      <stop offset="100%" stop-color="#220e07"/>
+    </radialGradient>
+
+    <radialGradient id="edgeVignette" cx="50%" cy="50%" r="54%">
+      <stop offset="68%" stop-color="#140905" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#140905" stop-opacity="0.58"/>
+    </radialGradient>
+
+    <clipPath id="fullClip">
+      <rect width="1080" height="1080"/>
+    </clipPath>
+
+    <linearGradient id="woodMain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a66430"/>
+      <stop offset="100%" stop-color="#6b3d1a"/>
+    </linearGradient>
+
+    <linearGradient id="woodDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c4720"/>
+      <stop offset="100%" stop-color="#4a260e"/>
+    </linearGradient>
+
+    <linearGradient id="ironPlate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#515862"/>
+      <stop offset="50%" stop-color="#31373e"/>
+      <stop offset="100%" stop-color="#1e2226"/>
+    </linearGradient>
+
+    <linearGradient id="goldClasp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe585"/>
+      <stop offset="50%" stop-color="#e6a832"/>
+      <stop offset="100%" stop-color="#9e6814"/>
+    </linearGradient>
+
+    <linearGradient id="beamGrad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#fff9db" stop-opacity="0.98"/>
+      <stop offset="50%" stop-color="#ffd24d" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#f79f1f" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Warm Desert Amber Backdrop -->
+  <rect width="1080" height="1080" fill="url(#amberBg)"/>
+
+  <!-- Geometric Crisp Comic Sunburst Rays -->
+  <g clip-path="url(#fullClip)" fill="#ffca4f" opacity="0.14">
+    <polygon points="540,540 460,-120 620,-120"/>
+    <polygon points="540,540 770,-120 980,-40"/>
+    <polygon points="540,540 1160,110 1200,320"/>
+    <polygon points="540,540 1200,520 1180,720"/>
+    <polygon points="540,540 1100,980 920,1180"/>
+    <polygon points="540,540 640,1200 440,1200"/>
+    <polygon points="540,540 160,1180 -40,980"/>
+    <polygon points="540,540 -120,720 -120,520"/>
+    <polygon points="540,540 -120,320 -60,110"/>
+    <polygon points="540,540 100,-40 310,-120"/>
+  </g>
+
+  <!-- Smooth Radial Edge Vignette (Seamless in Square AND Circle!) -->
+  <rect width="1080" height="1080" fill="url(#edgeVignette)"/>
+
+  <!-- Hard Ground Contact Shadow -->
+  <ellipse cx="540" cy="862" rx="284" ry="42" fill="#140905" opacity="0.68"/>
+
+  <!-- Open Back Lid Flipped Up Behind Crate Mouth (Clean symmetrical dark wood lid peeking behind rim, no ghosting) -->
+  <g transform="translate(0, 26)">
+    <path d="M278,480 L306,406 C312,392 324,386 340,386 L740,386 C756,386 768,392 774,406 L802,480 Z"
+          fill="url(#woodDark)" stroke="#140d08" stroke-width="14" stroke-linejoin="round"/>
+    <!-- Dark Interior Recess Cavity -->
+    <polygon points="300,476 322,418 758,418 780,476" fill="#2a1509"/>
+    <!-- Iron Hinge Straps on Open Lid -->
+    <polygon points="278,480 306,406 364,406 346,480" fill="url(#ironPlate)" stroke="#140d08" stroke-width="11" stroke-linejoin="round"/>
+    <polygon points="802,480 774,406 716,406 734,480" fill="url(#ironPlate)" stroke="#140d08" stroke-width="11" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Sharp Geometric Cel-Shaded Golden Light Beams Shooting Out of Crate -->
+  <g>
+    <polygon points="314,504 214,162 424,116 492,504" fill="url(#beamGrad)" opacity="0.80"/>
+    <polygon points="434,504 446,98 648,98 638,504" fill="url(#beamGrad)" opacity="0.96"/>
+    <polygon points="586,504 686,120 866,180 756,504" fill="url(#beamGrad)" opacity="0.80"/>
+  </g>
+
+  <!-- Rising Bold Tactical Assault Rifle Floating Cleanly Above the Open Crate -->
+  <g transform="translate(534, 304) rotate(-17) scale(1.13)">
+    <!-- Crisp Silhouette Backing Shadow (matching exact gun shape) -->
+    <g transform="translate(6, 10)" opacity="0.26" fill="#2e1506">
+      <polygon points="-206,-22 -128,-22 -128,22 -206,38"/>
+      <rect x="-128" y="-30" width="154" height="58" rx="6"/>
+      <path d="M-24,26 L16,26 L30,86 L-12,92 Z"/>
+      <polygon points="-108,26 -78,26 -90,78 -118,74"/>
+      <rect x="26" y="-24" width="96" height="40" rx="5"/>
+      <rect x="122" y="-16" width="84" height="16" rx="2"/>
+      <polygon points="184,-34 198,-34 198,-14 176,-14"/>
+      <rect x="-98" y="-42" width="110" height="12" rx="3"/>
+    </g>
+
+    <!-- Crisp Rifle Illustration (Clean Vector Ink Outlines) -->
+    <g stroke="#140d08" stroke-width="9" stroke-linejoin="round">
+      <!-- Wooden Buttstock -->
+      <polygon points="-206,-22 -126,-22 -126,22 -206,40" fill="#9c5523"/>
+      <polygon points="-206,-22 -184,-22 -184,35 -206,40" fill="#3a4047"/>
+      <!-- Curved Brass Magazine -->
+      <path d="M-22,26 L18,26 L32,88 L-10,94 Z" fill="url(#goldClasp)"/>
+      <line x1="-11" y1="54" x2="21" y2="52" stroke="#140d08" stroke-width="5"/>
+      <!-- Pistol Grip -->
+      <polygon points="-110,26 -78,26 -92,80 -122,74" fill="#292d33"/>
+      <!-- Receiver Body -->
+      <rect x="-128" y="-30" width="156" height="58" rx="6" fill="#343a42"/>
+      <rect x="-112" y="-16" width="118" height="14" rx="3" fill="#5e6773" stroke="none"/>
+      <!-- Top Sight Rail -->
+      <rect x="-98" y="-43" width="108" height="13" rx="3" fill="#25292e"/>
+      <!-- Wooden Handguard -->
+      <rect x="26" y="-24" width="98" height="42" rx="6" fill="#a85c26"/>
+      <line x1="42" y1="-4" x2="108" y2="-4" stroke="#5c2d0e" stroke-width="6" stroke-linecap="round"/>
+      <!-- Steel Barrel & Front Sight -->
+      <rect x="124" y="-16" width="84" height="17" rx="2" fill="#464e57"/>
+      <polygon points="184,-36 198,-36 198,-14 176,-14" fill="#343a42"/>
+    </g>
+  </g>
+
+  <!-- Crisp 4-Point Geometric Sparkles (Clear breathing room around muzzle) -->
+  <g fill="#fff8d6" stroke="#140d08" stroke-width="5.5" stroke-linejoin="round">
+    <path d="M268,284 L280,250 L292,284 L326,296 L292,308 L280,342 L268,308 L234,296 Z"/>
+    <path d="M812,260 L822,232 L832,260 L860,270 L832,280 L822,308 L812,280 L784,270 Z"/>
+    <path d="M686,154 L693,134 L700,154 L720,161 L700,168 L693,188 L686,168 L666,161 Z"/>
+  </g>
+
+  <!-- Main Front Wooden Military Weapon Crate Body -->
+  <g transform="translate(0, 26)">
+    <!-- Glowing Interior Rim -->
+    <polygon points="274,474 806,474 786,512 294,512" fill="#ffe994" stroke="#140d08" stroke-width="12" stroke-linejoin="round"/>
+
+    <!-- Crate Main Front Wall -->
+    <rect x="266" y="498" width="548" height="320" rx="18"
+          fill="url(#woodMain)" stroke="#140d08" stroke-width="14"/>
+
+    <!-- Plank Horizontal Grooves -->
+    <line x1="274" y1="604" x2="806" y2="604" stroke="#3b200d" stroke-width="9"/>
+    <line x1="274" y1="612" x2="806" y2="612" stroke="#c27f44" stroke-width="4" opacity="0.5"/>
+    <line x1="274" y1="712" x2="806" y2="712" stroke="#3b200d" stroke-width="9"/>
+    <line x1="274" y1="720" x2="806" y2="720" stroke="#c27f44" stroke-width="4" opacity="0.5"/>
+
+    <!-- Subtle Flat Wood Grain Notches -->
+    <g stroke="#542e12" stroke-width="5" stroke-linecap="round" opacity="0.55">
+      <line x1="364" y1="548" x2="438" y2="548"/>
+      <line x1="652" y1="564" x2="716" y2="564"/>
+      <line x1="378" y1="660" x2="424" y2="660"/>
+      <line x1="646" y1="766" x2="726" y2="766"/>
+    </g>
+
+    <!-- Bottom Hard Cel Shadow Band -->
+    <rect x="274" y="772" width="532" height="38" fill="#2c1608" opacity="0.45"/>
+
+    <!-- Heavy Iron Vertical Side Straps & Corner Reinforcements -->
+    <rect x="266" y="498" width="82" height="320" rx="14" fill="url(#ironPlate)" stroke="#140d08" stroke-width="13"/>
+    <rect x="732" y="498" width="82" height="320" rx="14" fill="url(#ironPlate)" stroke="#140d08" stroke-width="13"/>
+
+    <!-- Top & Bottom Steel Lip Strips -->
+    <rect x="266" y="498" width="548" height="38" rx="8" fill="url(#ironPlate)" stroke="#140d08" stroke-width="12"/>
+    <rect x="266" y="782" width="548" height="36" rx="8" fill="url(#ironPlate)" stroke="#140d08" stroke-width="12"/>
+
+    <!-- Corner Steel Rivets -->
+    <g fill="#b8c0ca" stroke="#140d08" stroke-width="5">
+      <circle cx="307" cy="566" r="10"/>
+      <circle cx="307" cy="658" r="10"/>
+      <circle cx="307" cy="750" r="10"/>
+      <circle cx="773" cy="566" r="10"/>
+      <circle cx="773" cy="658" r="10"/>
+      <circle cx="773" cy="750" r="10"/>
+    </g>
+
+    <!-- Painted Military Stencil Star on Crate Wood -->
+    <polygon points="540,624 558,662 600,668 570,697 577,739 540,719 503,739 510,697 480,668 522,662"
+             fill="#f7d88b" fill-opacity="0.92" stroke="#3b200d" stroke-width="6" stroke-linejoin="round"/>
+
+    <!-- Heavy Forged Brass Center Clasp / Lock -->
+    <rect x="488" y="482" width="104" height="114" rx="14"
+          fill="url(#goldClasp)" stroke="#140d08" stroke-width="12"/>
+    <rect x="514" y="512" width="52" height="30" rx="6"
+          fill="#261c10" stroke="#140d08" stroke-width="6"/>
+    <!-- Keyhole -->
+    <circle cx="540" cy="562" r="11" fill="#1a120a"/>
+    <rect x="535" y="566" width="10" height="16" rx="2" fill="#1a120a"/>
+    <!-- Crisp Specular Highlight on Clasp -->
+    <line x1="504" y1="498" x2="576" y2="498" stroke="#fff6cf" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

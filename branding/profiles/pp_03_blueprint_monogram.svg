@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <pattern id="bpGrid" width="45" height="45" patternUnits="userSpaceOnUse">
+      <path d="M 45 0 L 0 0 0 45" fill="none" stroke="#dbe6cc" stroke-opacity="0.065" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="bpGridMajor" width="180" height="180" patternUnits="userSpaceOnUse">
+      <path d="M 180 0 L 0 0 0 180" fill="none" stroke="#dbe6cc" stroke-opacity="0.11" stroke-width="2"/>
+    </pattern>
+    <radialGradient id="oliveBg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#1e261d"/>
+      <stop offset="65%" stop-color="#131813"/>
+      <stop offset="100%" stop-color="#0a0d0a"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Matte Tactical Olive-Black Backdrop -->
+  <rect width="1080" height="1080" fill="url(#oliveBg)"/>
+  <rect width="1080" height="1080" fill="url(#bpGrid)"/>
+  <rect width="1080" height="1080" fill="url(#bpGridMajor)"/>
+
+  <!-- Precision Optical Sight Ring (Mathematically 4-way Symmetrical, Circle-Safe) -->
+  <g transform="translate(540, 540)">
+    <!-- Outer fine ring -->
+    <circle r="418" fill="none" stroke="#f2ede0" stroke-opacity="0.18" stroke-width="3"/>
+
+    <!-- Mathematically Symmetrical Calibrated Amber Sight Arcs -->
+    <g fill="none" stroke="#f29b24" stroke-opacity="0.92" stroke-width="8.5" stroke-linecap="butt">
+      <path d="M 389.85,40.98 A 392,392 0 0 1 304.64,246.69"/><path d="M 284.35,269.83 A 392,392 0 0 1 269.83,284.35"/><path d="M 246.69,304.64 A 392,392 0 0 1 40.98,389.85"/>
+      <path d="M -40.98,389.85 A 392,392 0 0 1 -246.69,304.64"/><path d="M -269.83,284.35 A 392,392 0 0 1 -284.35,269.83"/><path d="M -304.64,246.69 A 392,392 0 0 1 -389.85,40.98"/>
+      <path d="M -389.85,-40.98 A 392,392 0 0 1 -304.64,-246.69"/><path d="M -284.35,-269.83 A 392,392 0 0 1 -269.83,-284.35"/><path d="M -246.69,-304.64 A 392,392 0 0 1 -40.98,-389.85"/>
+      <path d="M 40.98,-389.85 A 392,392 0 0 1 246.69,-304.64"/><path d="M 269.83,-284.35 A 392,392 0 0 1 284.35,-269.83"/><path d="M 304.64,-246.69 A 392,392 0 0 1 389.85,-40.98"/>
+    </g>
+
+    <!-- Inner subtle technical ring -->
+    <circle r="356" fill="none" stroke="#f2ede0" stroke-opacity="0.14" stroke-width="2"/>
+
+    <!-- Cardinal Optical Crosshair Ticks (Centered cleanly in ring gaps!) -->
+    <g stroke="#f29b24" stroke-width="8.5" stroke-linecap="square">
+      <line x1="0" y1="-444" x2="0" y2="-364"/>
+      <line x1="0" y1="364"  x2="0" y2="444"/>
+      <line x1="-444" y1="0" x2="-364" y2="0"/>
+      <line x1="364"  y1="0" x2="444"  y2="0"/>
+    </g>
+
+    <!-- Diagonal Micro Rangefinder Brackets -->
+    <g stroke="#f2ede0" stroke-opacity="0.34" stroke-width="4" fill="none">
+      <path d="M -292,-248 L -292,-292 L -248,-292"/>
+      <path d="M  248,-292 L  292,-292 L  292,-248"/>
+      <path d="M -292, 248 L -292, 292 L -248, 292"/>
+      <path d="M  248, 292 L  292, 292 L  292, 248"/>
+    </g>
+
+    <!-- Top Mini Bullet Emblem -->
+    <g transform="translate(0, -264)">
+      <polygon points="0,-42 20,-12 20,26 -20,26 -20,-12" fill="#f29b24"/>
+      <rect x="-20" y="34" width="40" height="12" fill="#f2ede0"/>
+    </g>
+
+    <!-- Custom Geometric Hand-Built Stencil Monogram "GA" (Optically Centered & Symmetrical) -->
+    <g transform="translate(2, -14)">
+      <!-- LETTER G (Symmetrical top/bottom left chamfers + balanced stencil cuts!) -->
+      <g fill="#f2ede0">
+        <!-- Top Bar + Top-Left 45° Chamfer -->
+        <polygon points="-242,-152 -42,-152 -42,-96 -286,-96 -286,-108"/>
+        <!-- Left Vertical Spine (Clean symmetrical stencil gaps top & bottom) -->
+        <rect x="-286" y="-82" width="64" height="162"/>
+        <!-- Bottom Bar + Bottom-Left 45° Chamfer + Right Hook -->
+        <polygon points="-286,106 -242,148 -42,148 -42,-14 -156,-14 -156,42 -106,42 -106,94 -286,94"/>
+      </g>
+      <!-- Signal Amber Accent inside G's tactical hook -->
+      <rect x="-156" y="-14" width="40" height="56" fill="#f29b24"/>
+
+      <!-- Center Vertical Sight Divider -->
+      <line x1="0" y1="-154" x2="0" y2="150" stroke="#f29b24" stroke-width="6" stroke-dasharray="18 14"/>
+
+      <!-- LETTER A -->
+      <g fill="#f2ede0">
+        <!-- Left Slanted Leg -->
+        <polygon points="122,-152 178,-152 98,148 32,148"/>
+        <!-- Right Slanted Leg (stencil break near apex) -->
+        <polygon points="196,-152 290,148 224,148 164,-52"/>
+        <!-- Crossbar (Signal Amber) -->
+        <polygon points="104,44 214,44 230,96 88,96" fill="#f29b24"/>
+      </g>
+    </g>
+
+    <!-- Clean Minimal Tracked Sub-Label Inside Safe Ring -->
+    <g transform="translate(0, 234)">
+      <line x1="-186" y1="0" x2="-136" y2="0" stroke="#f29b24" stroke-width="5"/>
+      <line x1="136"  y1="0" x2="186"  y2="0" stroke="#f29b24" stroke-width="5"/>
+      <text x="0" y="13" text-anchor="middle"
+            font-family="'Bahnschrift Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif"
+            font-weight="700" font-size="44" letter-spacing="10" fill="#f2ede0">GUN ARMY</text>
+    </g>
+
+    <!-- Micro Technical Coordinate Tag -->
+    <text x="0" y="302" text-anchor="middle"
+          font-family="'Cascadia Mono', 'Consolas', monospace"
+          font-weight="700" font-size="22" letter-spacing="6" fill="#899c85">UNIT // 01</text>
+  </g>
+</svg>
