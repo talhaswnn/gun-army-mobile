@@ -1,6 +1,6 @@
 import { CAMPAIGN_REGIONS_BY_ID, MAX_CRATE_LEVEL } from './data.js?v=138';
 import { GameEngine, getSlotPosition } from './engine.js?v=139';
-import { GameRenderer } from './renderer.js?v=142';
+import { GameRenderer } from './renderer.js?v=143';
 import { loadState, saveState } from './state.js?v=139';
 import { UIController } from './ui.js?v=139';
 

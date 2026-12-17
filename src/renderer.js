@@ -1139,15 +1139,12 @@ export class GameRenderer {
     const hasBiomeArt = Boolean(biomeImg && biomeImg.complete && biomeImg.naturalWidth > 0);
 
     if (hasBiomeArt) {
-      ctx.fillStyle = pal.fallbackBg;
-      ctx.fillRect(-520, -500, WORLD_W + 1040, WORLD_H + 960);
-
       const sc = this.scale || 1;
       const viewLeft = Math.min(0, -this.offsetX / sc);
       const viewRight = Math.max(WORLD_W, (this.viewW - this.offsetX) / sc);
       const viewTop = Math.min(0, -this.offsetY / sc);
-      const artLeft = Math.max(-48, viewLeft);
-      const artRight = Math.min(WORLD_W + 48, viewRight);
+      const artLeft = Math.max(-72, viewLeft);
+      const artRight = Math.min(WORLD_W + 72, viewRight);
       const artTop = Math.max(-80, viewTop);
       const sy = Math.max(0, 160 + artTop * 2);
       const sh = 1272 - sy;
@@ -1157,10 +1154,48 @@ export class GameRenderer {
       const prevQual = ctx.imageSmoothingQuality;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
+
+      if (viewLeft < artLeft || viewRight > artRight) {
+        // Ultra-short/wide viewports (e.g. mobile address bar or embedded preview):
+        // Fill extra side space with rich atmospheric darkened biome texture instead of flat solid bars
+        ctx.fillStyle = '#0d121a';
+        ctx.fillRect(-520, -500, WORLD_W + 1040, WORLD_H + 960);
+
+        const spanW = (viewRight - viewLeft) + 4;
+        const coverH = Math.max(drawH, spanW * (1112 / 780));
+        const coverY = artTop + (drawH - coverH) * 0.5;
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(biomeImg, 120, 160, 780, 1112, viewLeft - 2, coverY, spanW, coverH);
+        ctx.restore();
+
+        // Dark framing edge gradients flanking the main battleground plate
+        const fadeL = ctx.createLinearGradient(artLeft - 42, 0, artLeft, 0);
+        fadeL.addColorStop(0, 'rgba(9, 13, 20, 0.72)');
+        fadeL.addColorStop(1, 'rgba(9, 13, 20, 0.36)');
+        ctx.fillStyle = fadeL;
+        ctx.fillRect(viewLeft - 2, artTop - 2, artLeft - viewLeft + 2, drawH + 4);
+
+        const fadeR = ctx.createLinearGradient(artRight, 0, artRight + 42, 0);
+        fadeR.addColorStop(0, 'rgba(9, 13, 20, 0.36)');
+        fadeR.addColorStop(1, 'rgba(9, 13, 20, 0.72)');
+        ctx.fillStyle = fadeR;
+        ctx.fillRect(artRight, artTop - 2, viewRight - artRight + 2, drawH + 4);
+      } else {
+        ctx.fillStyle = pal.fallbackBg;
+        ctx.fillRect(-520, -500, WORLD_W + 1040, WORLD_H + 960);
+      }
+
       // Expand left & right shoulders cleanly to frame edge (zero mirror artifacts!), keeping road fixed to lane
       ctx.drawImage(biomeImg, 120, sy, 232, sh, artLeft, artTop, ROAD_LEFT - artLeft + 0.6, drawH);
       ctx.drawImage(biomeImg, 668, sy, 232, sh, ROAD_RIGHT - 0.6, artTop, artRight - ROAD_RIGHT + 0.6, drawH);
       ctx.drawImage(biomeImg, 352, sy, 316, sh, ROAD_LEFT, artTop, ROAD_RIGHT - ROAD_LEFT, drawH);
+
+      if (viewLeft < artLeft || viewRight > artRight) {
+        ctx.fillStyle = '#0e1116';
+        ctx.fillRect(artLeft - 1.5, artTop - 2, 2.5, drawH + 4);
+        ctx.fillRect(artRight - 1, artTop - 2, 2.5, drawH + 4);
+      }
       ctx.imageSmoothingEnabled = prevSmooth;
       if (prevQual) ctx.imageSmoothingQuality = prevQual;
     } else {

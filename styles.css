@@ -12550,3 +12550,187 @@ input:focus-visible {
     font-size: 11.5px;
   }
 }
+
+/* Height-Responsive Compact Chrome (Mobile Browser Address Bar & Embedded Preview) */
+@media (max-height: 760px) {
+  :root[data-theme="arcade"] .hud-row {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  :root[data-theme="arcade"] .stat-pill,
+  :root[data-theme="arcade"] .wave-pill {
+    height: 26px;
+    font-size: 12px;
+  }
+
+  :root[data-theme="arcade"] .stat-pill {
+    padding: 0 5.5px 0 2.5px;
+    gap: 3px;
+  }
+
+  :root[data-theme="arcade"] .wave-pill {
+    padding: 0 7px;
+  }
+
+  :root[data-theme="arcade"] .pill-badge,
+  :root[data-theme="arcade"] .hud-svg-icon.ico-arcade,
+  :root[data-theme="arcade"] .hud-coin-svg.ico-arcade {
+    width: 20px;
+    height: 20px;
+  }
+
+  :root[data-theme="arcade"] .pill-label {
+    font-size: 11.5px;
+  }
+
+  :root[data-theme="arcade"] .icon-btn {
+    min-width: 26px;
+    width: 26px;
+    height: 26px;
+  }
+
+  :root[data-theme="arcade"] .icon-btn .btn-svg.ico-arcade {
+    width: 19px;
+    height: 19px;
+  }
+
+  :root[data-theme="arcade"] .icon-btn#btn-speed {
+    font-size: 12px;
+  }
+
+  :root[data-theme="arcade"] .base-bar-wrap {
+    padding: 3px 6px 3.5px;
+    gap: 2px;
+  }
+
+  :root[data-theme="arcade"] .barricade-bar-wrap {
+    padding: 2px 6px 3.5px;
+    gap: 2px;
+  }
+
+  :root[data-theme="arcade"] .crate-station {
+    padding: 4px 4px 0;
+  }
+
+  :root[data-theme="arcade"] .bench-grid {
+    padding: 5px 6px;
+    gap: 8px;
+  }
+
+  :root[data-theme="arcade"] .crate-lv-module,
+  :root[data-theme="arcade"] .crate-lv-module.ready-glow,
+  :root[data-theme="arcade"] .crate-lv-module.upgrading {
+    padding: 4px 5px;
+  }
+
+  :root[data-theme="arcade"] .armory-svg.ico-arcade,
+  :root[data-theme="arcade"] .armory-svg.bench-crate-evo-svg {
+    width: 62px;
+    height: 50px;
+  }
+
+  :root[data-theme="arcade"] .crate-lv-module.upgrading .armory-svg.bench-crate-evo-svg {
+    width: 58px;
+    height: 46px;
+  }
+
+  :root[data-theme="arcade"] .big-crate-btn {
+    min-height: 52px;
+    padding: 4px 10px;
+  }
+
+  :root[data-theme="arcade"] .crate-bone-svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  :root[data-theme="arcade"] .crate-count {
+    font-size: 17px;
+  }
+
+  :root[data-theme="arcade"] .bench-side {
+    gap: 4px;
+  }
+
+  :root[data-theme="arcade"] .wave-console-btn {
+    min-height: 54px;
+    padding: 4px 5px 6px;
+  }
+
+  :root[data-theme="arcade"] .wave-console-btn.is-ready .wave-kicker,
+  :root[data-theme="arcade"] .wave-console-btn.is-boss-ready .wave-kicker,
+  :root[data-theme="arcade"] .wave-console-btn.is-combat .wave-kicker {
+    font-size: 11.5px;
+  }
+
+  :root[data-theme="arcade"] .wave-console-btn.is-ready .wave-main-label,
+  :root[data-theme="arcade"] .wave-console-btn.is-boss-ready .wave-main-label {
+    font-size: 17.5px;
+  }
+
+  :root[data-theme="arcade"] .wave-console-btn.is-combat .wave-main-label {
+    font-size: 14.5px;
+  }
+
+  :root[data-theme="arcade"] .nav-btn {
+    padding: 3.5px 2px 4.5px;
+    gap: 1px;
+  }
+
+  :root[data-theme="arcade"] .nav-svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  :root[data-theme="arcade"] .nav-text {
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 660px) {
+  :root[data-theme="arcade"] .base-bar-meta,
+  :root[data-theme="arcade"] .region-hud-strip,
+  :root[data-theme="arcade"] .barricade-bar-meta {
+    font-size: 10px;
+  }
+
+  :root[data-theme="arcade"] .armory-svg.ico-arcade,
+  :root[data-theme="arcade"] .armory-svg.bench-crate-evo-svg {
+    width: 52px;
+    height: 42px;
+  }
+
+  :root[data-theme="arcade"] .crate-lv-module.upgrading .armory-svg.bench-crate-evo-svg {
+    width: 48px;
+    height: 39px;
+  }
+
+  :root[data-theme="arcade"] .big-crate-btn {
+    min-height: 44px;
+    padding: 3px 8px;
+  }
+
+  :root[data-theme="arcade"] .wave-console-btn {
+    min-height: 46px;
+    padding: 3px 5px 5px;
+  }
+
+  :root[data-theme="arcade"] .wave-console-btn.is-ready .wave-main-label,
+  :root[data-theme="arcade"] .wave-console-btn.is-boss-ready .wave-main-label {
+    font-size: 15.5px;
+  }
+
+  :root[data-theme="arcade"] .nav-btn {
+    padding: 2.5px 2px 3.5px;
+  }
+
+  :root[data-theme="arcade"] .nav-svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  :root[data-theme="arcade"] .nav-text {
+    font-size: 10.5px;
+  }
+}
