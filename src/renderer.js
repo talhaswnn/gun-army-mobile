@@ -1,5 +1,5 @@
-import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getRegionProgressForWave, getWeaponAttachmentState, RARITIES, WEAPONS_BY_ID, WORKSHOP_BY_ID } from './data.js?v=138';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=139';
+import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, RARITIES, WEAPONS_BY_ID } from './data.js?v=147';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=147';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=132';
 import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=138';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=134';
@@ -1977,10 +1977,9 @@ export class GameRenderer {
       ctx.fillText(lvLabel, pos.x, pos.y + padHalf + 2.0);
       ctx.restore();
 
-      // Subtle restrained Atölye attachment pip tucked onto outer top corner
-      const attState = getWeaponAttachmentState(engine.state.workshop, slot.weaponId);
-      const attDef = attState ? WORKSHOP_BY_ID[attState.id] : null;
-      if (attDef) {
+      // Subtle gold specialization indicator tucked onto outer top corner when any Sv.10/20/25 perk is active
+      const activeSpecs = getActiveWeaponSpecs(slot.weaponId, slot.level, engine.state.weaponSpecs);
+      if (activeSpecs.length > 0) {
         const pipOff = padHalf - 7.5;
         const gx = pos.x + (slot.side === 'left' ? -pipOff : pipOff);
         const gy = pos.y - pipOff;
@@ -1989,7 +1988,7 @@ export class GameRenderer {
         ctx.beginPath();
         ctx.arc(gx, gy, 3.3, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = attState.isSpecial ? '#f2c849' : '#c8c4b6';
+        ctx.fillStyle = activeSpecs.length >= 3 ? '#4ade80' : '#f2c849';
         ctx.beginPath();
         ctx.arc(gx, gy, 2.0, 0, Math.PI * 2);
         ctx.fill();

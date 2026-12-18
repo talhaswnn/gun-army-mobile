@@ -1,4 +1,5 @@
 import {
+  AUTO_CRATE_UNLOCK_LEVEL,
   BESTIARY_BY_ID,
   BESTIARY_ENTRIES,
   CAMPAIGN_REGIONS,
@@ -15,6 +16,7 @@ import {
   formatGearStatSummary,
   formatMissionRewardLabel,
   getActiveMissionState,
+  getActiveWeaponSpecs,
   getBossHuntCoreDropCount,
   getCommanderBarricadeShotDamage,
   getCommanderRankCost,
@@ -29,35 +31,34 @@ import {
   getPowerReadinessState,
   getRecommendedWaveDps,
   getRegionProgressForWave,
-  getSpecialAttachmentName,
-  getSpecialCount,
-  getSpecialCraftCost,
   getSummonedBossPreview,
+  getTotalActiveWeaponSpecCount,
+  getTotalUnlockedWeaponSpecSlots,
+  getTotalUnpickedWeaponSpecCount,
   getUnclaimedBestiaryCount,
-  getWeaponAttachmentState,
+  getUnpickedWeaponSpecCount,
   getWeaponDps,
   getWeaponMilestoneMultiplier,
   getWeaponSalvageValue,
   getWeaponUpgradeRequirement,
-  getWorkshopEffectSummary,
-  getWorkshopUpgradeCost,
+  isAutoCrateUnlocked,
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
   MAX_GEAR_LEVEL,
-  MAX_SPECIAL_RANK,
   MAX_WEAPON_LEVEL,
-  MAX_WORKSHOP_LEVEL,
   ONBOARDING_MISSIONS,
   RARITIES,
   RARITY_ORDER,
   RARITY_UNLOCK_CRATE_LEVEL,
   rollWeaponByWeights,
+  sanitizeAutoCrateMulti,
   WEAPON_SHORT_LABELS,
+  WEAPON_SPEC_TIER_META,
+  WEAPON_SPEC_TIERS,
+  WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-  WORKSHOP_ATTACHMENTS,
-  WORKSHOP_BY_ID,
-} from './data.js?v=138';
+} from './data.js?v=147';
 import { sound } from './sound.js?v=136';
 import {
   clearSave,
@@ -65,7 +66,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=139';
+} from './state.js?v=147';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=132';
 import {
   createArcadeAttachmentSvg,
@@ -404,10 +405,8 @@ export class UIController {
     this.activeSlotIndex = null;
     this.quickWeaponSlotIndex = null;
     this._quickWeaponPrevKey = '';
-    this._qwModKey = '';
     this._arsenalSpotlightTimer = null;
     this.selectedWorkshopWeaponId = 'pistol';
-    this.workshopFilter = 'all';
     this.pendingRoll = null;
     this.isOpeningCrate = false;
     this.crateAnimTimers = [];
@@ -433,10 +432,8 @@ export class UIController {
     this._wsChipMap = new Map();
     this._wsChipOrderKey = '';
     this._wsHeroRefs = null;
-    this._wsCardMap = new Map();
     this._commanderRowMap = new Map();
     this._crateOddsRows = null;
-    this._crateMultiRowMap = new Map();
     this._missionHeroRefs = null;
     this._missionRowMap = new Map();
     this.previewBiomeId = null;
@@ -551,10 +548,11 @@ export class UIController {
     this.elModalCrateProgText = document.getElementById('modal-crate-prog-text');
     this.elModalCrateCostBadge = document.getElementById('modal-crate-cost-badge');
     this.elBtnMainCrate = document.getElementById('btn-main-crate');
-    this.elBtnCrateMulti = document.getElementById('btn-crate-multi');
     this.elBtnCrateAuto = document.getElementById('btn-crate-auto');
+    this.elCrateAutoIcon = document.getElementById('crate-auto-icon');
     this.elCrateAutoDot = document.getElementById('crate-auto-dot');
     this.elCrateAutoLabel = document.getElementById('crate-auto-label');
+    this.elCrateAutoBadge = document.getElementById('crate-auto-badge');
     this.elGunCaseStage = document.getElementById('gun-case-stage');
     this.elCaseSparks = document.getElementById('case-sparks');
     this.elCaseRevealGun = document.getElementById('case-reveal-gun');
@@ -601,7 +599,7 @@ export class UIController {
     this.elQwStatsRow = document.getElementById('qw-stats-row');
     this.elQwDps = document.getElementById('qw-dps');
     this.elQwNextGain = document.getElementById('qw-next-gain');
-    this.elQwModPill = document.getElementById('qw-mod-pill');
+    this.elQwSpecsRow = document.getElementById('qw-specs-row');
     this.elQwCopyRow = document.getElementById('qw-copy-row');
     this.elQwCopyFill = document.getElementById('qw-copy-fill');
     this.elQwCopyText = document.getElementById('qw-copy-text');
@@ -614,7 +612,6 @@ export class UIController {
     this.elWorkshopCoreVal = document.getElementById('workshop-core-val');
     this.elWorkshopWeaponBar = document.getElementById('workshop-weapon-bar');
     this.elWorkshopSelectedHero = document.getElementById('workshop-selected-hero');
-    this.elWorkshopFilterBtns = Array.from(document.querySelectorAll('#workshop-filter-bar .ws-filter-btn'));
     this.elWorkshopList = document.getElementById('workshop-list');
     this.elCmdHeaderRank = document.getElementById('cmd-header-rank');
     this.elCmdProfileStage = document.getElementById('cmd-profile-stage');
@@ -629,14 +626,14 @@ export class UIController {
     this.elBtnSummonBoss = document.getElementById('btn-summon-boss');
     this.elBtnSummonBossText = document.getElementById('btn-summon-boss-text');
     this.elBtnResetSave = document.getElementById('btn-reset-save');
-    this.elModalMultiCrateLv = document.getElementById('modal-multi-crate-lv');
-    this.elCrateMultiList = document.getElementById('crate-multi-list');
-    this.elModalMultiHint = document.getElementById('modal-multi-hint');
-    this.elBtnMultiOpenCrateLv = document.getElementById('btn-multi-open-crate-lv');
     this.elModalAutoMultiBadge = document.getElementById('modal-auto-multi-badge');
+    this.elCrateAutoTierGrid = document.getElementById('crate-auto-tier-grid');
+    this.elModalAutoTierHint = document.getElementById('modal-auto-tier-hint');
+    this.elAutoRaritySection = document.getElementById('auto-rarity-section');
     this.elCrateAutoRarityGrid = document.getElementById('crate-auto-rarity-grid');
     this.elModalAutoNote = document.getElementById('modal-auto-note');
     this.elBtnStartAutoCrate = document.getElementById('btn-start-auto-crate');
+    this.elBtnAutoGoCrateLv = document.getElementById('btn-auto-go-crate-lv');
     this.elNavModalBtns = Array.from(document.querySelectorAll('.nav-btn[data-modal]'));
 
     this.bindEvents();
@@ -652,7 +649,7 @@ export class UIController {
     const run = () => {
       if (this.activeModalId) return;
       if (this._arsenalCardMap.size === 0) this.renderArsenal();
-      if (this._wsCardMap.size === 0) this.renderWorkshop();
+      if (this._wsChipMap.size === 0) this.renderWorkshop();
     };
     if (typeof window.requestIdleCallback === 'function') {
       window.requestIdleCallback(run, { timeout: 1200 });
@@ -683,12 +680,10 @@ export class UIController {
     for (const refs of this._arsenalCardMap.values()) refs.prevKey = '';
     for (const refs of this._wsChipMap.values()) refs.prevKey = '';
     if (this._wsHeroRefs) this._wsHeroRefs.prevKey = '';
-    for (const refs of this._wsCardMap.values()) refs.prevKey = '';
     for (const refs of this._commanderRowMap.values()) refs.prevKey = '';
     if (this._crateOddsRows) {
       for (const refs of this._crateOddsRows) refs.prevKey = '';
     }
-    for (const refs of this._crateMultiRowMap.values()) refs.prevKey = '';
     if (this._missionHeroRefs) this._missionHeroRefs.prevKey = '';
     for (const refs of this._missionRowMap.values()) refs.prevKey = '';
   }
@@ -792,10 +787,9 @@ export class UIController {
     this.elBtnOpenCrateLv.addEventListener('click', () => this.openModal('modal-crate-level'));
     this.elBtnUpgradeCrate.addEventListener('click', () => this.upgradeCrateLevel());
     this.elBtnMainCrate.addEventListener('click', () => this.rollMainCrate());
-    this.elBtnCrateMulti?.addEventListener('click', () => this.openModal('modal-crate-multi'));
-    this.elBtnMultiOpenCrateLv?.addEventListener('click', () => this.openModal('modal-crate-level'));
     this.elBtnCrateAuto?.addEventListener('click', () => this.onAutoCrateBtnClick());
     this.elBtnStartAutoCrate?.addEventListener('click', () => this.startAutoCrate());
+    this.elBtnAutoGoCrateLv?.addEventListener('click', () => this.openModal('modal-crate-level'));
     this.elBtnWaveFarm?.addEventListener('click', () => {
       if (this.engine.isSummonedBoss) {
         this.showToast('⚠️ Boss Avı sırasında dalga değiştirilemez!');
@@ -903,12 +897,10 @@ export class UIController {
     });
     this.elBtnQwOpenWorkshop?.addEventListener('click', () => {
       const slot = this.quickWeaponSlotIndex !== null ? this.state.slots[this.quickWeaponSlotIndex] : null;
-      if (slot?.weaponId) {
-        this.selectedWorkshopWeaponId = slot.weaponId;
-      }
+      const weaponId = slot?.weaponId || 'pistol';
       this.closeQuickWeaponCard(true);
       sound.playLatchClick();
-      this.openModal('modal-workshop');
+      this.openWorkshopForWeapon(weaponId);
     });
 
     this.elBackdrop.addEventListener('click', () => this.closeModal());
@@ -928,15 +920,6 @@ export class UIController {
     });
     window.addEventListener('pagehide', () => this.flushQueuedSave());
     window.addEventListener('beforeunload', () => this.flushQueuedSave());
-
-    this.elWorkshopFilterBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const f = btn.getAttribute('data-ws-filter') || 'all';
-        if (this.workshopFilter === f) return;
-        this.workshopFilter = f;
-        this.renderWorkshop();
-      });
-    });
 
     this.elBtnSummonBoss?.addEventListener('click', () => {
       this.showToast('🔒 Boss Avı yenileniyor — yakında yepyeni bir modla açılacak!');
@@ -988,7 +971,7 @@ export class UIController {
       if (!slot.unlocked || slot.level < 1) continue;
       const def = WEAPONS_BY_ID[slot.weaponId];
       if (!def) continue;
-      const rawDps = getWeaponDps(def, slot.level, this.state.workshop);
+      const rawDps = getWeaponDps(def, slot.level, this.state.workshop, this.state.weaponSpecs);
       rawTurretDps += rawDps;
       weaponEntries.push({
         id: def.id,
@@ -1118,18 +1101,17 @@ export class UIController {
     const barBg = RARITY_BAR_BACKGROUNDS[def.rarity] || rar.color;
     const isUnlocked = Boolean(slot.unlocked && slot.level >= 1);
     const arcadeThemeNow = this.isArcadeTheme();
-    const attState = isUnlocked ? getWeaponAttachmentState(this.state.workshop, def.id) : null;
-    const attDef = attState ? WORKSHOP_BY_ID[attState.id] : null;
-    const wsLv = attDef ? (this.state.workshop?.levels?.[attDef.id] || 0) : 0;
-    const specRank = attState ? (attState.specialRank || 0) : 0;
     const copies = isUnlocked ? (slot.copies || 0) : 0;
     const req = isUnlocked ? getWeaponUpgradeRequirement(def, slot.level) : null;
     const hasCopies = Boolean(req && copies >= req.copies);
     const canUpgrade = Boolean(req && hasCopies && this.state.gold >= req.goldCost);
     const isMilestoneNext = Boolean(req?.isMilestoneNext);
-    const shownDps = isUnlocked ? getWeaponDps(def, slot.level, this.state.workshop) : 0;
-    const nextDps = req ? getWeaponDps(def, slot.level + 1, this.state.workshop) : shownDps;
+    const shownDps = isUnlocked ? getWeaponDps(def, slot.level, this.state.workshop, this.state.weaponSpecs) : 0;
+    const nextDps = req ? getWeaponDps(def, slot.level + 1, this.state.workshop, this.state.weaponSpecs) : shownDps;
     const dpsGain = Math.max(0, nextDps - shownDps);
+    const activeSpecs = isUnlocked ? getActiveWeaponSpecs(def.id, slot.level, this.state.weaponSpecs) : [];
+    const unpickedSpecs = isUnlocked ? getUnpickedWeaponSpecCount(def.id, slot.level, this.state.weaponSpecs) : 0;
+    const specSig = activeSpecs.map((s) => `${s.tier}:${s.opt.id}`).join(',');
 
     const key = [
       slot.index,
@@ -1140,11 +1122,10 @@ export class UIController {
       req ? req.goldCost : 0,
       isMilestoneNext ? 1 : 0,
       arcadeThemeNow ? 1 : 0,
-      attDef ? attDef.id : '',
-      wsLv,
-      specRank,
       shownDps,
       dpsGain,
+      specSig,
+      unpickedSpecs,
     ].join('|');
 
     if (!force && this._quickWeaponPrevKey === key) return;
@@ -1185,6 +1166,7 @@ export class UIController {
 
     if (!isUnlocked) {
       this.elQwStatsRow?.classList.add('hidden');
+      this.elQwSpecsRow?.classList.add('hidden');
       this.elQwCopyRow?.classList.add('hidden');
       this.elBtnQwUpgrade?.classList.add('hidden');
       this.elBtnQwOpenWorkshop?.classList.add('hidden');
@@ -1198,7 +1180,29 @@ export class UIController {
 
     this.elQwStatsRow?.classList.remove('hidden');
     this.elQwLockedNote?.classList.add('hidden');
-    this.elBtnQwOpenWorkshop?.classList.remove('hidden');
+    if (this.elBtnQwOpenWorkshop) {
+      this.elBtnQwOpenWorkshop.classList.remove('hidden');
+      this.elBtnQwOpenWorkshop.classList.toggle('has-unpicked', unpickedSpecs > 0);
+      this.elBtnQwOpenWorkshop.textContent = unpickedSpecs > 0
+        ? `★ Atölye (${unpickedSpecs})`
+        : 'Atölye • Ağaç';
+    }
+    if (this.elQwSpecsRow) {
+      if (activeSpecs.length > 0) {
+        const frag = document.createDocumentFragment();
+        for (const item of activeSpecs) {
+          const chip = document.createElement('span');
+          chip.className = 'qw-spec-chip';
+          chip.textContent = `${item.opt.icon} ${item.opt.name}`;
+          frag.appendChild(chip);
+        }
+        this.elQwSpecsRow.replaceChildren(frag);
+        this.elQwSpecsRow.classList.remove('hidden');
+      } else {
+        this.elQwSpecsRow.replaceChildren();
+        this.elQwSpecsRow.classList.add('hidden');
+      }
+    }
     if (this.elBtnQwOpenArsenal) {
       this.elBtnQwOpenArsenal.textContent = "Cephanelik'te Aç";
     }
@@ -1217,33 +1221,6 @@ export class UIController {
       } else {
         this.elQwNextGain.classList.add('hidden');
         this.elQwNextGain.classList.remove('is-milestone');
-      }
-    }
-
-    if (this.elQwModPill) {
-      this.elQwModPill.classList.remove('hidden');
-      const nextModKey = attDef
-        ? `${attDef.id}|${attState.isSpecial ? specRank : 0}|${arcadeThemeNow ? 1 : 0}`
-        : 'none';
-      if (this._qwModKey !== nextModKey) {
-        this._qwModKey = nextModKey;
-        if (attDef) {
-          this.elQwModPill.classList.remove('is-none');
-          this.elQwModPill.classList.toggle('is-special', Boolean(attState.isSpecial));
-          this.elQwModPill.style.setProperty('--mod-color', attDef.color);
-          const label = attState.isSpecial
-            ? `${getSpecialAttachmentName(def.id, attDef.id)} ★${attState.specialRank}`
-            : attDef.name;
-          this.elQwModPill.replaceChildren(
-            this.createAttachmentSvg(attDef.id, 'qw-mod-svg'),
-            document.createTextNode(label)
-          );
-        } else {
-          this.elQwModPill.classList.add('is-none');
-          this.elQwModPill.classList.remove('is-special');
-          this.elQwModPill.style.removeProperty('--mod-color');
-          this.elQwModPill.textContent = 'Mod Yok';
-        }
       }
     }
 
@@ -1437,7 +1414,6 @@ export class UIController {
     if (modalId === 'modal-skins') this.renderCommanderUpgrades();
     if (modalId === 'modal-dungeon') this.refreshDungeonModal();
     if (modalId === 'modal-crate-level') this.renderCrateLevelModal();
-    if (modalId === 'modal-crate-multi') this.renderCrateMultiModal();
     if (modalId === 'modal-crate-auto') this.renderCrateAutoModal();
     if (modalId === 'modal-combat-stats') this.renderCombatStatsModal();
     if (modalId === 'modal-bestiary') this.renderBestiaryModal();
@@ -1479,7 +1455,6 @@ export class UIController {
     if (this.activeModalId === 'modal-skins') this.renderCommanderUpgrades();
     if (this.activeModalId === 'modal-dungeon') this.refreshDungeonModal();
     if (this.activeModalId === 'modal-crate-level') this.renderCrateLevelModal();
-    if (this.activeModalId === 'modal-crate-multi') this.renderCrateMultiModal();
     if (this.activeModalId === 'modal-crate-auto') this.renderCrateAutoModal();
     if (this.activeModalId === 'modal-combat-stats') this.renderCombatStatsModal();
     if (this.activeModalId === 'modal-bestiary') this.renderBestiaryModal();
@@ -1642,22 +1617,22 @@ export class UIController {
     }
 
     if (this.elBadgeWorkshop) {
-      const equippedCount = getEquippedWeaponCount(this.state.workshop, this.state.slots);
-      this._setText(this.elBadgeWorkshop, 'badgeWorkshop', `${equippedCount}/${unlockedCount}`);
-      const hasEq = equippedCount > 0;
+      const unpickedSpecsTotal = getTotalUnpickedWeaponSpecCount(this.state);
+      const activeSpecsTotal = getTotalActiveWeaponSpecCount(this.state);
+      const unlockedSpecSlots = getTotalUnlockedWeaponSpecSlots(this.state);
+      const wsBadgeTxt = unpickedSpecsTotal > 0
+        ? `★ ${unpickedSpecsTotal}`
+        : `${activeSpecsTotal}/${unlockedSpecSlots}`;
+      this._setText(this.elBadgeWorkshop, 'badgeWorkshop', wsBadgeTxt);
+      const hasEq = activeSpecsTotal > 0;
       if (this._hudCache.badgeWorkshopEq !== hasEq) {
         this._hudCache.badgeWorkshopEq = hasEq;
         this.elBadgeWorkshop.classList.toggle('has-equipped', hasEq);
       }
-      const canUnlockWorkshop = WORKSHOP_ATTACHMENTS.some(
-        (att) =>
-          (this.state.workshop?.levels?.[att.id] || 0) === 0 &&
-          (this.state.bossCores || 0) >= att.unlockCoreCost &&
-          this.state.gold >= att.baseCost
-      );
-      if (this._hudCache.badgeWorkshopAct !== canUnlockWorkshop) {
-        this._hudCache.badgeWorkshopAct = canUnlockWorkshop;
-        this.elBadgeWorkshop.classList.toggle('is-actionable', canUnlockWorkshop);
+      const wsActionable = unpickedSpecsTotal > 0;
+      if (this._hudCache.badgeWorkshopAct !== wsActionable) {
+        this._hudCache.badgeWorkshopAct = wsActionable;
+        this.elBadgeWorkshop.classList.toggle('is-actionable', wsActionable);
       }
     }
 
@@ -2347,7 +2322,12 @@ export class UIController {
         const newMax = getMaxCrateMultiForLevel(this.state.crateLevel);
         saveState(this.state);
         sound.playMerge();
-        const multiSuffix = newMax > prevMax ? ` • Yeni: ×${newMax} Çoklu Kasa!` : '';
+        let multiSuffix = '';
+        if (prevMax === 0 && newMax > 0) {
+          multiSuffix = ` • Yeni: Oto-Kasa (×${newMax}) açıldı!`;
+        } else if (newMax > prevMax) {
+          multiSuffix = ` • Yeni: Oto-Kasa ×${newMax} açıldı!`;
+        }
         this.showToast(`🎉 Cephane Seviye ${this.state.crateLevel} tamamlandı!${multiSuffix}`);
         this.refreshAll();
         return;
@@ -2419,53 +2399,70 @@ export class UIController {
     }
 
     const bones = this.state.bones || 0;
+    const autoUnlocked = isAutoCrateUnlocked(lv);
     const maxMulti = getMaxCrateMultiForLevel(lv);
-    const nextUnlock = getNextCrateMultiUnlock(lv);
-    const multi = Math.max(1, Math.min(maxMulti, this.state.crateMulti || 1));
-    this.state.crateMulti = multi;
-    const effectiveMulti = multi > 1 && bones > 1 ? Math.min(multi, bones) : 1;
-    const disabled = this.isOpeningCrate || bones < 1;
-
-    if (this.elBtnCrateMulti) {
-      const multiKey = `${multi}|${maxMulti}|${effectiveMulti}`;
-      if (this._hudCache.crateMultiKey !== multiKey) {
-        this._hudCache.crateMultiKey = multiKey;
-        this.elBtnCrateMulti.innerHTML = `<span class="multi-val">×${multi}</span><span class="multi-caret" aria-hidden="true">▾</span>`;
-        this.elBtnCrateMulti.classList.toggle('is-active', multi > 1);
-        this.elBtnCrateMulti.classList.remove('is-locked-multi');
-        this.elBtnCrateMulti.setAttribute('aria-pressed', String(multi > 1));
-        const hintTitle = nextUnlock
-          ? `Seçili: ×${multi} • Maks. ×${maxMulti} (×${nextUnlock.multi} için Cephane Sv. ${nextUnlock.reqLevel})`
-          : `Seçili: ×${multi} • Maks. ×${maxMulti} (Cephane Sv. ${lv})`;
-        this.elBtnCrateMulti.title = hintTitle;
-        this.elBtnCrateMulti.setAttribute('aria-label', `Kasa açma sayısı seç: ×${multi}`);
+    const selectedMulti = sanitizeAutoCrateMulti(this.state.crateMulti, lv);
+    this.state.crateMulti = selectedMulti;
+    if (!autoUnlocked && this.autoCrateActive) {
+      this.autoCrateActive = false;
+      if (this._autoCrateTimer) {
+        clearTimeout(this._autoCrateTimer);
+        this._autoCrateTimer = null;
       }
     }
+    const disabled = this.isOpeningCrate || bones < 1;
+    const isArcade = this.isArcadeTheme();
 
     if (this.elBtnCrateAuto) {
       const stopRar = this.state.autoStopRarity || 'epic';
       const stopColor = RARITIES[stopRar]?.color || '#a855f7';
       const stopLabel = RARITIES[stopRar]?.label || 'Epik';
-      if (this._hudCache.autoCrateActive !== this.autoCrateActive) {
-        this._hudCache.autoCrateActive = this.autoCrateActive;
-        this.elBtnCrateAuto.classList.toggle('is-active', this.autoCrateActive);
-        this.elBtnCrateAuto.setAttribute('aria-pressed', String(this.autoCrateActive));
-        if (this.elCrateAutoLabel) {
-          this.elCrateAutoLabel.textContent = this.autoCrateActive ? 'DUR' : 'OTO';
+      const btnKey = `${autoUnlocked ? 1 : 0}|${this.autoCrateActive ? 1 : 0}|${selectedMulti}|${maxMulti}|${isArcade ? 1 : 0}|${stopLabel}`;
+      if (this._hudCache.autoBtnKey !== btnKey) {
+        this._hudCache.autoBtnKey = btnKey;
+        this.elBtnCrateAuto.classList.toggle('is-locked', !autoUnlocked);
+        this.elBtnCrateAuto.classList.toggle('is-active', autoUnlocked && this.autoCrateActive);
+        this.elBtnCrateAuto.setAttribute('aria-pressed', String(autoUnlocked && this.autoCrateActive));
+        if (this.elCrateAutoIcon) {
+          this.elCrateAutoIcon.classList.toggle('hidden', autoUnlocked);
+          if (!autoUnlocked) {
+            if (isArcade) {
+              this.elCrateAutoIcon.replaceChildren(createArcadeLockSvg('auto-btn-lock-svg'));
+            } else {
+              this.elCrateAutoIcon.textContent = '🔒';
+            }
+          }
         }
+        this.elCrateAutoDot?.classList.toggle('hidden', !autoUnlocked);
+        if (this.elCrateAutoLabel) {
+          this.elCrateAutoLabel.textContent = autoUnlocked && this.autoCrateActive ? 'DUR' : 'OTO';
+        }
+        if (this.elCrateAutoBadge) {
+          if (!autoUnlocked) {
+            this.elCrateAutoBadge.textContent = `Sv.${AUTO_CRATE_UNLOCK_LEVEL}`;
+          } else if (this.autoCrateActive) {
+            this.elCrateAutoBadge.textContent = `×${selectedMulti}`;
+          } else {
+            this.elCrateAutoBadge.textContent = `×${selectedMulti} ▾`;
+          }
+        }
+        this.elBtnCrateAuto.title = !autoUnlocked
+          ? `Oto-Kasa Cephane Sv. ${AUTO_CRATE_UNLOCK_LEVEL}'te açılır`
+          : this.autoCrateActive
+            ? `Oto-Kasa çalışıyor (×${selectedMulti})`
+            : `Oto-Kasa: ×${selectedMulti} (Maks. ×${maxMulti})`;
+        this.elBtnCrateAuto.setAttribute(
+          'aria-label',
+          !autoUnlocked
+            ? `Oto-Kasa kilitli, Cephane Sv. ${AUTO_CRATE_UNLOCK_LEVEL} gerekli`
+            : this.autoCrateActive
+              ? `Oto-Kasayı Durdur (×${selectedMulti})`
+              : `Oto-Kasa ayarları (×${selectedMulti}, Bildirim: ${stopLabel}+)`
+        );
       }
       if (this._hudCache.autoStopColor !== stopColor) {
         this._hudCache.autoStopColor = stopColor;
         this.elCrateAutoDot?.style.setProperty('--auto-stop-color', stopColor);
-      }
-      if (this._hudCache.autoBtnLabel !== `${this.autoCrateActive}|${stopLabel}`) {
-        this._hudCache.autoBtnLabel = `${this.autoCrateActive}|${stopLabel}`;
-        this.elBtnCrateAuto.setAttribute(
-          'aria-label',
-          this.autoCrateActive
-            ? 'Oto-Kasayı Durdur'
-            : `Oto-Kasa ayarları (Durdurma: ${stopLabel}+)`
-        );
       }
     }
 
@@ -2477,97 +2474,12 @@ export class UIController {
     if (this._hudCache.benchBonesLabel !== countLabel) {
       this._hudCache.benchBonesLabel = countLabel;
       this.elMainCrateCount.textContent = countLabel;
-      this.elBtnMainCrate.setAttribute('aria-label', `Silah Sandığı Aç (${bones} kemik, ×${effectiveMulti})`);
+      this.elBtnMainCrate.setAttribute('aria-label', `Silah Sandığı Aç (${bones} kemik, ×1)`);
     }
     if (this._hudCache.benchBtnDisabled !== disabled) {
       this._hudCache.benchBtnDisabled = disabled;
       this.elBtnMainCrate.disabled = disabled;
     }
-  }
-
-  renderCrateMultiModal() {
-    if (!this.elCrateMultiList) return;
-    const lv = this.state.crateLevel || 1;
-    const maxMulti = getMaxCrateMultiForLevel(lv);
-    const nextUnlock = getNextCrateMultiUnlock(lv);
-    const selectedMulti = Math.max(1, Math.min(maxMulti, this.state.crateMulti || 1));
-
-    if (this.elModalMultiCrateLv) {
-      this.elModalMultiCrateLv.textContent = `Sv. ${lv}`;
-    }
-
-    if (this._crateMultiRowMap.size === 0) {
-      const frag = document.createDocumentFragment();
-      for (const tier of CRATE_MULTI_UNLOCKS) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'multi-option-btn';
-        btn.setAttribute('data-multi', String(tier.multi));
-
-        const val = document.createElement('span');
-        val.className = 'multi-opt-val';
-        val.textContent = `×${tier.multi}`;
-
-        const sub = document.createElement('span');
-        sub.className = 'multi-opt-sub';
-
-        btn.append(val, sub);
-        btn.addEventListener('click', () => this.selectCrateMulti(tier.multi));
-        frag.appendChild(btn);
-        this._crateMultiRowMap.set(tier.multi, { btn, sub, prevKey: '' });
-      }
-      this.elCrateMultiList.replaceChildren(frag);
-    }
-
-    for (const tier of CRATE_MULTI_UNLOCKS) {
-      const refs = this._crateMultiRowMap.get(tier.multi);
-      if (!refs) continue;
-      const unlocked = lv >= tier.reqLevel;
-      const isSelected = unlocked && selectedMulti === tier.multi;
-      const isArcade = this.isArcadeTheme();
-      const prevKey = `${unlocked ? 1 : 0}|${isSelected ? 1 : 0}|${tier.reqLevel}|${isArcade ? 1 : 0}`;
-      if (refs.prevKey === prevKey) continue;
-      refs.prevKey = prevKey;
-
-      refs.btn.disabled = !unlocked;
-      refs.btn.classList.toggle('is-selected', isSelected);
-      refs.btn.classList.toggle('is-locked', !unlocked);
-      refs.btn.setAttribute('aria-pressed', String(isSelected));
-      if (!unlocked) {
-        if (isArcade) {
-          refs.sub.replaceChildren(createArcadeLockSvg(), document.createTextNode(` Sv.${tier.reqLevel}`));
-        } else {
-          refs.sub.textContent = `🔒 Sv.${tier.reqLevel}`;
-        }
-      } else {
-        refs.sub.textContent = isSelected ? '✓ Seçili' : 'Seç';
-      }
-    }
-
-    if (this.elModalMultiHint) {
-      this.elModalMultiHint.textContent = nextUnlock
-        ? `×${nextUnlock.multi} → Sv.${nextUnlock.reqLevel}`
-        : '★ Maks. ×5';
-    }
-    if (this.elBtnMultiOpenCrateLv) {
-      this.elBtnMultiOpenCrateLv.classList.toggle('hidden', maxMulti >= 5);
-    }
-  }
-
-  selectCrateMulti(multi) {
-    const lv = this.state.crateLevel || 1;
-    const maxMulti = getMaxCrateMultiForLevel(lv);
-    if (multi > maxMulti) return;
-
-    this.state.crateMulti = Math.max(1, Math.min(maxMulti, Math.floor(multi)));
-    saveState(this.state);
-    sound.playSwitch(this.state.crateMulti > 1);
-    this.closeModal();
-    this.showToast(
-      this.state.crateMulti > 1
-        ? `📦 Kasa Açılışı: ×${this.state.crateMulti}`
-        : '📦 Kasa Açılışı: Tekli (×1)'
-    );
   }
 
   renderCombatStatsModal() {
@@ -2759,8 +2671,12 @@ export class UIController {
   renderCrateAutoModal() {
     if (!this.elCrateAutoRarityGrid) return;
     const lv = this.state.crateLevel || 1;
-    const maxMulti = getMaxCrateMultiForLevel(lv);
-    const activeMulti = Math.max(1, Math.min(maxMulti, this.state.crateMulti || 1));
+    const autoUnlocked = isAutoCrateUnlocked(lv);
+    const selectedMulti = sanitizeAutoCrateMulti(this.state.crateMulti, lv);
+    this.state.crateMulti = selectedMulti;
+    const nextUnlock = getNextCrateMultiUnlock(lv);
+    const isArcade = this.isArcadeTheme();
+
     let selectedRar = this.state.autoStopRarity || 'epic';
     if (!RARITY_ORDER.slice(1).includes(selectedRar)) {
       selectedRar = 'epic';
@@ -2770,26 +2686,82 @@ export class UIController {
     }
 
     if (this.elModalAutoMultiBadge) {
-      this.elModalAutoMultiBadge.textContent = `×${activeMulti}`;
+      this.elModalAutoMultiBadge.textContent = autoUnlocked
+        ? `OTO ×${selectedMulti}`
+        : `🔒 Sv.${AUTO_CRATE_UNLOCK_LEVEL}`;
     }
-    if (this.elModalAutoNote) {
-      this.elModalAutoNote.textContent = `Kopyaları otomatik toplar • Sadece yeni silahta durur (×${activeMulti})`;
+
+    if (this.elCrateAutoTierGrid) {
+      const tierFrag = document.createDocumentFragment();
+      for (const tier of CRATE_MULTI_UNLOCKS) {
+        const unlocked = lv >= tier.reqLevel;
+        const isSelected = unlocked && selectedMulti === tier.multi;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `auto-tier-btn${isSelected ? ' is-selected' : ''}${unlocked ? '' : ' is-locked'}`;
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(isSelected));
+        btn.disabled = !unlocked;
+
+        const val = document.createElement('span');
+        val.className = 'auto-tier-val';
+        val.textContent = `×${tier.multi}`;
+
+        const sub = document.createElement('span');
+        sub.className = 'auto-tier-sub';
+        if (!unlocked) {
+          const lockIco = isArcade
+            ? createArcadeLockSvg('crate-multi-lock-ico')
+            : createCrateChipSvg('lock');
+          sub.append(lockIco, document.createTextNode(`Sv.${tier.reqLevel}`));
+        } else {
+          sub.textContent = isSelected ? '✓ Seçili' : 'Seç';
+        }
+
+        btn.append(val, sub);
+        if (unlocked) {
+          btn.addEventListener('click', () => {
+            this.state.crateMulti = tier.multi;
+            sound.playLatchClick();
+            saveState(this.state);
+            this.refreshBench();
+            this.renderCrateAutoModal();
+          });
+        }
+        tierFrag.appendChild(btn);
+      }
+      this.elCrateAutoTierGrid.replaceChildren(tierFrag);
+    }
+
+    if (this.elModalAutoTierHint) {
+      if (!autoUnlocked) {
+        this.elModalAutoTierHint.textContent = `Cephane Sv.${AUTO_CRATE_UNLOCK_LEVEL} olunca Oto-Kasa (×1) açılır (Şu an Sv.${lv})`;
+      } else if (nextUnlock) {
+        this.elModalAutoTierHint.textContent = `Sonraki kademe: OTO ×${nextUnlock.multi} → Cephane Sv.${nextUnlock.reqLevel}`;
+      } else {
+        this.elModalAutoTierHint.textContent = '★ Tüm Oto-Kasa kademeleri (×10) açık!';
+      }
+    }
+
+    if (this.elAutoRaritySection) {
+      this.elAutoRaritySection.classList.toggle('is-locked-section', !autoUnlocked);
     }
 
     const frag = document.createDocumentFragment();
     for (const rId of RARITY_ORDER.slice(1)) {
       const rar = RARITIES[rId];
       const reqLv = RARITY_UNLOCK_CRATE_LEVEL[rId] || 1;
-      const locked = lv < reqLv;
-      const isSelected = selectedRar === rId && !locked;
+      const rarLocked = lv < reqLv;
+      const btnDisabled = !autoUnlocked || rarLocked;
+      const isSelected = autoUnlocked && selectedRar === rId && !rarLocked;
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `auto-rarity-btn${isSelected ? ' is-selected' : ''}${locked ? ' is-locked' : ''}`;
+      btn.className = `auto-rarity-btn${isSelected ? ' is-selected' : ''}${rarLocked ? ' is-locked' : ''}`;
       btn.style.setProperty('--rar-color', rar.color);
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(isSelected));
-      btn.disabled = locked;
+      btn.disabled = btnDisabled;
 
       const lbl = document.createElement('span');
       lbl.className = 'auto-rarity-lbl';
@@ -2797,8 +2769,8 @@ export class UIController {
 
       const stateEl = document.createElement('span');
       stateEl.className = 'auto-rarity-state';
-      if (locked) {
-        const lockIco = this.isArcadeTheme()
+      if (lv < reqLv) {
+        const lockIco = isArcade
           ? createArcadeLockSvg('crate-multi-lock-ico')
           : createCrateChipSvg('lock');
         stateEl.append(lockIco, document.createTextNode(`Sv.${reqLv}`));
@@ -2807,7 +2779,7 @@ export class UIController {
       }
 
       btn.append(lbl, stateEl);
-      if (!locked) {
+      if (!btnDisabled) {
         btn.addEventListener('click', () => {
           this.state.autoStopRarity = rId;
           sound.playLatchClick();
@@ -2820,14 +2792,31 @@ export class UIController {
     }
     this.elCrateAutoRarityGrid.replaceChildren(frag);
 
+    if (this.elModalAutoNote) {
+      this.elModalAutoNote.textContent = autoUnlocked
+        ? 'Kopyaları otomatik toplar • Sadece yeni silahta durur • Elle açım: ×1'
+        : `Elle kasa açımı hep ×1'dir • Cephane Sv.${AUTO_CRATE_UNLOCK_LEVEL} ile kademeli otomatik açım açılır`;
+    }
+
     if (this.elBtnStartAutoCrate) {
       const bones = this.state.bones || 0;
-      this.elBtnStartAutoCrate.disabled = bones < 1;
-      this.elBtnStartAutoCrate.textContent = bones < 1 ? '🦴 KEMİK GEREKLİ' : 'OTO-KASA BAŞLAT';
+      this.elBtnStartAutoCrate.classList.toggle('hidden', !autoUnlocked);
+      this.elBtnStartAutoCrate.disabled = !autoUnlocked || bones < 1;
+      this.elBtnStartAutoCrate.textContent = bones < 1
+        ? '🦴 KEMİK GEREKLİ'
+        : `OTO-KASA BAŞLAT (×${selectedMulti})`;
+    }
+    if (this.elBtnAutoGoCrateLv) {
+      this.elBtnAutoGoCrateLv.classList.toggle('hidden', autoUnlocked);
     }
   }
 
   startAutoCrate() {
+    const lv = this.state.crateLevel || 1;
+    if (!isAutoCrateUnlocked(lv)) {
+      this.showToast(`🔒 Oto-Kasa, Cephane Sv.${AUTO_CRATE_UNLOCK_LEVEL} ile açılır.`);
+      return;
+    }
     if (this.pendingRoll) {
       this.showToast('Önce bekleyen silah kartını onayla veya parçala.');
       return;
@@ -2843,9 +2832,8 @@ export class UIController {
     if (this.activeModalId === 'modal-crate-auto') {
       this.closeModal();
     }
-    const lv = this.state.crateLevel || 1;
-    const maxMulti = getMaxCrateMultiForLevel(lv);
-    const activeMulti = Math.max(1, Math.min(maxMulti, this.state.crateMulti || 1));
+    const activeMulti = sanitizeAutoCrateMulti(this.state.crateMulti, lv);
+    this.state.crateMulti = activeMulti;
     this.autoCrateActive = true;
     sound.playSwitch(true);
     const stopLabel = RARITIES[this.state.autoStopRarity || 'epic']?.label || 'Epik';
@@ -2873,15 +2861,18 @@ export class UIController {
       this._autoCrateTimer = null;
       if (!this.autoCrateActive) return;
       if (this.pendingRoll || this.isOpeningCrate) return;
+      const lv = this.state.crateLevel || 1;
+      if (!isAutoCrateUnlocked(lv)) {
+        this.stopAutoCrate(false);
+        return;
+      }
       const bones = this.state.bones || 0;
       if (bones < 1) {
         this.stopAutoCrate(true, '🦴 Kemikler bitti — Oto-Kasa durduruldu.');
         return;
       }
 
-      const lv = this.state.crateLevel || 1;
-      const maxMulti = getMaxCrateMultiForLevel(lv);
-      const wantMulti = Math.max(1, Math.min(maxMulti, this.state.crateMulti || 1));
+      const wantMulti = sanitizeAutoCrateMulti(this.state.crateMulti, lv);
       const openCount = Math.min(wantMulti, bones);
       const weights = getCrateWeightsForLevel(lv);
       const stopRarity = this.state.autoStopRarity || 'epic';
@@ -3053,20 +3044,25 @@ export class UIController {
     }
     this.elModalCrateCurLv.textContent = `SV. ${lv}`;
     if (this.elModalCrateCurMulti) {
-      this.elModalCrateCurMulti.textContent = `×${curMax}`;
+      this.elModalCrateCurMulti.classList.toggle('is-locked-chip', curMax === 0);
+      this.elModalCrateCurMulti.textContent = curMax > 0 ? `OTO ×${curMax}` : '🔒 OTO';
     }
     this.elModalCrateNextLv.textContent = isMaxLv ? '★ MAX SEVİYE' : `SV. ${lv + 1}`;
     if (this.elModalCratePerkBadge) {
       const unlocksMulti = !isMaxLv && nextMax > curMax;
+      const isLockedNext = nextMax === 0;
       this.elModalCratePerkBadge.classList.toggle('is-unlock', unlocksMulti);
+      this.elModalCratePerkBadge.classList.toggle('is-locked-chip', !unlocksMulti && isLockedNext);
       if (unlocksMulti) {
         const num = document.createElement('strong');
-        num.textContent = `×${nextMax}`;
+        num.textContent = `OTO ×${nextMax}`;
         const sub = document.createElement('span');
         sub.textContent = 'AÇILIR!';
         this.elModalCratePerkBadge.replaceChildren(num, sub);
+      } else if (isLockedNext) {
+        this.elModalCratePerkBadge.textContent = `OTO Sv.${AUTO_CRATE_UNLOCK_LEVEL}`;
       } else {
-        this.elModalCratePerkBadge.textContent = `×${nextMax}`;
+        this.elModalCratePerkBadge.textContent = `OTO ×${nextMax}`;
       }
     }
 
@@ -3364,119 +3360,12 @@ export class UIController {
     if (this.autoCrateActive) this.stopAutoCrate(false);
 
     const lv = this.state.crateLevel || 1;
-    const maxMulti = getMaxCrateMultiForLevel(lv);
-    const selectedMulti = Math.max(1, Math.min(maxMulti, this.state.crateMulti || 1));
-
-    if (selectedMulti > 1 && (this.state.bones || 0) > 1) {
-      this.rollMultiCrate(Math.min(selectedMulti, this.state.bones));
-      return;
-    }
-
     this.state.bones -= 1;
     this.state.crateOpens = (this.state.crateOpens || 0) + 1;
 
     const weights = getCrateWeightsForLevel(lv);
     const rolled = rollWeaponByWeights(weights);
     this.playCrateReveal(rolled, () => this.showRolledWeaponCard(rolled));
-  }
-
-  rollMultiCrate(count) {
-    const lv = this.state.crateLevel || 1;
-    const weights = getCrateWeightsForLevel(lv);
-    this.state.bones -= count;
-    this.state.crateOpens = (this.state.crateOpens || 0) + count;
-
-    const drops = [];
-    let bestRolled = null;
-    let bestIdx = -1;
-    for (let i = 0; i < count; i++) {
-      const rolled = rollWeaponByWeights(weights);
-      drops.push(rolled);
-      const rIdx = Math.max(0, RARITY_ORDER.indexOf(rolled.rarity));
-      if (rIdx >= bestIdx) {
-        bestIdx = rIdx;
-        bestRolled = rolled;
-      }
-    }
-
-    const rar = RARITIES[bestRolled.rarity];
-    const hasNew = drops.some((d) => {
-      const s = getSlotByWeaponId(this.state, d.id);
-      return !(s && s.unlocked && s.level >= 1);
-    });
-    const isSpecial = hasNew || bestIdx >= 3;
-    const multiLatchDelay = isSpecial ? 260 : 200;
-    const multiRevealDelay = isSpecial ? 1140 : 760;
-
-    this.isOpeningCrate = true;
-    saveState(this.state);
-    this.refreshHud();
-    sound.playLatchClick();
-
-    if (this.elBtnMainCrate) {
-      this.elBtnMainCrate.style.setProperty('--open-rarity-color', rar.color);
-      this.elBtnMainCrate.classList.remove('crate-opened', 'crate-shaking', 'is-special-reveal');
-      if (isSpecial) this.elBtnMainCrate.classList.add('is-special-reveal');
-      void this.elBtnMainCrate.offsetWidth;
-      this.elBtnMainCrate.classList.add('crate-shaking');
-    }
-    if (this.elGunCaseStage) {
-      this.elGunCaseStage.style.setProperty('--open-rarity-color', rar.color);
-      this.elGunCaseStage.classList.remove('opened', 'shaking', 'is-special-reveal');
-      if (isSpecial) this.elGunCaseStage.classList.add('is-special-reveal');
-      void this.elGunCaseStage.offsetWidth;
-      this.elGunCaseStage.classList.add('shaking');
-    }
-    if (this.elCaseRevealGun) {
-      this.elCaseRevealGun.src = `./assets/weapons/${bestRolled.spriteId || bestRolled.id}.png`;
-      const isArcade = this.state?.theme === 'arcade';
-      const baseGlow = isArcade ? 'drop-shadow(0 2px 0 #14171c)' : `drop-shadow(0 0 8px ${rar.color})`;
-      this.elCaseRevealGun.style.filter = bestRolled.tintFilter ? `${bestRolled.tintFilter} ${baseGlow}` : baseGlow;
-    }
-    if (this.elCaseRevealTag) {
-      const shortName = WEAPON_SHORT_LABELS[bestRolled.id] || bestRolled.name;
-      this.elCaseRevealTag.textContent = hasNew ? `YENİ! ×${count}` : `×${count} ${shortName}`;
-      this.elCaseRevealTag.classList.toggle('is-new', hasNew);
-    }
-
-    const tOpen = setTimeout(() => {
-      if (this.elBtnMainCrate) {
-        this.elBtnMainCrate.classList.remove('crate-shaking');
-        this.elBtnMainCrate.classList.add('crate-opened');
-      }
-      if (this.elGunCaseStage) {
-        this.elGunCaseStage.classList.remove('shaking');
-        this.elGunCaseStage.classList.add('opened');
-      }
-      if (isSpecial || this.state?.theme !== 'arcade') {
-        this.spawnCaseSparks(rar.color);
-      }
-      sound.playCrateOpen(bestRolled.rarity);
-    }, multiLatchDelay);
-
-    const tReveal = setTimeout(() => {
-      this.resetCrateAnimation();
-      const unlocks = [];
-      const copyCounts = new Map();
-      let maxGoldCount = 0;
-      for (const rolled of drops) {
-        const res = this.applyCrateDropQuiet(rolled);
-        if (res === 'unlock') unlocks.push(rolled.name);
-        else if (res === 'copy') copyCounts.set(rolled.id, (copyCounts.get(rolled.id) || 0) + 1);
-        else maxGoldCount += 1;
-      }
-      const parts = [];
-      if (unlocks.length) parts.push(`🆕 ${unlocks.join(', ')}`);
-      for (const [wId, qty] of copyCounts.entries()) {
-        parts.push(`+${qty} ${WEAPON_SHORT_LABELS[wId] || WEAPONS_BY_ID[wId]?.name || wId}`);
-      }
-      if (maxGoldCount > 0) parts.push(`${maxGoldCount}× MAX Altın`);
-      this.showToast(`📦 ×${count} Sandık: ${parts.slice(0, 4).join(', ')}`);
-      saveState(this.state);
-      this.refreshAll();
-    }, multiRevealDelay);
-
-    this.crateAnimTimers.push(tOpen, tReveal);
   }
 
   showRolledWeaponCard(rolled, restoring = false) {
@@ -3499,7 +3388,7 @@ export class UIController {
     let isMilestoneUpgrade = false;
 
     if (!isUnlocked) {
-      const newDps = getWeaponDps(rolled, 1, this.state.workshop);
+      const newDps = getWeaponDps(rolled, 1, this.state.workshop, this.state.weaponSpecs);
       actionType = 'unlock';
       deltaDps = newDps;
       ribbonText = 'YENİ';
@@ -3510,8 +3399,8 @@ export class UIController {
       const req = getWeaponUpgradeRequirement(rolled, curLevel);
       const afterCopies = (slot.copies || 0) + 1;
       const canInstantUpgrade = Boolean(req && afterCopies >= req.copies && this.state.gold >= req.goldCost);
-      const oldDps = getWeaponDps(rolled, curLevel, this.state.workshop);
-      const newDps = getWeaponDps(rolled, curLevel + 1, this.state.workshop);
+      const oldDps = getWeaponDps(rolled, curLevel, this.state.workshop, this.state.weaponSpecs);
+      const newDps = getWeaponDps(rolled, curLevel + 1, this.state.workshop, this.state.weaponSpecs);
       deltaDps = newDps - oldDps;
       isMilestoneUpgrade = Boolean(req?.isMilestoneNext);
 
@@ -3680,10 +3569,18 @@ export class UIController {
       this.showToast(`🪙 Maksimum silah altına çevrildi: +${r.salvageValue.toLocaleString('tr-TR')} 🪙`);
     }
 
+    let unlockedSpecWeaponId = null;
+    if (slot && WEAPON_SPEC_TIERS.includes(slot.level) && r.actionType === 'copy_and_upgrade') {
+      unlockedSpecWeaponId = r.weaponDef.id;
+    }
+
     this.pendingRoll = null;
     this.state.pendingRoll = null;
     saveState(this.state);
     this.refreshAll();
+    if (unlockedSpecWeaponId) {
+      this.openWorkshopForWeapon(unlockedSpecWeaponId);
+    }
   }
 
   salvagePendingRoll() {
@@ -3859,7 +3756,16 @@ export class UIController {
           this.upgradeWeaponFromArsenal(def.id);
         });
 
-        meta.append(title, stats, copyRow, upBtn);
+        const specBtn = document.createElement('button');
+        specBtn.type = 'button';
+        specBtn.className = 'arsenal-spec-btn';
+        specBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sound.playLatchClick();
+          this.openWorkshopForWeapon(def.id);
+        });
+
+        meta.append(title, stats, copyRow, upBtn, specBtn);
         card.append(stage, meta);
 
         refs = {
@@ -3876,6 +3782,7 @@ export class UIController {
           copyText,
           milestoneTag,
           upBtn,
+          specBtn,
           prevKey: '',
         };
         this._arsenalCardMap.set(def.id, refs);
@@ -3883,17 +3790,16 @@ export class UIController {
 
       const isUnlocked = slot.unlocked && slot.level >= 1;
       const isSelected = this.activeSlotIndex === slot.index;
-      const attState = isUnlocked ? getWeaponAttachmentState(this.state.workshop, def.id) : null;
-      const attDef = attState ? WORKSHOP_BY_ID[attState.id] : null;
-      const wsLv = attDef ? (this.state.workshop?.levels?.[attDef.id] || 0) : 0;
-      const specRank = attState ? (attState.specialRank || 0) : 0;
       const copies = isUnlocked ? (slot.copies || 0) : 0;
       const req = isUnlocked ? getWeaponUpgradeRequirement(def, slot.level) : null;
       const hasCopies = Boolean(req && copies >= req.copies);
       const canUpgrade = Boolean(req && hasCopies && this.state.gold >= req.goldCost);
       const isMilestoneNext = Boolean(req?.isMilestoneNext);
       const arcadeThemeNow = this.isArcadeTheme();
-      const cardKey = `${isUnlocked ? slot.level : 0}|${copies}|${canUpgrade ? 2 : hasCopies ? 1 : 0}|${isSelected ? 1 : 0}|${isMilestoneNext ? 1 : 0}|${arcadeThemeNow ? 1 : 0}|${attDef ? attDef.id : ''}|${wsLv}|${specRank}`;
+      const activeSpecs = isUnlocked ? getActiveWeaponSpecs(def.id, slot.level, this.state.weaponSpecs) : [];
+      const unpickedSpecs = isUnlocked ? getUnpickedWeaponSpecCount(def.id, slot.level, this.state.weaponSpecs) : 0;
+      const specSig = activeSpecs.map((s) => `${s.tier}:${s.opt.id}`).join(',');
+      const cardKey = `${isUnlocked ? slot.level : 0}|${copies}|${canUpgrade ? 2 : hasCopies ? 1 : 0}|${isSelected ? 1 : 0}|${isMilestoneNext ? 1 : 0}|${arcadeThemeNow ? 1 : 0}|${specSig}|${unpickedSpecs}`;
 
       if (refs.prevKey !== cardKey) {
         refs.prevKey = cardKey;
@@ -3914,22 +3820,9 @@ export class UIController {
           ? `${def.tintFilter} drop-shadow(0 4px 3px rgba(0, 0, 0, 0.85))`
           : '';
 
-        if (attDef) {
-          refs.modPip.classList.remove('hidden');
-          refs.modPip.classList.toggle('is-special', Boolean(attState.isSpecial));
-          refs.modPip.style.setProperty('--mod-color', attDef.color);
-          refs.modPip.title = attState.isSpecial
-            ? `${getSpecialAttachmentName(def.id, attDef.id)} (★${attState.specialRank})`
-            : attDef.name;
-          if (refs.modPipSvgId !== attDef.id) {
-            refs.modPipSvgId = attDef.id;
-            refs.modPip.replaceChildren(this.createAttachmentSvg(attDef.id, ''));
-          }
-        } else {
-          refs.modPip.classList.add('hidden');
-        }
+        refs.modPip.classList.add('hidden');
 
-        const shownDps = getWeaponDps(def, isUnlocked ? slot.level : 1, this.state.workshop);
+        const shownDps = getWeaponDps(def, isUnlocked ? slot.level : 1, this.state.workshop, this.state.weaponSpecs);
         refs.dps.textContent = `${shownDps.toLocaleString('tr-TR')} DPS`;
         refs.traitEl.textContent = refs.fixedTrait || (isUnlocked ? '✦ Aktif' : 'Kasadan açılır');
 
@@ -3937,63 +3830,76 @@ export class UIController {
           refs.copyRow.classList.add('hidden');
           refs.upBtn.classList.add('hidden');
           refs.upBtn.classList.remove('is-milestone');
-        } else if (!req) {
-          refs.copyRow.classList.remove('hidden');
-          refs.copyFill.style.width = '100%';
-          refs.copyText.textContent = '★ MAX';
-          refs.milestoneTag.classList.add('hidden');
-          refs.upBtn.classList.remove('hidden', 'is-ready', 'is-milestone');
-          refs.upBtn.disabled = true;
-          refs.upBtn.textContent = '★ Maksimum';
+          refs.specBtn.classList.add('hidden');
         } else {
-          refs.copyRow.classList.remove('hidden');
-          const copyPct = Math.max(0, Math.min(100, (copies / req.copies) * 100));
-          refs.copyFill.style.width = `${copyPct}%`;
-          refs.copyFill.classList.toggle('is-full', hasCopies);
-          refs.copyText.textContent = `${copies}/${req.copies}`;
-          if (isMilestoneNext) {
-            refs.milestoneTag.classList.remove('hidden');
-            if (arcadeThemeNow) {
-              refs.milestoneTag.replaceChildren(createArcadeBoltSvg(), document.createTextNode(` Sv.${req.nextLevel} ×1.45`));
-            } else {
-              refs.milestoneTag.textContent = `⚡ Sv.${req.nextLevel} ×1.45`;
-            }
+          refs.specBtn.classList.remove('hidden');
+          refs.specBtn.classList.toggle('has-unpicked', unpickedSpecs > 0);
+          refs.specBtn.classList.toggle('is-locked-preview', slot.level < 10);
+          if (unpickedSpecs > 0) {
+            refs.specBtn.textContent = `★ Atölye • Seç (${unpickedSpecs})`;
+          } else if (slot.level >= 10) {
+            refs.specBtn.textContent = `★ Atölye (${activeSpecs.length}/3)`;
           } else {
-            refs.milestoneTag.classList.add('hidden');
+            refs.specBtn.textContent = '🔒 Atölye (Sv.10)';
           }
-
-          refs.upBtn.classList.remove('hidden');
-          refs.upBtn.classList.toggle('is-ready', canUpgrade);
-          refs.upBtn.classList.toggle('is-milestone', isMilestoneNext);
-          refs.upBtn.disabled = !canUpgrade;
-          const goldLabel = req.goldCost >= 100000
-            ? formatCompactGold(req.goldCost)
-            : req.goldCost.toLocaleString('tr-TR');
-          if (canUpgrade) {
-            const actionPrefix = isMilestoneNext ? 'Terfi' : 'Yükselt';
-            if (arcadeThemeNow) {
-              const coinImg = document.createElement('img');
-              coinImg.className = 'arcade-btn-coin';
-              coinImg.src = getArcadeCoinDataUrl();
-              coinImg.alt = '';
-              coinImg.setAttribute('aria-hidden', 'true');
-              refs.upBtn.replaceChildren(document.createTextNode(`${actionPrefix} • ${goldLabel} `), coinImg);
-            } else {
-              refs.upBtn.textContent = `${actionPrefix} • ${goldLabel} 🪙`;
-            }
-          } else if (hasCopies) {
-            if (arcadeThemeNow) {
-              const coinImg = document.createElement('img');
-              coinImg.className = 'arcade-btn-coin';
-              coinImg.src = getArcadeCoinDataUrl();
-              coinImg.alt = '';
-              coinImg.setAttribute('aria-hidden', 'true');
-              refs.upBtn.replaceChildren(document.createTextNode(`${goldLabel} `), coinImg, document.createTextNode(' Gerekli'));
-            } else {
-              refs.upBtn.textContent = `${goldLabel} 🪙 Gerekli`;
-            }
+          if (!req) {
+            refs.copyRow.classList.remove('hidden');
+            refs.copyFill.style.width = '100%';
+            refs.copyText.textContent = '★ MAX';
+            refs.milestoneTag.classList.add('hidden');
+            refs.upBtn.classList.remove('hidden', 'is-ready', 'is-milestone');
+            refs.upBtn.disabled = true;
+            refs.upBtn.textContent = '★ Maksimum';
           } else {
-            refs.upBtn.textContent = `${copies}/${req.copies} Kopya`;
+            refs.copyRow.classList.remove('hidden');
+            const copyPct = Math.max(0, Math.min(100, (copies / req.copies) * 100));
+            refs.copyFill.style.width = `${copyPct}%`;
+            refs.copyFill.classList.toggle('is-full', hasCopies);
+            refs.copyText.textContent = `${copies}/${req.copies}`;
+            if (isMilestoneNext) {
+              refs.milestoneTag.classList.remove('hidden');
+              if (arcadeThemeNow) {
+                refs.milestoneTag.replaceChildren(createArcadeBoltSvg(), document.createTextNode(` Sv.${req.nextLevel} ×1.45`));
+              } else {
+                refs.milestoneTag.textContent = `⚡ Sv.${req.nextLevel} ×1.45`;
+              }
+            } else {
+              refs.milestoneTag.classList.add('hidden');
+            }
+
+            refs.upBtn.classList.remove('hidden');
+            refs.upBtn.classList.toggle('is-ready', canUpgrade);
+            refs.upBtn.classList.toggle('is-milestone', isMilestoneNext);
+            refs.upBtn.disabled = !canUpgrade;
+            const goldLabel = req.goldCost >= 100000
+              ? formatCompactGold(req.goldCost)
+              : req.goldCost.toLocaleString('tr-TR');
+            if (canUpgrade) {
+              const actionPrefix = isMilestoneNext ? 'Terfi' : 'Yükselt';
+              if (arcadeThemeNow) {
+                const coinImg = document.createElement('img');
+                coinImg.className = 'arcade-btn-coin';
+                coinImg.src = getArcadeCoinDataUrl();
+                coinImg.alt = '';
+                coinImg.setAttribute('aria-hidden', 'true');
+                refs.upBtn.replaceChildren(document.createTextNode(`${actionPrefix} • ${goldLabel} `), coinImg);
+              } else {
+                refs.upBtn.textContent = `${actionPrefix} • ${goldLabel} 🪙`;
+              }
+            } else if (hasCopies) {
+              if (arcadeThemeNow) {
+                const coinImg = document.createElement('img');
+                coinImg.className = 'arcade-btn-coin';
+                coinImg.src = getArcadeCoinDataUrl();
+                coinImg.alt = '';
+                coinImg.setAttribute('aria-hidden', 'true');
+                refs.upBtn.replaceChildren(document.createTextNode(`${goldLabel} `), coinImg, document.createTextNode(' Gerekli'));
+              } else {
+                refs.upBtn.textContent = `${goldLabel} 🪙 Gerekli`;
+              }
+            } else {
+              refs.upBtn.textContent = `${copies}/${req.copies} Kopya`;
+            }
           }
         }
       }
@@ -4042,6 +3948,37 @@ export class UIController {
     }
 
     saveState(this.state);
+    this.refreshAll();
+    if (WEAPON_SPEC_TIERS.includes(slot.level)) {
+      this.closeQuickWeaponCard(true);
+      this.openWorkshopForWeapon(def.id);
+    }
+  }
+
+  openWorkshopForWeapon(weaponId) {
+    if (WEAPON_SPECIALIZATIONS[weaponId]) {
+      this.selectedWorkshopWeaponId = weaponId;
+    }
+    this.openModal('modal-workshop', false);
+  }
+
+  selectWeaponSpec(weaponId, tier, optId) {
+    const slot = getSlotByWeaponId(this.state, weaponId);
+    const tree = WEAPON_SPECIALIZATIONS[weaponId];
+    if (!slot || !slot.unlocked || slot.level < tier || !tree) return;
+    const opt = (tree[tier] || []).find((o) => o.id === optId);
+    if (!opt) return;
+
+    if (!this.state.weaponSpecs || typeof this.state.weaponSpecs !== 'object') {
+      this.state.weaponSpecs = {};
+    }
+    if (!this.state.weaponSpecs[weaponId] || typeof this.state.weaponSpecs[weaponId] !== 'object') {
+      this.state.weaponSpecs[weaponId] = {};
+    }
+    this.state.weaponSpecs[weaponId][tier] = optId;
+    sound.playLatchClick();
+    saveState(this.state);
+    this.showToast(`${opt.icon} ${WEAPONS_BY_ID[weaponId]?.name}: ${opt.name} aktif!`);
     this.refreshAll();
   }
 
@@ -4127,7 +4064,6 @@ export class UIController {
 
   renderWorkshop() {
     if (!this.elWorkshopWeaponBar || !this.elWorkshopSelectedHero || !this.elWorkshopList) return;
-    const ws = this.state.workshop || { levels: {}, equippedByWeapon: {}, specials: {} };
     const slotByWeapon = Object.fromEntries(this.state.slots.map((s) => [s.weaponId, s]));
 
     if (!WEAPONS_BY_ID[this.selectedWorkshopWeaponId]) {
@@ -4175,6 +4111,7 @@ export class UIController {
         chip.append(img, nm, star, dot);
         chip.addEventListener('click', () => {
           this.selectedWorkshopWeaponId = wDef.id;
+          sound.playLatchClick();
           this.renderWorkshop();
         });
 
@@ -4184,12 +4121,12 @@ export class UIController {
 
       const slot = slotByWeapon[wDef.id];
       const isUnlocked = Boolean(slot?.unlocked && slot?.level >= 1);
+      const curLv = isUnlocked ? slot.level : 0;
       const isSelected = this.selectedWorkshopWeaponId === wDef.id;
-      const attState = getWeaponAttachmentState(ws, wDef.id);
-      const attDef = attState ? WORKSHOP_BY_ID[attState.id] : null;
-      const wSpecials = ws.specials?.[wDef.id] || {};
-      const hasAnySpecial = Object.values(wSpecials).some((r) => r > 0);
-      const chipKey = `${isSelected ? 1 : 0}|${isUnlocked ? 1 : 0}|${hasAnySpecial ? 1 : 0}|${attDef ? attDef.id : ''}|${wDef.rarity}`;
+      const activeSpecs = isUnlocked ? getActiveWeaponSpecs(wDef.id, curLv, this.state.weaponSpecs) : [];
+      const unpickedSpecs = isUnlocked ? getUnpickedWeaponSpecCount(wDef.id, curLv, this.state.weaponSpecs) : 0;
+      const specSig = activeSpecs.map((s) => `${s.tier}:${s.opt.id}`).join(',');
+      const chipKey = `${isSelected ? 1 : 0}|${isUnlocked ? curLv : 0}|${specSig}|${unpickedSpecs}|${wDef.rarity}`;
 
       if (refs.prevKey !== chipKey) {
         refs.prevKey = chipKey;
@@ -4197,14 +4134,16 @@ export class UIController {
         refs.chip.style.setProperty('--chip-rarity', isUnlocked ? wRar.color : '#28364d');
         refs.chip.classList.toggle('is-active', isSelected);
         refs.chip.classList.toggle('is-locked', !isUnlocked);
+        refs.chip.classList.toggle('has-unpicked', unpickedSpecs > 0);
         refs.chip.setAttribute('aria-selected', String(isSelected));
         refs.img.style.filter = (!this.isArcadeTheme() && isUnlocked && wDef.tintFilter)
           ? `${wDef.tintFilter} drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8))`
           : '';
-        refs.star.classList.toggle('hidden', !hasAnySpecial);
-        if (attDef) {
+        refs.star.classList.toggle('hidden', unpickedSpecs === 0 && activeSpecs.length === 0);
+        refs.star.textContent = unpickedSpecs > 0 ? '!' : '★';
+        if (activeSpecs.length > 0 || unpickedSpecs > 0) {
           refs.dot.classList.remove('hidden');
-          refs.dot.style.setProperty('--mod-color', attDef.color);
+          refs.dot.style.setProperty('--mod-color', unpickedSpecs > 0 ? '#f5b935' : '#4ade80');
         } else {
           refs.dot.classList.add('hidden');
         }
@@ -4221,14 +4160,16 @@ export class UIController {
       this.elWorkshopWeaponBar.replaceChildren(barFrag);
     }
 
-    // 2. Selected Weapon Hero Loadout Strip — build once & patch in place
+    // 2. Selected Weapon Hero Strip — build once & patch in place
     const selDef = WEAPONS_BY_ID[this.selectedWorkshopWeaponId] || WEAPONS[0];
     const selSlot = slotByWeapon[selDef.id];
     const selUnlocked = Boolean(selSlot?.unlocked && selSlot?.level >= 1);
+    const selLv = selUnlocked ? selSlot.level : 0;
     const selRar = RARITIES[selDef.rarity];
-    const selAttState = getWeaponAttachmentState(ws, selDef.id);
-    const selAttDef = selAttState ? WORKSHOP_BY_ID[selAttState.id] : null;
-    const totalSpecials = getSpecialCount(ws);
+    const selActiveSpecs = selUnlocked ? getActiveWeaponSpecs(selDef.id, selLv, this.state.weaponSpecs) : [];
+    const selUnpicked = selUnlocked ? getUnpickedWeaponSpecCount(selDef.id, selLv, this.state.weaponSpecs) : 0;
+    const totalActiveSpecs = getTotalActiveWeaponSpecCount(this.state);
+    const totalUnlockedSpecSlots = getTotalUnlockedWeaponSpecSlots(this.state);
 
     if (!this._wsHeroRefs) {
       const thumb = document.createElement('div');
@@ -4253,19 +4194,9 @@ export class UIController {
       modRow.className = 'ws-hero-mod-row';
       const modPill = document.createElement('span');
       modPill.className = 'ws-hero-mod-pill';
-      const modIconWrap = document.createElement('span');
-      modIconWrap.className = 'ws-hero-mod-icon hidden';
       const modText = document.createElement('span');
-      modPill.append(modIconWrap, modText);
-      const unequipBtn = document.createElement('button');
-      unequipBtn.type = 'button';
-      unequipBtn.className = 'ws-unequip-mini hidden';
-      unequipBtn.textContent = 'Çıkar';
-      unequipBtn.addEventListener('click', () => {
-        const curAtt = getWeaponAttachmentState(this.state.workshop, this.selectedWorkshopWeaponId);
-        if (curAtt) this.toggleWeaponAttachment(this.selectedWorkshopWeaponId, curAtt.id);
-      });
-      modRow.append(modPill, unequipBtn);
+      modPill.append(modText);
+      modRow.append(modPill);
       meta.append(topRow, modRow);
 
       const rightCol = document.createElement('div');
@@ -4282,358 +4213,124 @@ export class UIController {
         lvSpan,
         dpsSpan,
         modPill,
-        modIconWrap,
-        modSvgId: '',
         modText,
         colPill,
-        unequipBtn,
         prevSrc: '',
         prevKey: '',
       };
     }
 
     const hero = this._wsHeroRefs;
-    const dpsVal = getWeaponDps(selDef, selUnlocked ? selSlot.level : 1, ws);
-    const heroKey = `${selDef.id}|${selUnlocked ? selSlot.level : 0}|${selAttDef ? selAttDef.id : ''}|${selAttState?.specialRank || 0}|${dpsVal}|${totalSpecials}`;
+    const dpsVal = getWeaponDps(selDef, selUnlocked ? selLv : 1, null, this.state.weaponSpecs);
+    const selSpecSig = selActiveSpecs.map((s) => `${s.tier}:${s.opt.id}`).join(',');
+    const heroKey = `${selDef.id}|${selLv}|${selSpecSig}|${selUnpicked}|${dpsVal}|${totalActiveSpecs}|${totalUnlockedSpecSlots}`;
     if (hero.prevKey !== heroKey) {
       hero.prevKey = heroKey;
       this.elWorkshopSelectedHero.style.setProperty('--card-color', selRar.color);
       hero.thumb.classList.toggle('is-locked', !selUnlocked);
-      const arcade = this.isArcadeTheme();
       const targetSrc = this.getWeaponUiSrc(selDef);
       if (hero.prevSrc !== targetSrc) {
         hero.prevSrc = targetSrc;
         hero.thumbImg.src = targetSrc;
       }
       hero.thumbImg.alt = selDef.name;
-      hero.thumbImg.style.filter = (!arcade && selUnlocked && selDef.tintFilter) ? selDef.tintFilter : '';
+      hero.thumbImg.style.filter = '';
       hero.titleStrong.textContent = selDef.name;
       hero.lvSpan.classList.toggle('is-locked', !selUnlocked);
-      hero.lvSpan.textContent = selUnlocked ? `Sv. ${selSlot.level}` : 'Kilitli';
+      hero.lvSpan.textContent = selUnlocked ? `Sv. ${selLv}` : 'Kilitli';
       hero.dpsSpan.textContent = `${dpsVal.toLocaleString('tr-TR')} DPS`;
 
-      if (selAttDef) {
-        const modTitle = selAttState.isSpecial
-          ? `★ ${getSpecialAttachmentName(selDef.id, selAttDef.id)} (★${selAttState.specialRank})`
-          : selAttDef.name;
-        hero.modPill.classList.add('has-mod');
-        hero.modPill.classList.toggle('is-special', Boolean(selAttState.isSpecial));
-        hero.modPill.style.setProperty('--hero-mod-color', selAttDef.color);
-        hero.modIconWrap.classList.remove('hidden');
-        if (hero.modSvgId !== selAttDef.id) {
-          hero.modSvgId = selAttDef.id;
-          hero.modIconWrap.replaceChildren(this.createAttachmentSvg(selAttDef.id, ''));
-        }
-        hero.modText.textContent = modTitle;
+      hero.modPill.classList.toggle('has-mod', selActiveSpecs.length > 0 || selUnpicked > 0);
+      hero.modPill.classList.toggle('is-special', selActiveSpecs.length >= 3);
+      if (selActiveSpecs.length > 0 || selUnpicked > 0) {
+        hero.modPill.style.setProperty('--hero-mod-color', selUnpicked > 0 ? '#f5b935' : '#4ade80');
       } else {
-        hero.modPill.classList.remove('has-mod', 'is-special');
         hero.modPill.style.removeProperty('--hero-mod-color');
-        hero.modIconWrap.classList.add('hidden');
-        hero.modText.textContent = selUnlocked ? 'Boş Eklenti Yuvası' : 'Önce kasadan aç';
+      }
+      if (!selUnlocked) {
+        hero.modText.textContent = 'Önce Cephane kasasından aç';
+      } else if (selLv < 10) {
+        hero.modText.textContent = 'İlk kademe Sv. 10 ile açılır';
+      } else if (selUnpicked > 0) {
+        hero.modText.textContent = `★ ${selUnpicked} kademe seçim bekliyor! (${selActiveSpecs.length}/3 Aktif)`;
+      } else {
+        hero.modText.textContent = `✓ ${selActiveSpecs.length}/3 Uzmanlık Aktif`;
       }
 
-      hero.colPill.textContent = `★ ${totalSpecials}/98 Özel`;
-      hero.unequipBtn.classList.toggle('hidden', !(selAttDef && selUnlocked));
+      hero.colPill.textContent = `★ ${totalActiveSpecs}/${totalUnlockedSpecSlots} Aktif`;
     }
 
-    // 3. Render 7 Modular Attachments & Filter Tabs — build once & patch in place
+    // 3. Boss Cores badge & 3-Tier Mini Skill Tree (Sv. 10 / Sv. 20 / Sv. 25)
     const cores = this.state.bossCores || 0;
     this._setText(this.elWorkshopCoreVal, 'wsCoreVal', cores.toLocaleString('tr-TR'));
 
-    let unlockedModsCount = 0;
-    for (const att of WORKSHOP_ATTACHMENTS) {
-      if ((ws.levels?.[att.id] || 0) > 0) unlockedModsCount += 1;
-    }
-    const lockedModsCount = WORKSHOP_ATTACHMENTS.length - unlockedModsCount;
-    for (const btn of this.elWorkshopFilterBtns) {
-      const f = btn.getAttribute('data-ws-filter') || 'all';
-      const active = this.workshopFilter === f;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
-      if (f === 'all') btn.textContent = `Tümü (${WORKSHOP_ATTACHMENTS.length})`;
-      else if (f === 'unlocked') btn.textContent = `Açık (${unlockedModsCount})`;
-      else btn.textContent = `Kilitli (${lockedModsCount})`;
-    }
+    const tree = WEAPON_SPECIALIZATIONS[selDef.id];
+    const chosen = this.state.weaponSpecs?.[selDef.id] || {};
+    const frag = document.createDocumentFragment();
+    for (const tier of WEAPON_SPEC_TIERS) {
+      const meta = WEAPON_SPEC_TIER_META[tier];
+      const tierUnlocked = selUnlocked && selLv >= tier;
+      const pickedId = chosen[tier] || chosen[String(tier)] || null;
+      const needsPick = tierUnlocked && !pickedId;
 
-    const equippedId = ws.equippedByWeapon?.[selDef.id] || null;
-    if (this._wsCardMap.size === 0) {
-      const frag = document.createDocumentFragment();
-      for (const att of WORKSHOP_ATTACHMENTS) {
-        const card = document.createElement('div');
-        card.className = 'workshop-card';
-        card.style.setProperty('--mod-color', att.color);
+      const block = document.createElement('div');
+      block.className = `spec-tier-block${tierUnlocked ? '' : ' is-locked'}${needsPick ? ' needs-pick' : ''}`;
 
-        const mainRow = document.createElement('div');
-        mainRow.className = 'workshop-card-main';
-
-        const iconSocket = document.createElement('div');
-        iconSocket.className = 'workshop-icon-socket';
-        iconSocket.appendChild(this.createAttachmentSvg(att.id, 'workshop-icon-svg'));
-        const socketLv = document.createElement('span');
-        socketLv.className = 'ws-socket-lv';
-        iconSocket.appendChild(socketLv);
-
-        const info = document.createElement('div');
-        info.className = 'workshop-info';
-
-        const titleRow = document.createElement('div');
-        titleRow.className = 'workshop-title-row';
-        const h3 = document.createElement('h3');
-        h3.textContent = att.name;
-        titleRow.appendChild(h3);
-
-        const desc = document.createElement('p');
-        desc.className = 'workshop-desc';
-        desc.textContent = att.shortDesc;
-
-        const statLine = document.createElement('div');
-        statLine.className = 'workshop-stat-line';
-
-        info.append(titleRow, desc, statLine);
-
-        const actions = document.createElement('div');
-        actions.className = 'workshop-actions';
-
-        const equipBtn = document.createElement('button');
-        equipBtn.type = 'button';
-        equipBtn.className = 'workshop-equip-btn';
-        equipBtn.addEventListener('click', () => this.toggleWeaponAttachment(this.selectedWorkshopWeaponId, att.id));
-
-        const buyBtn = document.createElement('button');
-        buyBtn.type = 'button';
-        buyBtn.className = 'buy-btn';
-        const buyShell = this._createCostButtonShell();
-        buyBtn.addEventListener('click', () => this.buyOrUpgradeAttachment(att));
-
-        actions.append(equipBtn, buyBtn);
-        mainRow.append(iconSocket, info, actions);
-
-        const specialRow = document.createElement('div');
-        specialRow.className = 'workshop-special-strip workshop-special-row';
-        const specLabel = document.createElement('span');
-        specLabel.className = 'ws-special-label';
-        const craftBtn = document.createElement('button');
-        craftBtn.type = 'button';
-        craftBtn.className = 'ws-special-craft-btn';
-        const craftShell = this._createCostButtonShell();
-        craftBtn.addEventListener('click', () => this.craftWeaponSpecial(this.selectedWorkshopWeaponId, att));
-        const maxTag = document.createElement('span');
-        maxTag.className = 'ws-special-max';
-        maxTag.textContent = '★5 MAX';
-        specialRow.append(specLabel, craftBtn, maxTag);
-
-        card.append(mainRow, specialRow);
-        frag.appendChild(card);
-
-        this._wsCardMap.set(att.id, {
-          card,
-          socketLv,
-          statLine,
-          specialRow,
-          specLabel,
-          craftBtn,
-          craftShell,
-          maxTag,
-          equipBtn,
-          buyBtn,
-          buyShell,
-          prevKey: '',
-        });
-      }
-      this.elWorkshopList.replaceChildren(frag);
-    }
-
-    for (const att of WORKSHOP_ATTACHMENTS) {
-      const refs = this._wsCardMap.get(att.id);
-      if (!refs) continue;
-      const baseLv = ws.levels?.[att.id] || 0;
-      const specialRank = ws.specials?.[selDef.id]?.[att.id] || 0;
-      const isSpecialOwned = specialRank > 0;
-      const isBaseUnlocked = baseLv > 0;
-      const hiddenByFilter =
-        (this.workshopFilter === 'unlocked' && !isBaseUnlocked) ||
-        (this.workshopFilter === 'locked' && isBaseUnlocked);
-      const canEquipThis = selUnlocked && isBaseUnlocked;
-      const isEquippedHere = canEquipThis && equippedId === att.id;
-      const isMax = baseLv >= MAX_WORKSHOP_LEVEL;
-      const goldCost = getWorkshopUpgradeCost(att, baseLv);
-      const reqCores = isBaseUnlocked ? 0 : att.unlockCoreCost;
-      const canAfford = !isMax && this.state.gold >= goldCost && cores >= reqCores;
-      const specCost = specialRank < MAX_SPECIAL_RANK ? getSpecialCraftCost(att, specialRank) : null;
-      const canCraftSpec = Boolean(specCost && selUnlocked && cores >= specCost.cores && this.state.gold >= specCost.gold);
-      const cardKey = `${selDef.id}|${selUnlocked ? 1 : 0}|${baseLv}|${specialRank}|${isEquippedHere ? 1 : 0}|${canAfford ? 1 : 0}|${canCraftSpec ? 1 : 0}|${hiddenByFilter ? 1 : 0}`;
-
-      if (refs.prevKey === cardKey) continue;
-      refs.prevKey = cardKey;
-
-      const specialName = getSpecialAttachmentName(selDef.id, att.id);
-      const effLv = Math.max(1, baseLv);
-
-      refs.card.classList.toggle('hidden', hiddenByFilter);
-      refs.card.classList.toggle('is-equipped', isEquippedHere);
-      refs.card.classList.toggle('is-locked', !isBaseUnlocked);
-
-      refs.socketLv.classList.toggle('is-locked', !isBaseUnlocked);
-      if (isBaseUnlocked) {
-        refs.socketLv.textContent = isMax ? 'MAX' : `Sv.${baseLv}`;
-      } else if (this.isArcadeTheme()) {
-        refs.socketLv.replaceChildren(createArcadeLockSvg());
+      const head = document.createElement('div');
+      head.className = 'spec-tier-head';
+      const title = document.createElement('span');
+      title.className = 'spec-tier-title';
+      title.textContent = `${meta.short} • ${meta.label}`;
+      const status = document.createElement('span');
+      status.className = `spec-tier-status${needsPick ? ' is-warn' : tierUnlocked ? ' is-open' : ''}`;
+      if (!tierUnlocked) {
+        status.textContent = `🔒 Sv. ${tier}`;
+      } else if (needsPick) {
+        status.textContent = '★ Seçim Bekliyor';
       } else {
-        refs.socketLv.textContent = '🔒';
+        status.textContent = '✓ Aktif';
       }
+      head.append(title, status);
 
-      refs.statLine.textContent = isBaseUnlocked
-        ? `Etki: ${getWorkshopEffectSummary(att, effLv, specialRank)}`
-        : `Sv.1: ${getWorkshopEffectSummary(att, 1, 0)}`;
+      const grid = document.createElement('div');
+      grid.className = 'spec-options-grid';
 
-      refs.specialRow.classList.toggle('hidden', !isBaseUnlocked);
-      if (isBaseUnlocked) {
-        refs.specialRow.classList.toggle('is-owned', isSpecialOwned);
-        refs.specLabel.textContent = isSpecialOwned
-          ? `★ ${specialName} (★${specialRank}/${MAX_SPECIAL_RANK})`
-          : `★ Özel: ${specialName}`;
+      for (const opt of tree?.[tier] || []) {
+        const isSelected = tierUnlocked && pickedId === opt.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `spec-option-card${isSelected ? ' is-selected' : ''}${tierUnlocked ? '' : ' is-locked'}`;
+        btn.disabled = !tierUnlocked;
+        btn.setAttribute('aria-pressed', String(isSelected));
 
-        if (specCost) {
-          refs.craftBtn.classList.remove('hidden');
-          refs.maxTag.classList.add('hidden');
-          refs.craftBtn.disabled = !canCraftSpec;
-          refs.craftBtn.title = `${specCost.cores} Boss Çekirdeği + ${specCost.gold.toLocaleString('tr-TR')} Altın`;
-          this._patchCostButtonShell(
-            refs.craftBtn,
-            refs.craftShell,
-            specialRank === 0 ? '★ Üret' : `★${specialRank + 1}`,
-            specCost.cores,
-            specCost.gold
-          );
-        } else {
-          refs.craftBtn.classList.add('hidden');
-          refs.maxTag.classList.remove('hidden');
+        const top = document.createElement('div');
+        top.className = 'spec-opt-top';
+        const ico = document.createElement('span');
+        ico.className = 'spec-opt-ico';
+        ico.textContent = opt.icon;
+        const name = document.createElement('strong');
+        name.className = 'spec-opt-name';
+        name.textContent = opt.name;
+        const badge = document.createElement('span');
+        badge.className = 'spec-opt-badge';
+        badge.textContent = isSelected ? '✓ AKTİF' : tierUnlocked ? 'SEÇ' : 'KİLİTLİ';
+        top.append(ico, name, badge);
+
+        const desc = document.createElement('div');
+        desc.className = 'spec-opt-desc';
+        desc.textContent = opt.desc;
+
+        btn.append(top, desc);
+        if (tierUnlocked) {
+          btn.addEventListener('click', () => this.selectWeaponSpec(selDef.id, tier, opt.id));
         }
+        grid.appendChild(btn);
       }
 
-      // Hide dead 'Tak' button on locked modules; show clean contextual CTA!
-      refs.equipBtn.classList.toggle('hidden', !isBaseUnlocked);
-      refs.equipBtn.classList.toggle('is-active', isEquippedHere);
-      refs.equipBtn.disabled = !canEquipThis;
-      refs.equipBtn.textContent = !selUnlocked ? 'Silah Kilitli' : isEquippedHere ? '✓ Takılı' : 'Tak';
-
-      refs.buyBtn.disabled = !canAfford;
-      if (isMax) {
-        refs.buyBtn.title = '';
-        this._patchCostButtonShell(refs.buyBtn, refs.buyShell, '', 0, 0, '★ MAX');
-      } else if (!isBaseUnlocked) {
-        refs.buyBtn.title = `${reqCores} Boss Çekirdeği + ${goldCost.toLocaleString('tr-TR')} Altın`;
-        this._patchCostButtonShell(refs.buyBtn, refs.buyShell, 'Aç', reqCores, goldCost);
-      } else {
-        refs.buyBtn.title = `${goldCost.toLocaleString('tr-TR')} Altın`;
-        this._patchCostButtonShell(refs.buyBtn, refs.buyShell, `▲ Sv.${baseLv + 1}`, 0, goldCost);
-      }
+      block.append(head, grid);
+      frag.appendChild(block);
     }
-  }
-
-  buyOrUpgradeAttachment(att) {
-    if (!this.state.workshop) {
-      this.state.workshop = { levels: {}, equippedByWeapon: {}, specials: {} };
-    }
-    const ws = this.state.workshop;
-    const lv = ws.levels?.[att.id] || 0;
-    if (lv >= MAX_WORKSHOP_LEVEL) return;
-
-    const goldCost = getWorkshopUpgradeCost(att, lv);
-    const reqCores = lv === 0 ? att.unlockCoreCost : 0;
-    const curCores = this.state.bossCores || 0;
-    if (this.state.gold < goldCost || curCores < reqCores) return;
-
-    this.state.gold -= goldCost;
-    this.state.bossCores = curCores - reqCores;
-    ws.levels[att.id] = lv + 1;
-
-    const selId = this.selectedWorkshopWeaponId;
-    const selSlot = getSlotByWeaponId(this.state, selId);
-    if (lv === 0) {
-      if (selSlot?.unlocked && !ws.equippedByWeapon?.[selId]) {
-        if (!ws.equippedByWeapon) ws.equippedByWeapon = {};
-        ws.equippedByWeapon[selId] = att.id;
-        this.showToast(`🔩 ${att.name} açıldı ve ${WEAPONS_BY_ID[selId]?.name || 'silaha'} takıldı!`);
-      } else {
-        this.showToast(`🔩 ${att.name} açıldı! İstediğin silaha takabilirsin.`);
-      }
-      sound.playMerge();
-    } else {
-      sound.playEquip();
-      this.showToast(`⬆️ ${att.name} Sv. ${lv + 1} oldu!`);
-    }
-
-    this.queueSave();
-    this.refreshHud();
-    this.renderWorkshop();
-  }
-
-  craftWeaponSpecial(weaponId, att) {
-    const ws = this.state.workshop;
-    const slot = getSlotByWeaponId(this.state, weaponId);
-    const wDef = WEAPONS_BY_ID[weaponId];
-    if (!ws || !att || !wDef || !slot?.unlocked) return;
-    if ((ws.levels?.[att.id] || 0) < 1) return;
-
-    const curRank = ws.specials?.[weaponId]?.[att.id] || 0;
-    if (curRank >= MAX_SPECIAL_RANK) return;
-
-    const cost = getSpecialCraftCost(att, curRank);
-    const curCores = this.state.bossCores || 0;
-    if (curCores < cost.cores || this.state.gold < cost.gold) return;
-
-    this.state.bossCores = curCores - cost.cores;
-    this.state.gold -= cost.gold;
-    if (!ws.specials) ws.specials = {};
-    if (!ws.specials[weaponId]) ws.specials[weaponId] = {};
-    const newRank = curRank + 1;
-    ws.specials[weaponId][att.id] = newRank;
-
-    if (!ws.equippedByWeapon) ws.equippedByWeapon = {};
-    if (!ws.equippedByWeapon[weaponId]) {
-      ws.equippedByWeapon[weaponId] = att.id;
-    }
-
-    sound.playMerge();
-    const specName = getSpecialAttachmentName(weaponId, att.id);
-    this.showToast(
-      curRank === 0
-        ? `★ ${specName} üretildi!`
-        : `★ ${specName} ★${newRank} seviyesine yükseltildi!`
-    );
-
-    this.queueSave();
-    this.refreshHud();
-    this.renderWorkshop();
-  }
-
-  toggleWeaponAttachment(weaponId, attId) {
-    const ws = this.state.workshop;
-    const att = WORKSHOP_BY_ID[attId];
-    const wDef = WEAPONS_BY_ID[weaponId];
-    const slot = getSlotByWeaponId(this.state, weaponId);
-    if (!ws || !att || !wDef || !slot?.unlocked) return;
-
-    const hasBase = (ws.levels?.[attId] || 0) >= 1;
-    if (!hasBase) return;
-    const hasSpecial = (ws.specials?.[weaponId]?.[attId] || 0) >= 1;
-
-    if (!ws.equippedByWeapon) ws.equippedByWeapon = {};
-    if (ws.equippedByWeapon[weaponId] === attId) {
-      delete ws.equippedByWeapon[weaponId];
-      sound.playSwitch(false);
-      this.showToast(`📤 ${wDef.name}: ${att.name} çıkarıldı`);
-    } else {
-      ws.equippedByWeapon[weaponId] = attId;
-      sound.playSwitch(true);
-      const label = hasSpecial ? `★ ${getSpecialAttachmentName(weaponId, attId)}` : att.name;
-      this.showToast(`✅ ${wDef.name} → ${label} takıldı!`);
-    }
-
-    this.queueSave();
-    this.refreshHud();
-    this.renderWorkshop();
+    this.elWorkshopList.replaceChildren(frag);
   }
 
   _ensureCommanderState() {

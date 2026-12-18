@@ -3,32 +3,23 @@ import {
   CAMPAIGN_REGIONS_BY_ID,
   COMMANDER_GEAR_BY_ID,
   COMMANDER_GEAR_SLOTS,
-  getMaxCrateMultiForLevel,
+  computeLegacyWorkshopRefund,
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
   MAX_GEAR_LEVEL,
-  MAX_SPECIAL_RANK,
   MAX_WEAPON_LEVEL,
-  MAX_WORKSHOP_LEVEL,
   RARITY_ORDER,
+  sanitizeAutoCrateMulti,
   WEAPON_SLOT_LAYOUT,
+  WEAPON_SPEC_TIERS,
+  WEAPON_SPECIALIZATIONS,
   WEAPONS_BY_ID,
-  WORKSHOP_ATTACHMENTS,
-  WORKSHOP_BY_ID,
-} from './data.js?v=138';
+} from './data.js?v=147';
 
 const SAVE_KEY = 'gun_army_mobile_save_v2';
 
 export function createDefaultWorkshop() {
-  const levels = {};
-  for (const att of WORKSHOP_ATTACHMENTS) {
-    levels[att.id] = 0;
-  }
-  return {
-    levels,
-    equippedByWeapon: {},
-    specials: {},
-  };
+  return {};
 }
 
 export function createDedicatedSlots() {
@@ -88,7 +79,7 @@ export function createDefaultState() {
   slots[0].level = 1;
 
   return {
-    schemaVersion: 10,
+    schemaVersion: 12,
     gold: 50,
     bones: 3,
     keys: 0,
@@ -122,6 +113,7 @@ export function createDefaultState() {
       drone: 0,
     },
     workshop: createDefaultWorkshop(),
+    weaponSpecs: {},
     slots,
   };
 }
@@ -234,53 +226,21 @@ export function loadState() {
       }
     }
 
-    const workshop = createDefaultWorkshop();
-    const parsedWs = parsed.workshop;
-    if (parsedWs && typeof parsedWs === 'object') {
-      for (const att of WORKSHOP_ATTACHMENTS) {
-        const rawLv = parsedWs.levels?.[att.id];
-        if (Number.isFinite(rawLv)) {
-          workshop.levels[att.id] = Math.max(0, Math.min(MAX_WORKSHOP_LEVEL, Math.floor(rawLv)));
-        }
-      }
-      if (parsedWs.specials && typeof parsedWs.specials === 'object') {
-        for (const [wId, wMap] of Object.entries(parsedWs.specials)) {
-          if (!WEAPONS_BY_ID[wId] || !wMap || typeof wMap !== 'object') continue;
-          for (const [attId, rawRank] of Object.entries(wMap)) {
-            if (!WORKSHOP_BY_ID[attId] || !Number.isFinite(rawRank)) continue;
-            const rank = Math.max(0, Math.min(MAX_SPECIAL_RANK, Math.floor(rawRank)));
-            if (rank > 0) {
-              if (!workshop.specials[wId]) workshop.specials[wId] = {};
-              workshop.specials[wId][attId] = rank;
-            }
-          }
-        }
-      }
-      if (parsedWs.equippedByWeapon && typeof parsedWs.equippedByWeapon === 'object') {
-        for (const [wId, attId] of Object.entries(parsedWs.equippedByWeapon)) {
-          if (!WEAPONS_BY_ID[wId] || !WORKSHOP_BY_ID[attId]) continue;
-          if ((workshop.levels[attId] || 0) >= 1) {
-            workshop.equippedByWeapon[wId] = attId;
-          }
-        }
-      } else if (Array.isArray(parsedWs.equipped)) {
-        // Migrate v4 global equipped modules onto the first unlocked weapons
-        const unlockedWeapons = freshSlots.filter((s) => s.unlocked && s.level >= 1).map((s) => s.weaponId);
-        let wi = 0;
-        for (const attId of parsedWs.equipped) {
-          if (!WORKSHOP_BY_ID[attId] || (workshop.levels[attId] || 0) < 1) continue;
-          if (wi >= unlockedWeapons.length) break;
-          workshop.equippedByWeapon[unlockedWeapons[wi]] = attId;
-          wi += 1;
-        }
-      }
-    }
-
-    const baseGold = Number.isFinite(parsed.gold) ? Math.max(0, Math.floor(parsed.gold)) : base.gold;
     let bossCores = Number.isFinite(parsed.bossCores) ? Math.max(0, Math.floor(parsed.bossCores)) : 0;
     if ((parsed.schemaVersion || 0) < 6 && Number.isFinite(parsed.bossChests) && parsed.bossChests > 0) {
       bossCores += Math.floor(parsed.bossChests) * 3;
     }
+
+    // One-time 100% Gold + Boss Core refund when legacy Workshop elements are replaced by Weapon Skill Trees (v12)
+    let workshopGoldRefund = 0;
+    if ((parsed.schemaVersion || 0) < 12 && parsed.workshop && typeof parsed.workshop === 'object') {
+      const refund = computeLegacyWorkshopRefund(parsed.workshop);
+      workshopGoldRefund = refund.goldRefund;
+      bossCores += refund.coreRefund;
+    }
+    const workshop = {};
+
+    const baseGold = Number.isFinite(parsed.gold) ? Math.max(0, Math.floor(parsed.gold)) : base.gold;
 
     let pendingRoll = null;
     if (parsed.pendingRoll && typeof parsed.pendingRoll === 'object' && WEAPONS_BY_ID[parsed.pendingRoll.weaponId]) {
@@ -315,9 +275,8 @@ export function loadState() {
     const crateLevel = Number.isFinite(parsed.crateLevel)
       ? Math.max(1, Math.min(MAX_CRATE_LEVEL, Math.floor(parsed.crateLevel)))
       : 1;
-    const maxMulti = getMaxCrateMultiForLevel(crateLevel);
     const crateMulti = Number.isFinite(parsed.crateMulti)
-      ? Math.max(1, Math.min(maxMulti, Math.floor(parsed.crateMulti)))
+      ? sanitizeAutoCrateMulti(parsed.crateMulti, crateLevel)
       : 1;
 
     const claimedRegionLords = Array.isArray(parsed.claimedRegionLords)
@@ -360,10 +319,25 @@ export function loadState() {
       }
     }
 
+    const weaponSpecs = {};
+    if (parsed.weaponSpecs && typeof parsed.weaponSpecs === 'object') {
+      for (const [wId, tiersObj] of Object.entries(parsed.weaponSpecs)) {
+        if (!WEAPON_SPECIALIZATIONS[wId] || !tiersObj || typeof tiersObj !== 'object') continue;
+        const clean = {};
+        for (const t of WEAPON_SPEC_TIERS) {
+          const val = tiersObj[t] || tiersObj[String(t)];
+          if (val === 'a' || val === 'b') clean[t] = val;
+        }
+        if (Object.keys(clean).length > 0) {
+          weaponSpecs[wId] = clean;
+        }
+      }
+    }
+
     const migrated = {
       ...base,
-      schemaVersion: 10,
-      gold: baseGold + migratedRefund,
+      schemaVersion: 12,
+      gold: baseGold + migratedRefund + workshopGoldRefund,
       bones: Number.isFinite(parsed.bones) ? Math.max(0, Math.floor(parsed.bones)) : base.bones,
       keys: Number.isFinite(parsed.keys) ? Math.max(0, Math.floor(parsed.keys)) : base.keys,
       bossCores,
@@ -403,9 +377,10 @@ export function loadState() {
       commander,
       upgrades,
       workshop,
+      weaponSpecs,
       slots: freshSlots,
     };
-    if ((parsed.schemaVersion || 0) < 10) {
+    if ((parsed.schemaVersion || 0) < 12) {
       saveState(migrated);
     }
     return migrated;

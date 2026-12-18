@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Gun Army Defense</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=124" />
+  <link rel="stylesheet" href="./styles.css?v=128" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -276,10 +276,11 @@
 
         <div class="bench-center">
           <div class="center-top crate-mode-bar">
-            <button id="btn-crate-multi" class="crate-mode-pill" type="button" aria-label="Çoklu kasa açma">×1</button>
-            <button id="btn-crate-auto" class="crate-mode-pill auto-pill" type="button" aria-pressed="false" aria-label="Otomatik kasa açma ve bildirim filtresi">
+            <button id="btn-crate-auto" class="crate-mode-pill auto-pill is-unified" type="button" aria-pressed="false" aria-label="Oto-Kasa">
+              <span id="crate-auto-icon" class="auto-lock-icon hidden" aria-hidden="true"></span>
               <span id="crate-auto-dot" class="auto-stop-dot" aria-hidden="true"></span>
               <span id="crate-auto-label" class="auto-pill-label">OTO</span>
+              <span id="crate-auto-badge" class="auto-tier-badge">Sv.3</span>
             </button>
           </div>
           <button id="btn-main-crate" class="big-crate-btn" type="button" aria-label="Silah Sandığı Aç">
@@ -669,7 +670,7 @@
             <polygon points="24,13.2 33.4,18.6 33.4,29.4 24,34.8 14.6,29.4 14.6,18.6" fill="#8b5a34" stroke="#0d0f14" stroke-width="2.6" stroke-linejoin="round" />
             <polygon points="24,19.4 28,21.7 28,26.3 24,28.6 20,26.3 20,21.7" fill="#252930" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
           </svg>
-          <h2 id="title-workshop">Atölye • Modüler Eklentiler</h2>
+          <h2 id="title-workshop">Atölye • Silah Uzmanlığı</h2>
         </div>
         <div class="sheet-header-right">
           <span id="workshop-core-badge" class="workshop-core-pill" title="Boss Çekirdeği">
@@ -686,10 +687,8 @@
       <div class="workshop-dock">
         <div id="workshop-weapon-bar" class="workshop-weapon-bar" role="tablist" aria-label="Silah Seç"></div>
         <div id="workshop-selected-hero" class="workshop-selected-hero"></div>
-        <div id="workshop-filter-bar" class="workshop-filter-bar" role="tablist" aria-label="Eklenti Filtresi">
-          <button class="ws-filter-btn is-active" type="button" data-ws-filter="all" role="tab" aria-selected="true">Tümü (7)</button>
-          <button class="ws-filter-btn" type="button" data-ws-filter="unlocked" role="tab" aria-selected="false">Açık (0)</button>
-          <button class="ws-filter-btn" type="button" data-ws-filter="locked" role="tab" aria-selected="false">Kilitli (7)</button>
+        <div class="spec-info-banner">
+          İstediğin zaman ücretsiz değiştirebilirsin • Her kademeden <strong>1 yetenek</strong> aktif olur
         </div>
       </div>
       <div class="sheet-body workshop-scroll-body">
@@ -905,42 +904,28 @@
       </div>
     </section>
 
-    <!-- Modal: Multi-Crate Count Picker (Small Vertical Floating Popup) -->
-    <section id="modal-crate-multi" class="sheet-modal multi-picker-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-crate-multi">
-      <div class="sheet-header multi-picker-header">
-        <div class="sheet-title-wrap">
-          <h2 id="title-crate-multi">Kasa Sayısı</h2>
-        </div>
-        <div class="sheet-header-right">
-          <span id="modal-multi-crate-lv" class="armory-lv-badge">Sv. 1</span>
-          <button class="close-btn multi-close" type="button" data-close aria-label="Kapat">✕</button>
-        </div>
-      </div>
-      <div class="multi-picker-body">
-        <div id="crate-multi-list" class="multi-picker-list"></div>
-        <div class="multi-picker-footer">
-          <span id="modal-multi-hint" class="multi-picker-hint">×2 → Sv.3</span>
-          <button id="btn-multi-open-crate-lv" class="multi-go-btn" type="button">Cephane ▸</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Modal: Auto-Crate Rarity Filter & Launch Popup -->
+    <!-- Modal: Auto-Crate Tier, Rarity Filter & Launch Popup -->
     <section id="modal-crate-auto" class="sheet-modal auto-picker-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-crate-auto">
       <div class="sheet-header auto-picker-header">
         <div class="sheet-title-wrap">
           <h2 id="title-crate-auto">Oto-Kasa</h2>
         </div>
         <div class="sheet-header-right">
-          <span id="modal-auto-multi-badge" class="armory-lv-badge">×1</span>
+          <span id="modal-auto-multi-badge" class="armory-lv-badge">🔒 Sv.3</span>
           <button class="close-btn multi-close" type="button" data-close aria-label="Kapat">✕</button>
         </div>
       </div>
       <div class="auto-picker-body">
-        <div class="auto-picker-kicker">BİLDİRİM EŞİĞİ (VE ÜSTÜ)</div>
-        <div id="crate-auto-rarity-grid" class="auto-rarity-grid" role="radiogroup" aria-label="Oto-Kasa bildirim nadirliği"></div>
-        <div id="modal-auto-note" class="auto-picker-note">Kopyaları otomatik toplar • Sadece yeni silahta durur (×1)</div>
+        <div class="auto-picker-kicker">OTO AÇIM KADEMESİ</div>
+        <div id="crate-auto-tier-grid" class="auto-tier-grid" role="radiogroup" aria-label="Oto-Kasa açım sayısı"></div>
+        <div id="modal-auto-tier-hint" class="auto-tier-hint"></div>
+        <div id="auto-rarity-section" class="auto-rarity-section">
+          <div class="auto-picker-kicker">BİLDİRİM EŞİĞİ (VE ÜSTÜ)</div>
+          <div id="crate-auto-rarity-grid" class="auto-rarity-grid" role="radiogroup" aria-label="Oto-Kasa bildirim nadirliği"></div>
+        </div>
+        <div id="modal-auto-note" class="auto-picker-note"></div>
         <button id="btn-start-auto-crate" class="primary-btn full-width auto-start-btn" type="button">OTO-KASA BAŞLAT</button>
+        <button id="btn-auto-go-crate-lv" class="primary-btn full-width auto-unlock-go-btn hidden" type="button">CEPHANE SEVİYESİNE GİT ▸</button>
       </div>
     </section>
 
@@ -1176,8 +1161,8 @@
           <span id="qw-dps" class="qw-dps"></span>
           <span id="qw-next-gain" class="qw-next-gain hidden"></span>
         </div>
-        <span id="qw-mod-pill" class="qw-mod-pill hidden"></span>
       </div>
+      <div id="qw-specs-row" class="qw-specs-row hidden"></div>
       <div id="qw-copy-row" class="arsenal-copy-row qw-copy-row">
         <div class="arsenal-copy-track">
           <div id="qw-copy-fill" class="arsenal-copy-fill"></div>
@@ -1189,11 +1174,11 @@
       <button id="btn-qw-upgrade" class="arsenal-up-btn qw-up-btn" type="button"></button>
       <div class="qw-shortcuts">
         <button id="btn-qw-open-arsenal" class="qw-shortcut-btn" type="button">Cephanelik'te Aç</button>
-        <button id="btn-qw-open-workshop" class="qw-shortcut-btn qw-shortcut-workshop" type="button">Atölye'de Modla</button>
+        <button id="btn-qw-open-workshop" class="qw-shortcut-btn qw-shortcut-workshop" type="button">Atölye'de Özelleştir</button>
       </div>
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=143"></script>
+  <script type="module" src="./src/main.js?v=147"></script>
 </body>
 </html>

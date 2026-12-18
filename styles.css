@@ -2561,6 +2561,11 @@ input:focus-visible {
   opacity: 0.62;
 }
 
+.ws-weapon-chip.has-unpicked {
+  border-color: #f5b935;
+  box-shadow: 0 0 9px rgba(245, 185, 53, 0.25);
+}
+
 .ws-chip-img {
   width: 48px;
   height: 22px;
@@ -3635,9 +3640,16 @@ input:focus-visible {
   background: #172133;
   border: 1.5px solid #476085;
   color: #e2e8f0;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1.2;
+  white-space: nowrap;
+}
+
+.crate-multi-chip.is-locked-chip {
+  background: #141a24;
+  border-color: #39485e;
+  color: #94a3b8;
 }
 
 .crate-perk-badge {
@@ -3649,9 +3661,16 @@ input:focus-visible {
   background: linear-gradient(180deg, #332712 0%, #1d1609 100%);
   border: 1.5px solid #d4a448;
   color: #fde68a;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1.2;
+  white-space: nowrap;
+}
+
+.crate-perk-badge.is-locked-chip {
+  background: #171d29;
+  border-color: #465872;
+  color: #cbd5e1;
 }
 
 .crate-perk-badge.is-unlock {
@@ -4880,11 +4899,14 @@ input:focus-visible {
 /* Combat Stats & Power Report Modal */
 .stats-modal-body {
   gap: 8px;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .stats-power-card {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: 7px;
   padding: 9px 11px;
   border-radius: 10px;
@@ -5006,6 +5028,7 @@ input:focus-visible {
 
 .stats-tabs-bar {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -5043,10 +5066,38 @@ input:focus-visible {
 .stats-breakdown-list {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 6px;
-  max-height: 292px;
+  max-height: min(320px, 44dvh);
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 4px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .stats-breakdown-list {
+    scrollbar-width: thin;
+    scrollbar-color: #354866 transparent;
+  }
+}
+
+.stats-breakdown-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.stats-breakdown-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.stats-breakdown-list::-webkit-scrollbar-thumb {
+  background: #354866;
+  border-radius: 999px;
+}
+
+.stats-breakdown-list::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .stats-row {
@@ -5434,41 +5485,88 @@ input:focus-visible {
 /* Bench Crate Multi & Auto-Open Mode Bar */
 .crate-mode-bar {
   gap: 5px;
-  padding-bottom: 4px;
+  padding-bottom: 3px;
 }
 
 .crate-mode-pill {
   flex: 1 1 0;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
   border: 1px solid #354a68;
   background: linear-gradient(180deg, #1b283c 0%, #0e1624 100%);
   color: #cbd5e1;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  gap: 5px;
+  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease, opacity 0.14s ease;
 }
 
-.crate-mode-pill.is-active {
-  background: linear-gradient(180deg, #926319 0%, #5c3c0a 100%);
-  border-color: #f5b935;
-  color: #fef08a;
-  box-shadow: 0 0 8px rgba(245, 185, 53, 0.25);
+.crate-mode-pill:active {
+  transform: translateY(1px);
 }
 
-.crate-mode-pill.is-locked-multi {
-  opacity: 0.72;
+.crate-mode-pill.is-unified {
+  justify-content: space-between;
+}
+
+.crate-mode-pill.is-locked {
+  background: linear-gradient(180deg, #161f2f 0%, #0c121d 100%);
+  border-color: #28364d;
+  color: #8b9bb2;
+  opacity: 0.86;
+}
+
+.auto-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.auto-btn-lock-svg,
+.crate-multi-lock-ico {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+}
+
+.auto-pill-label {
+  flex: 1 1 auto;
+  text-align: center;
+  line-height: 1;
+}
+
+.auto-tier-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 38, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.crate-mode-pill.is-locked .auto-tier-badge {
   color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.25);
 }
 
-.crate-mode-pill.auto-pill {
-  gap: 4px;
+.crate-mode-pill.auto-pill.is-active .auto-tier-badge {
+  background: rgba(0, 0, 0, 0.28);
+  border-color: rgba(255, 245, 245, 0.45);
+  color: #fff8de;
 }
 
 .auto-stop-dot {
@@ -5606,6 +5704,36 @@ input:focus-visible {
   transform: translateY(1px);
 }
 
+.arsenal-spec-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid #354a68;
+  background: linear-gradient(180deg, #1b283c 0%, #101826 100%);
+  color: #cbd5e1;
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.arsenal-spec-btn:active {
+  transform: translateY(1px);
+}
+
+.arsenal-spec-btn.has-unpicked {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+  color: #fffbeb;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.28);
+}
+
+.arsenal-spec-btn.is-locked-preview {
+  opacity: 0.72;
+  color: #94a3b8;
+}
+
 /* Settings Auto-Stop Select & Confirm Reset */
 .settings-select-row {
   display: flex;
@@ -5637,26 +5765,13 @@ input:focus-visible {
   color: #ffffff;
 }
 
-/* Small Vertical Floating Multi-Crate Picker */
-.multi-picker-modal {
-  left: 50%;
-  right: auto;
-  bottom: 196px;
-  width: 176px;
-  max-height: none;
-  transform: translateX(-50%) translateZ(0);
-  border-radius: 10px;
-  border: 1.5px solid #354a68;
-  border-top: 2px solid var(--brass);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88);
-}
-
+/* Auto-Crate Tier & Rarity Filter Modal */
 .auto-picker-modal {
   left: 50%;
   right: auto;
-  bottom: 214px;
-  width: min(308px, calc(100% - 20px));
-  max-height: none;
+  bottom: min(176px, 24dvh);
+  width: min(326px, calc(100% - 18px));
+  max-height: calc(100dvh - 140px);
   transform: translateX(-50%) translateZ(0);
   border-radius: 10px;
   border: 1.5px solid #354a68;
@@ -5681,9 +5796,9 @@ input:focus-visible {
 .auto-picker-body {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   padding: 8px 9px 9px;
-  overflow: visible;
+  overflow-y: auto;
 }
 
 .auto-picker-kicker {
@@ -5693,20 +5808,104 @@ input:focus-visible {
   color: #94a3b8;
 }
 
+.auto-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.auto-tier-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 4px 4px;
+  border-radius: 7px;
+  border: 1.5px solid #2e415e;
+  border-bottom: 2px solid #070b12;
+  background: linear-gradient(180deg, #182438 0%, #101826 100%);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.auto-tier-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.auto-tier-btn.is-selected {
+  border-color: #f5b935;
+  background: linear-gradient(180deg, #3c2c10 0%, #201708 100%);
+  box-shadow: 0 0 8px rgba(245, 185, 53, 0.25);
+}
+
+.auto-tier-btn.is-locked {
+  opacity: 0.56;
+  background: #0b111c;
+  border-color: #202c40;
+  cursor: not-allowed;
+}
+
+.auto-tier-val {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.auto-tier-btn.is-selected .auto-tier-val {
+  color: #fde68a;
+}
+
+.auto-tier-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  line-height: 1;
+}
+
+.auto-tier-btn.is-selected .auto-tier-sub {
+  color: #4ade80;
+}
+
+.auto-tier-hint {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fde68a;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.auto-rarity-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.auto-rarity-section.is-locked-section {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
 .auto-rarity-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
 }
 
 .auto-rarity-btn {
   position: relative;
-  min-height: 36px;
+  min-height: 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 5px;
-  padding: 4px 8px 4px 11px;
+  padding: 3px 8px 3px 11px;
   border-radius: 7px;
   border: 1.5px solid #2e415e;
   border-bottom: 2px solid #070b12;
@@ -5780,133 +5979,25 @@ input:focus-visible {
   line-height: 1.25;
 }
 
-.auto-start-btn {
+.auto-start-btn,
+.auto-unlock-go-btn {
   min-height: 36px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
   border-radius: 8px;
 }
 
-.multi-picker-header {
-  padding: 6px 8px;
-}
-
-.multi-picker-header h2 {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-}
-
-.multi-picker-header .armory-lv-badge {
-  padding: 1px 5px;
-  font-size: 9.5px;
+.auto-unlock-go-btn {
+  background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+  border-color: #fbbf24;
+  color: #fffbeb;
 }
 
 .multi-close {
   width: 20px;
   height: 20px;
   font-size: 10px;
-}
-
-.multi-picker-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 7px 8px 8px;
-  overflow: visible;
-}
-
-.multi-picker-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.multi-option-btn {
-  width: 100%;
-  min-height: 31px;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid #2e415e;
-  border-bottom: 2px solid #070b12;
-  background: linear-gradient(180deg, #182438 0%, #101826 100%);
-  color: var(--text);
-  cursor: pointer;
-  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
-}
-
-.multi-option-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.multi-option-btn.is-selected {
-  border-color: #f5b935;
-  background: linear-gradient(180deg, #33260f 0%, #1a1308 100%);
-  box-shadow: 0 0 10px rgba(245, 185, 53, 0.25);
-}
-
-.multi-option-btn.is-locked {
-  opacity: 0.52;
-  background: #0b111c;
-  border-color: #202c40;
-  cursor: not-allowed;
-}
-
-.multi-opt-val {
-  font-size: 13px;
-  font-weight: 900;
-  color: #f8fafc;
-  line-height: 1;
-}
-
-.multi-option-btn.is-selected .multi-opt-val {
-  color: #fef08a;
-}
-
-.multi-opt-sub {
-  font-size: 10px;
-  font-weight: 800;
-  color: #7dd3fc;
-  white-space: nowrap;
-}
-
-.multi-option-btn.is-selected .multi-opt-sub {
-  color: #4ade80;
-}
-
-.multi-option-btn.is-locked .multi-opt-sub {
-  color: #94a3b8;
-}
-
-.multi-picker-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding-top: 2px;
-}
-
-.multi-picker-hint {
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #94a3b8;
-  white-space: nowrap;
-}
-
-.multi-go-btn {
-  flex: 0 0 auto;
-  padding: 2px 7px;
-  border-radius: 4px;
-  border: 1px solid #d4a448;
-  background: linear-gradient(180deg, #3c2c12 0%, #241a09 100%);
-  color: #fde68a;
-  font-size: 9.5px;
-  font-weight: 900;
-  cursor: pointer;
 }
 
 /* ==========================================================================
@@ -7152,7 +7243,7 @@ input:focus-visible {
   position: relative;
   overflow: visible;
   padding: 0;
-  gap: 5px;
+  gap: 4px;
   background: transparent;
   border: none;
 }
@@ -7165,43 +7256,50 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .crate-mode-pill {
-  height: 30px;
+  height: 27px;
   background: linear-gradient(180deg, #9aa864 0%, #869452 72%, #6d7941 100%);
   border: 2.3px solid #14171c;
   border-radius: 8px;
   color: #111317;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.01em;
-  padding: 0 5px;
-  gap: 5px;
-  box-shadow: inset 0 1.5px 0 rgba(236, 242, 190, 0.45), inset 0 -3.5px 0 rgba(68, 76, 36, 0.52);
+  padding: 0 9px;
+  gap: 6px;
+  box-shadow: inset 0 1.5px 0 rgba(236, 242, 190, 0.45), inset 0 -3px 0 rgba(68, 76, 36, 0.52);
 }
 
-:root[data-theme="arcade"] .crate-mode-pill.is-active,
-:root[data-theme="arcade"] .crate-mode-pill.is-multi-active {
-  background: linear-gradient(180deg, #9aa864 0%, #869452 72%, #6d7941 100%);
-  border-color: #14171c;
-  color: #111317;
-  box-shadow: inset 0 1.5px 0 rgba(236, 242, 190, 0.45), inset 0 -3.5px 0 rgba(68, 76, 36, 0.52);
+:root[data-theme="arcade"] .crate-mode-pill.is-unified {
+  justify-content: center;
 }
 
-:root[data-theme="arcade"] #btn-crate-multi .multi-val {
+:root[data-theme="arcade"] .crate-mode-pill .auto-pill-label {
+  flex: 0 1 auto;
+}
+
+:root[data-theme="arcade"] .crate-mode-pill .auto-tier-badge {
+  background: rgba(20, 23, 28, 0.85);
+  border: 1.5px solid #0d0f14;
+  border-radius: 5px;
+  padding: 1px 6px;
   color: #fff7d6;
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 14.5px;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0;
-  -webkit-text-stroke: 3.1px #111317;
-  paint-order: stroke fill;
-  text-shadow: 0 1.6px 0 #111317;
+  line-height: 1.15;
 }
 
-:root[data-theme="arcade"] #btn-crate-multi .multi-caret {
-  color: #111317;
-  font-size: 14px;
-  line-height: 1;
-  transform: translateY(0.5px);
+:root[data-theme="arcade"] .crate-mode-pill.is-locked {
+  background: linear-gradient(180deg, #a79e88 0%, #8f8672 74%, #756d5b 100%);
+  border-color: #14171c;
+  color: #201d16;
+  opacity: 0.92;
+  box-shadow: inset 0 1.5px 0 rgba(247, 239, 220, 0.35), inset 0 -3px 0 rgba(62, 56, 44, 0.46);
+}
+
+:root[data-theme="arcade"] .crate-mode-pill.is-locked .auto-tier-badge {
+  background: #232732;
+  border-color: #0d0f14;
+  color: #f3d078;
 }
 
 :root[data-theme="arcade"] .crate-mode-pill.auto-pill.is-active,
@@ -7209,7 +7307,13 @@ input:focus-visible {
   background: linear-gradient(180deg, #e05246 0%, #b82c22 76%, #942018 100%);
   border-color: #14171c;
   color: #fff8de;
-  box-shadow: inset 0 1.5px 0 rgba(255, 224, 214, 0.45), inset 0 -3.5px 0 rgba(102, 16, 12, 0.52);
+  box-shadow: inset 0 1.5px 0 rgba(255, 224, 214, 0.45), inset 0 -3px 0 rgba(102, 16, 12, 0.52);
+}
+
+:root[data-theme="arcade"] .crate-mode-pill.auto-pill.is-active .auto-tier-badge {
+  background: rgba(20, 12, 10, 0.52);
+  border-color: rgba(255, 248, 222, 0.5);
+  color: #fff8de;
 }
 
 :root[data-theme="arcade"] .auto-stop-dot {
@@ -7226,7 +7330,7 @@ input:focus-visible {
   border: none;
   border-radius: 6px;
   padding: 6px 14px;
-  min-height: 67px;
+  min-height: 71px;
   gap: 0;
   overflow: visible;
   box-shadow: none;
@@ -7718,11 +7822,16 @@ input:focus-visible {
 
 @supports not selector(::-webkit-scrollbar) {
   :root[data-theme="arcade"] #modal-arsenal .sheet-body,
-:root[data-theme="arcade"] #modal-workshop .sheet-body,
-:root[data-theme="arcade"] #modal-dungeon .sheet-body,
-:root[data-theme="arcade"] #modal-skins .sheet-body,
-:root[data-theme="arcade"] #modal-missions .sheet-body,
-:root[data-theme="arcade"] #modal-workshop .workshop-weapon-bar {
+  :root[data-theme="arcade"] #modal-workshop .sheet-body,
+  :root[data-theme="arcade"] #modal-dungeon .sheet-body,
+  :root[data-theme="arcade"] #modal-skins .sheet-body,
+  :root[data-theme="arcade"] #modal-missions .sheet-body,
+  :root[data-theme="arcade"] #modal-combat-stats .sheet-body,
+  :root[data-theme="arcade"] #modal-combat-stats .stats-breakdown-list,
+  :root[data-theme="arcade"] #modal-bestiary .sheet-body,
+  :root[data-theme="arcade"] #modal-crate-auto .auto-picker-body,
+  :root[data-theme="arcade"] #modal-workshop .workshop-scroll-body,
+  :root[data-theme="arcade"] #modal-workshop .workshop-weapon-bar {
     scrollbar-width: thin;
     scrollbar-color: #9b8868 transparent;
   }
@@ -7732,7 +7841,12 @@ input:focus-visible {
 :root[data-theme="arcade"] #modal-workshop .sheet-body::-webkit-scrollbar,
 :root[data-theme="arcade"] #modal-dungeon .sheet-body::-webkit-scrollbar,
 :root[data-theme="arcade"] #modal-skins .sheet-body::-webkit-scrollbar,
-:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar {
+:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar,
+:root[data-theme="arcade"] #modal-combat-stats .sheet-body::-webkit-scrollbar,
+:root[data-theme="arcade"] #modal-combat-stats .stats-breakdown-list::-webkit-scrollbar,
+:root[data-theme="arcade"] #modal-bestiary .sheet-body::-webkit-scrollbar,
+:root[data-theme="arcade"] #modal-crate-auto .auto-picker-body::-webkit-scrollbar,
+:root[data-theme="arcade"] #modal-workshop .workshop-scroll-body::-webkit-scrollbar {
   width: 6px;
 }
 
@@ -7740,7 +7854,12 @@ input:focus-visible {
 :root[data-theme="arcade"] #modal-workshop .sheet-body::-webkit-scrollbar-track,
 :root[data-theme="arcade"] #modal-dungeon .sheet-body::-webkit-scrollbar-track,
 :root[data-theme="arcade"] #modal-skins .sheet-body::-webkit-scrollbar-track,
-:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar-track {
+:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar-track,
+:root[data-theme="arcade"] #modal-combat-stats .sheet-body::-webkit-scrollbar-track,
+:root[data-theme="arcade"] #modal-combat-stats .stats-breakdown-list::-webkit-scrollbar-track,
+:root[data-theme="arcade"] #modal-bestiary .sheet-body::-webkit-scrollbar-track,
+:root[data-theme="arcade"] #modal-crate-auto .auto-picker-body::-webkit-scrollbar-track,
+:root[data-theme="arcade"] #modal-workshop .workshop-scroll-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
@@ -7748,7 +7867,12 @@ input:focus-visible {
 :root[data-theme="arcade"] #modal-workshop .sheet-body::-webkit-scrollbar-thumb,
 :root[data-theme="arcade"] #modal-dungeon .sheet-body::-webkit-scrollbar-thumb,
 :root[data-theme="arcade"] #modal-skins .sheet-body::-webkit-scrollbar-thumb,
-:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar-thumb {
+:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar-thumb,
+:root[data-theme="arcade"] #modal-combat-stats .sheet-body::-webkit-scrollbar-thumb,
+:root[data-theme="arcade"] #modal-combat-stats .stats-breakdown-list::-webkit-scrollbar-thumb,
+:root[data-theme="arcade"] #modal-bestiary .sheet-body::-webkit-scrollbar-thumb,
+:root[data-theme="arcade"] #modal-crate-auto .auto-picker-body::-webkit-scrollbar-thumb,
+:root[data-theme="arcade"] #modal-workshop .workshop-scroll-body::-webkit-scrollbar-thumb {
   background: #9b8868;
   border-radius: 999px;
   border: 1px solid rgba(13, 15, 20, 0.22);
@@ -7758,7 +7882,12 @@ input:focus-visible {
 :root[data-theme="arcade"] #modal-workshop .sheet-body::-webkit-scrollbar-button,
 :root[data-theme="arcade"] #modal-dungeon .sheet-body::-webkit-scrollbar-button,
 :root[data-theme="arcade"] #modal-skins .sheet-body::-webkit-scrollbar-button,
-:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar-button {
+:root[data-theme="arcade"] #modal-missions .sheet-body::-webkit-scrollbar-button,
+:root[data-theme="arcade"] #modal-combat-stats .sheet-body::-webkit-scrollbar-button,
+:root[data-theme="arcade"] #modal-combat-stats .stats-breakdown-list::-webkit-scrollbar-button,
+:root[data-theme="arcade"] #modal-bestiary .sheet-body::-webkit-scrollbar-button,
+:root[data-theme="arcade"] #modal-crate-auto .auto-picker-body::-webkit-scrollbar-button,
+:root[data-theme="arcade"] #modal-workshop .workshop-scroll-body::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
@@ -7992,6 +8121,29 @@ input:focus-visible {
     0 2px 0 #0d0f14;
 }
 
+:root[data-theme="arcade"] #modal-arsenal .arsenal-spec-btn {
+  background: linear-gradient(180deg, #fcf5e3 0%, #ebdcb8 100%);
+  border: 2px solid #0d0f14;
+  border-radius: 8px;
+  color: #1f242c;
+  font-size: 10.5px;
+  font-weight: 900;
+  box-shadow: 0 2px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] #modal-arsenal .arsenal-spec-btn.has-unpicked {
+  background: linear-gradient(180deg, #ffe259 0%, #e59a16 100%);
+  border-color: #0d0f14;
+  color: #1b1202;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 210, 0.65), 0 2px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] #modal-arsenal .arsenal-spec-btn.is-locked-preview {
+  background: #d7c7a4;
+  color: #4f412e;
+  opacity: 0.85;
+}
+
 /* --------------------------------------------------------------------------
    2. ATÖLYE (#modal-workshop)
    -------------------------------------------------------------------------- */
@@ -8044,6 +8196,20 @@ input:focus-visible {
 :root[data-theme="arcade"] #modal-workshop .ws-weapon-chip.is-locked {
   background: linear-gradient(180deg, #747b86 0%, #5b626d 100%);
   opacity: 0.78;
+}
+
+:root[data-theme="arcade"] #modal-workshop .ws-weapon-chip.has-unpicked {
+  box-shadow:
+    inset 0 -4px 0 var(--chip-rarity, #7b8798),
+    0 0 0 2px #f59e0b,
+    0 2px 0 rgba(13, 15, 20, 0.35);
+}
+
+:root[data-theme="arcade"] #modal-workshop .ws-weapon-chip.is-active.has-unpicked {
+  box-shadow:
+    inset 0 -4px 0 var(--chip-rarity, #7b8798),
+    0 0 0 2.4px #ffe259,
+    0 2.5px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-workshop .ws-chip-img {
@@ -10427,6 +10593,11 @@ input:focus-visible {
   box-shadow: 0 2px 0 #0d0f14;
 }
 
+:root[data-theme="arcade"] #modal-crate-level .crate-multi-chip.is-locked-chip {
+  background: #423c33;
+  color: #e6dac0;
+}
+
 :root[data-theme="arcade"] #modal-crate-level .crate-perk-badge {
   background: linear-gradient(180deg, #ffe259 0%, #e59a16 100%);
   border: 2px solid #0d0f14;
@@ -10434,6 +10605,11 @@ input:focus-visible {
   color: #1b1202;
   font-weight: 900;
   box-shadow: 0 2px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] #modal-crate-level .crate-perk-badge.is-locked-chip {
+  background: #423c33;
+  color: #f3e6c8;
 }
 
 :root[data-theme="arcade"] #modal-crate-level .crate-perk-badge.is-unlock {
@@ -10747,6 +10923,44 @@ input:focus-visible {
   color: #5b4b34;
 }
 
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-btn {
+  background: linear-gradient(180deg, #fcf5e3 0%, #ebdcb8 100%);
+  border: 2px solid #0d0f14;
+  border-radius: 8px;
+  box-shadow: 0 2px 0 #0d0f14;
+  color: #1c2028;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-btn.is-selected {
+  background: linear-gradient(180deg, #fde68a 0%, #f5b935 100%);
+  border-color: #0d0f14;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 2px 0 #0d0f14;
+  color: #14171c;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-btn.is-selected .auto-tier-val {
+  color: #14171c;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-btn .auto-tier-sub {
+  color: #5b4b34;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-btn.is-selected .auto-tier-sub {
+  color: #15803d;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-btn.is-locked {
+  opacity: 0.72;
+  background: #d8c8a2;
+  border-color: #0d0f14;
+  color: #4f412e;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-tier-hint {
+  color: #7c4d08;
+}
+
 :root[data-theme="arcade"] #modal-crate-auto .auto-rarity-btn {
   background: linear-gradient(180deg, #fcf5e3 0%, #ebdcb8 100%);
   border: 2px solid #0d0f14;
@@ -10799,6 +11013,15 @@ input:focus-visible {
   color: #574a35;
   text-shadow: none;
   opacity: 0.85;
+}
+
+:root[data-theme="arcade"] #modal-crate-auto .auto-unlock-go-btn {
+  background: linear-gradient(180deg, #f6b93b 0%, #c77b12 100%);
+  border: 2.4px solid #0d0f14;
+  border-radius: 9px;
+  color: #fff9e6;
+  text-shadow: 0 1.4px 0 #4d2904;
+  box-shadow: 0 2.5px 0 #0d0f14;
 }
 
 /* 3. Ayarlar (#modal-settings) */
@@ -11579,6 +11802,281 @@ input:focus-visible {
 
 :root[data-theme="arcade"] .qw-shortcut-workshop {
   background: linear-gradient(180deg, #fde9b2 0%, #f0c969 100%);
+}
+
+.qw-specs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.qw-spec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #172336;
+  border: 1px solid #354a68;
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.qw-shortcut-workshop.has-unpicked {
+  background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+  border-color: #fbbf24;
+  color: #fffbeb;
+}
+
+:root[data-theme="arcade"] .qw-spec-chip {
+  background: #232833;
+  border: 1.6px solid #0d0f14;
+  color: #ffe26b;
+  box-shadow: 0 1.5px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] .qw-shortcut-workshop.has-unpicked {
+  background: linear-gradient(180deg, #ffe259 0%, #e59a16 100%);
+  border-color: #0d0f14;
+  color: #1b1202;
+}
+
+/* ==========================================================================
+   WEAPON SPECIALIZATION TREE INSIDE ATÖLYE (#modal-workshop)
+   ========================================================================== */
+.spec-info-banner {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-align: center;
+  background: #121b2b;
+  border: 1px solid #2a3b57;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.spec-tier-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: #121a29;
+  border: 1.5px solid #2c3e5b;
+}
+
+.spec-tier-block.needs-pick {
+  border-color: #f5b935;
+  box-shadow: 0 0 12px rgba(245, 185, 53, 0.16);
+}
+
+.spec-tier-block.is-locked {
+  opacity: 0.72;
+}
+
+.spec-tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.spec-tier-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #e2e8f0;
+}
+
+.spec-tier-status {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+.spec-tier-status.is-warn {
+  background: #78350f;
+  color: #fde68a;
+}
+
+.spec-tier-status.is-open {
+  background: #14532d;
+  color: #86efac;
+}
+
+.spec-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.spec-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #304462;
+  border-bottom: 2.5px solid #070b12;
+  background: linear-gradient(180deg, #1b283d 0%, #111927 100%);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.spec-option-card:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.spec-option-card.is-selected {
+  border-color: #22c55e;
+  background: linear-gradient(180deg, #163d25 0%, #0d2416 100%);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.22);
+}
+
+.spec-option-card.is-locked {
+  cursor: not-allowed;
+}
+
+.spec-opt-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.spec-opt-ico {
+  font-size: 13px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.spec-opt-name {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.15;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.spec-opt-badge {
+  flex: 0 0 auto;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.6);
+  color: #94a3b8;
+}
+
+.spec-option-card.is-selected .spec-opt-badge {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.spec-opt-desc {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #cbd5e1;
+}
+
+/* Arcade Vector Theme for Atölye Skill Tree (#modal-workshop) */
+:root[data-theme="arcade"] #modal-workshop .spec-info-banner {
+  background: #e5d5b0;
+  border: 2px solid #0d0f14;
+  color: #3f3220;
+  box-shadow: 0 2px 0 rgba(13, 15, 20, 0.16);
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-tier-block {
+  background: #e8d9b7;
+  border: 2.2px solid #0d0f14;
+  box-shadow: 0 2.5px 0 rgba(13, 15, 20, 0.22);
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-tier-block.needs-pick {
+  background: #f5e5b8;
+  border-color: #0d0f14;
+  box-shadow: inset 0 0 0 1.5px #f5b935, 0 2.5px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-tier-title {
+  color: #1c2028;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-tier-status {
+  background: #272c37;
+  border: 1.5px solid #0d0f14;
+  color: #e6dac0;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-tier-status.is-warn {
+  background: #e59a16;
+  color: #1b1202;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-tier-status.is-open {
+  background: #4e9a34;
+  color: #fff8de;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-option-card {
+  background: linear-gradient(180deg, #fcf5e3 0%, #ede0c0 100%);
+  border: 2.2px solid #0d0f14;
+  box-shadow: 0 2.5px 0 #0d0f14;
+  color: #1a1e26;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-option-card.is-selected {
+  background: linear-gradient(180deg, #d7f5be 0%, #aee488 100%);
+  border-color: #0d0f14;
+  box-shadow: inset 0 0 0 1.5px #4e9a34, 0 2.5px 0 #0d0f14;
+  color: #112207;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-option-card.is-locked {
+  background: #d5c5a1;
+  color: #4f412e;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-opt-badge {
+  background: #272c37;
+  border: 1.4px solid #0d0f14;
+  color: #fae9b8;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-option-card.is-selected .spec-opt-badge {
+  background: #3e8725;
+  color: #fff8de;
+}
+
+:root[data-theme="arcade"] #modal-workshop .spec-opt-desc {
+  color: #463a28;
+}
+
+@media (max-height: 660px) {
+  #modal-workshop .workshop-dock {
+    padding: 7px 9px 6px;
+    gap: 5px;
+  }
+  #modal-workshop .workshop-scroll-body {
+    padding: 7px 9px 12px;
+    gap: 6px;
+  }
+  .spec-tier-block {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .spec-option-card {
+    padding: 5px 7px;
+  }
 }
 
 /* ==========================================================================
@@ -12635,9 +13133,20 @@ input:focus-visible {
     height: 46px;
   }
 
+  :root[data-theme="arcade"] .crate-mode-pill {
+    height: 24px;
+    font-size: 12px;
+    padding: 0 7px;
+  }
+
   :root[data-theme="arcade"] .big-crate-btn {
-    min-height: 52px;
+    min-height: 55px;
     padding: 4px 10px;
+  }
+
+  .auto-picker-modal {
+    bottom: 84px;
+    max-height: calc(100dvh - 104px);
   }
 
   :root[data-theme="arcade"] .crate-bone-svg {
@@ -12706,8 +13215,19 @@ input:focus-visible {
     height: 39px;
   }
 
+  :root[data-theme="arcade"] .crate-mode-pill {
+    height: 22px;
+    font-size: 11px;
+    padding: 0 6px;
+  }
+
+  :root[data-theme="arcade"] .crate-mode-pill .auto-tier-badge {
+    font-size: 10px;
+    padding: 0.5px 5px;
+  }
+
   :root[data-theme="arcade"] .big-crate-btn {
-    min-height: 44px;
+    min-height: 47px;
     padding: 3px 8px;
   }
 

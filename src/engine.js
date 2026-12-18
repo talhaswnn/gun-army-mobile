@@ -8,20 +8,19 @@ import {
   getBossTierConfig,
   getCampaignBossCoreDropCount,
   getCommanderBarricadeShotDamage,
-  getGoldAttachmentBonus,
   getRegionProgressForWave,
   getStageWaveProfile,
   getWaveBossScale,
   getWaveNormalScale,
   getWaveRewardScale,
-  getWeaponAttachmentState,
   getWeaponDamage,
   getWeaponFireRate,
+  getWeaponSpecBonuses,
   MAX_TOTAL_GOLD_BONUS,
   rollCommanderGearDrop,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=138';
+} from './data.js?v=147';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -1345,13 +1344,15 @@ export class GameEngine {
 
       rt.cooldown -= dt;
       const pos = getSlotPosition(slot);
+      const spec = getWeaponSpecBonuses(def.id, slot.level, this.state.weaponSpecs);
+      const effRange = def.range * (1 + (spec.rangePct || 0));
 
       let target = null;
       let bestY = -Infinity;
       for (const e of this.enemies) {
         if (e.isEntering) continue;
         const dist = Math.hypot(e.x - pos.x, e.y - pos.y);
-        if (dist <= def.range && e.y > bestY) {
+        if (dist <= effRange && e.y > bestY) {
           bestY = e.y;
           target = e;
         }
@@ -1362,7 +1363,7 @@ export class GameEngine {
         rt.angle = desiredAngle;
         if (rt.cooldown <= 0) {
           const cmdBonuses = this.getFrameBonuses();
-          const effRate = getWeaponFireRate(def, slot.level) * cmdBonuses.armyFireRateMult;
+          const effRate = getWeaponFireRate(def, slot.level, this.state.weaponSpecs) * cmdBonuses.armyFireRateMult;
           rt.cooldown = 1 / effRate;
           const ammoType = def.ammoType || 'pistol';
           rt.recoil = ammoType === 'rocket' || ammoType === 'thermobaric' ? 11.5
@@ -1373,7 +1374,7 @@ export class GameEngine {
             : 4.2;
           rt.flash = 1;
           rt.flashSeed = Math.random();
-          this.fireWeapon(pos, desiredAngle, def, slot.level);
+          this.fireWeapon(pos, desiredAngle, def, slot.level, spec);
         }
       } else {
         rt.angle = slot.side === 'left' ? 0 : Math.PI;
@@ -1385,13 +1386,10 @@ export class GameEngine {
     return this._frameBonuses || computeCommanderBonuses(this.state);
   }
 
-  fireWeapon(pos, baseAngle, def, level) {
-    const attState = getWeaponAttachmentState(this.state.workshop, def.id);
+  fireWeapon(pos, baseAngle, def, level, spec = null) {
+    const activeSpec = spec || getWeaponSpecBonuses(def.id, level, this.state.weaponSpecs);
     const cmdBonuses = this.getFrameBonuses();
-    const damage = Math.max(1, Math.round(getWeaponDamage(def, level, this.state.workshop) * cmdBonuses.armyDmgMult));
-    const extraPierce = attState?.id === 'pierce'
-      ? Math.min(4, 1 + Math.floor((attState.level - 1) / 3)) + (attState.isSpecial ? 1 : 0)
-      : 0;
+    const damage = Math.max(1, Math.round(getWeaponDamage(def, level, this.state.workshop, this.state.weaponSpecs) * cmdBonuses.armyDmgMult));
     const ammoType = def.ammoType || 'pistol';
     const muzzleX = pos.x + Math.cos(baseAngle) * (def.barrelLen + 4);
     const muzzleY = pos.y + Math.sin(baseAngle) * (def.barrelLen + 4);
@@ -1483,8 +1481,17 @@ export class GameEngine {
       }
     }
 
-    for (let p = 0; p < def.pellets; p++) {
-      const spreadOffset = (Math.random() - 0.5) * def.spread * 2;
+    const basePellets = (def.pellets || 1) + (activeSpec.extraPellets || 0);
+    const hasDoubleShot = (activeSpec.doubleShotChance || 0) > 0 && Math.random() < activeSpec.doubleShotChance;
+    const totalPellets = hasDoubleShot
+      ? (basePellets > 1 ? basePellets + Math.max(1, Math.ceil(basePellets * 0.5)) : 2)
+      : basePellets;
+    const totalPierce = (def.pierce || 0) + (activeSpec.extraPierce || 0);
+    const effSplash = def.splash > 0 ? Math.round(def.splash * (1 + (activeSpec.splashPct || 0))) : 0;
+
+    for (let p = 0; p < totalPellets; p++) {
+      const spreadJitter = p >= basePellets ? Math.max(def.spread, 0.05) : def.spread;
+      const spreadOffset = (Math.random() - 0.5) * spreadJitter * 2;
       const ang = baseAngle + spreadOffset;
       this.projectiles.push({
         x: muzzleX,
@@ -1497,11 +1504,11 @@ export class GameEngine {
         ammoType,
         weaponId: def.id,
         sourceId: def.id,
-        att: attState,
-        splash: def.splash,
-        pierceLeft: def.pierce + extraPierce,
-        hitIds: (def.pierce + extraPierce) > 0 ? new Set() : null,
-        isRocket: def.splash > 0,
+        spec: activeSpec,
+        splash: effSplash,
+        pierceLeft: totalPierce,
+        hitIds: totalPierce > 0 ? new Set() : null,
+        isRocket: effSplash > 0,
         age: 0,
         smokeTimer: 0,
         life: 1.2,
@@ -1552,11 +1559,11 @@ export class GameEngine {
           if (p.hitIds) p.hitIds.add(e.id);
           const srcId = p.sourceId || (p.weaponId === 'commander_rifle' ? 'commander' : p.weaponId) || null;
           if (p.splash > 0) {
-            this.applySplashDamage(p.x, p.y, p.splash, p.damage, p.att, srcId);
+            this.applySplashDamage(p.x, p.y, p.splash, p.damage, null, srcId, p.spec || null);
             consumed = true;
             break;
           } else {
-            this.applyWorkshopOnHit(j, p.damage, e.x, e.y, p.color, p.att, true, srcId);
+            this.applyWorkshopOnHit(j, p.damage, e.x, e.y, p.color, null, true, srcId, p.spec || null);
             // Crisp ballistic impact sparks
             if (this.particles.length < 130) {
               const sparkColor = p.ammoType === 'cosmic' ? '#5eead4'
@@ -1594,7 +1601,7 @@ export class GameEngine {
     }
   }
 
-  applySplashDamage(cx, cy, radius, damage, att = null, sourceId = null) {
+  applySplashDamage(cx, cy, radius, damage, att = null, sourceId = null, spec = null) {
     this.screenShake = Math.max(this.screenShake, 5.8);
     sound.playExplosion();
     this.shockwaves.push({ x: cx, y: cy, radius, color: '#fb923c', life: 0.28, maxLife: 0.28 });
@@ -1618,7 +1625,7 @@ export class GameEngine {
       if (Math.hypot(e.x - cx, e.y - cy) <= radius + e.radius) {
         hitCount += 1;
         if (e.isBoss) hitBoss = true;
-        this.applyWorkshopOnHit(j, damage, e.x, e.y, '#fb923c', att, false, sourceId);
+        this.applyWorkshopOnHit(j, damage, e.x, e.y, '#fb923c', att, false, sourceId, spec);
       }
     }
     if (hitCount >= 2 || hitBoss) {
@@ -1626,129 +1633,48 @@ export class GameEngine {
     }
   }
 
-  applyWorkshopOnHit(enemyIndex, baseDamage, impactX, impactY, projectileColor, att = null, allowChain = true, sourceId = null) {
+  applyWorkshopOnHit(enemyIndex, baseDamage, impactX, impactY, projectileColor, att = null, allowChain = true, sourceId = null, spec = null) {
     const e = this.enemies[enemyIndex];
     if (!e) return;
 
     const vulnMult = 1 + (e.poisonTimer > 0 ? e.poisonVuln || 0 : 0);
     const cmdBonuses = this.getFrameBonuses();
-    const bossMult = e.isBoss ? cmdBonuses.bossDmgMult : 1;
-    let finalDmg = Math.round(baseDamage * vulnMult * bossMult);
+    const bossMult = e.isBoss ? cmdBonuses.bossDmgMult * (1 + (spec?.bossDmgPct || 0)) : 1;
+    const executeMult = (spec?.executePct && e.maxHp > 0 && (e.hp / e.maxHp) <= 0.35)
+      ? (1 + spec.executePct)
+      : 1;
+    let finalDmg = Math.round(baseDamage * vulnMult * bossMult * executeMult);
     let displayColor = projectileColor;
     let isCrit = false;
 
-    if (att?.id === 'gold') {
-      const bonus = getGoldAttachmentBonus(att.level, att.specialRank);
-      e.goldBonusPct = Math.max(e.goldBonusPct || 0, bonus);
-      e.goldTagged = true;
-    }
-
-    if (att?.id === 'cosmic') {
-      const critChance = Math.min(0.65, (0.12 + att.level * 0.03) * (att.isSpecial ? 1.25 : 1));
-      if (Math.random() < critChance) {
-        const critMult = (2.05 + att.level * 0.15) * (att.isSpecial ? 1.35 : 1);
-        finalDmg = Math.round(finalDmg * critMult);
-        displayColor = '#e879f9';
-        isCrit = true;
-        sound.playCrit();
-        this.shockwaves.push({
-          x: impactX,
-          y: impactY,
-          radius: att.isSpecial ? 28 : 22,
-          color: att.isSpecial ? '#fde047' : '#c084fc',
-          life: 0.22,
-          maxLife: 0.22,
-        });
-      }
-    } else if (cmdBonuses.critChance > 0 && Math.random() < cmdBonuses.critChance / 100) {
-      finalDmg = Math.round(finalDmg * cmdBonuses.critDmgMult);
+    const specCritChance = spec?.critChance || 0;
+    const specCritDmgBonus = spec?.critDmgPct || 0;
+    const totalCritChance = Math.min(0.95, (cmdBonuses.critChance > 0 ? cmdBonuses.critChance / 100 : 0) + specCritChance);
+    if (totalCritChance > 0 && Math.random() < totalCritChance) {
+      const critMult = Math.max(1.8, cmdBonuses.critDmgMult || 1.8) + specCritDmgBonus;
+      finalDmg = Math.round(finalDmg * critMult);
       displayColor = '#fde047';
       isCrit = true;
       sound.playCrit();
     }
 
-    const survived = this.damageEnemy(enemyIndex, finalDmg, displayColor, isCrit, sourceId);
+    const survived = this.damageEnemy(enemyIndex, finalDmg, displayColor, isCrit, sourceId, {
+      armorIgnore: spec?.armorIgnore || 0,
+    });
 
-    if (survived && att) {
-      if (att.id === 'ice') {
-        const slowPct = Math.min(0.68, (0.21 + att.level * 0.03) * att.powerMult);
-        e.slowTimer = att.isSpecial ? 3.0 : 2.4;
-        e.slowPct = Math.max(e.slowPct, slowPct);
-      } else if (att.id === 'fire') {
-        if (e.fireImmune) {
-          e.burnTimer = 0;
-          if (this.particles.length < 130 && Math.random() < 0.35) {
-            this.particles.push({
-              x: impactX,
-              y: impactY,
-              vx: (Math.random() - 0.5) * 34,
-              vy: -18 - Math.random() * 14,
-              size: 2.1,
-              color: '#fb923c',
-              isSpark: true,
-              life: 0.16,
-              maxLife: 0.16,
-            });
-          }
-        } else {
-          const burnRatio = (0.19 + att.level * 0.05) * att.powerMult;
-          e.burnTimer = 3.0;
-          e.burnDps = Math.max(e.burnDps, (baseDamage * burnRatio) / 3.0);
-          if (sourceId) e.burnSourceId = sourceId;
-        }
-      } else if (att.id === 'poison') {
-        e.poisonTimer = 4.0;
-        e.poisonPct = Math.max(e.poisonPct, (0.014 + att.level * 0.004) * att.powerMult);
-        e.poisonVuln = Math.max(e.poisonVuln, Math.min(0.55, (0.08 + att.level * 0.02) * att.powerMult));
-        if (sourceId) e.poisonSourceId = sourceId;
+    if (survived && spec) {
+      if (spec.knockback > 0 && !e.isEntering) {
+        const pushAmt = spec.knockback * (e.isBoss ? 0.20 : 1.0);
+        e.y = Math.max(16, e.y - pushAmt);
       }
-      if (att.isSpecial && this.particles.length < 130 && Math.random() < 0.35) {
-        this.particles.push({
-          x: impactX,
-          y: impactY,
-          vx: (Math.random() - 0.5) * 40,
-          vy: -25 - Math.random() * 20,
-          size: 2.2,
-          color: '#fde047',
-          isSpark: true,
-          life: 0.18,
-          maxLife: 0.18,
-        });
+      if (spec.slowPct > 0) {
+        e.slowTimer = Math.max(e.slowTimer || 0, 1.8);
+        e.slowPct = Math.max(e.slowPct || 0, Math.min(0.65, spec.slowPct));
       }
-    }
-
-    if (allowChain && att?.id === 'electric' && this.enemies.length > 0) {
-      const chance = Math.min(0.70, (0.19 + att.level * 0.03) * (att.isSpecial ? 1.25 : 1));
-      if (Math.random() < chance) {
-        const maxTargets = (att.level >= 5 ? 3 : 2) + (att.isSpecial ? 1 : 0);
-        const chainDmg = Math.max(1, Math.round(baseDamage * (0.37 + att.level * 0.05) * att.powerMult));
-        const candidates = [];
-        for (const cand of this.enemies) {
-          if (cand === e) continue;
-          const dist = Math.hypot(cand.x - impactX, cand.y - impactY);
-          if (dist <= 95) {
-            candidates.push({ cand, dist });
-          }
-        }
-        candidates.sort((a, b) => a.dist - b.dist);
-        const picked = candidates.slice(0, maxTargets);
-        if (picked.length > 0) {
-          sound.playZap();
-          for (const item of picked) {
-            const idx = this.enemies.indexOf(item.cand);
-            if (idx === -1) continue;
-            this.lightningArcs.push({
-              x1: impactX,
-              y1: impactY,
-              x2: item.cand.x,
-              y2: item.cand.y,
-              life: 0.18,
-              maxLife: 0.18,
-              seed: Math.random(),
-            });
-            this.damageEnemy(idx, chainDmg, att.isSpecial ? '#93c5fd' : '#60a5fa', false, sourceId);
-          }
-        }
+      if (spec.burnPct > 0 && !e.fireImmune) {
+        e.burnTimer = Math.max(e.burnTimer || 0, 3.0);
+        e.burnDps = Math.max(e.burnDps || 0, (baseDamage * spec.burnPct) / 3.0);
+        if (sourceId) e.burnSourceId = sourceId;
       }
     }
   }
@@ -1881,7 +1807,9 @@ export class GameEngine {
       } else if (e.isBoss && e.vulnerableTimer > 0) {
         effAmount = Math.round(effAmount * (e.vulnMult || 1.35));
       } else if (!e.isBoss && e.armorPct > 0 && !bypassArmor) {
-        effAmount = Math.max(1, Math.round(effAmount * (1 - e.armorPct / 100)));
+        const armorIgnore = Math.max(0, Math.min(0.95, opts?.armorIgnore || 0));
+        const effArmorPct = e.armorPct * (1 - armorIgnore);
+        effAmount = Math.max(1, Math.round(effAmount * (1 - effArmorPct / 100)));
       }
       hpDmgDealt = Math.min(prevHp, effAmount);
       e.hp -= effAmount;
