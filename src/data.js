@@ -401,197 +401,197 @@ export const WEAPON_SPEC_TIER_META = {
 export const WEAPON_SPECIALIZATIONS = {
   pistol: {
     10: [
-      { id: 'a', name: 'Çift Tetik', icon: '🔫', desc: '+%24 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.24, dmgPct: 0.10 } },
-      { id: 'b', name: 'Oyuk Uç', icon: '🎯', desc: '+%25 Kritik Şansı • +1 Delme', effects: { critChance: 0.25, extraPierce: 1 } },
+      { id: 'a', name: 'Çift Tetik', icon: '🔫', desc: '+%25 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.25, dmgPct: 0.10 } },
+      { id: 'b', name: 'Nişancı Ucu', icon: '🎯', desc: '+%22 Kritik Şansı • +%16 Menzil', effects: { critChance: 0.22, rangePct: 0.16 } },
     ],
     20: [
-      { id: 'a', name: 'Delici Namlu', icon: '🛡️', desc: '%50 Zırh Delme • +%16 Hasar', effects: { armorIgnore: 0.50, dmgPct: 0.16 } },
-      { id: 'b', name: 'İkiz Atış', icon: '⚡', desc: '%30 Çift Mermi Şansı • +%15 Menzil', effects: { doubleShotChance: 0.30, rangePct: 0.15 } },
+      { id: 'a', name: 'İkiz Atış', icon: '⚡', desc: '%30 Çift Mermi Şansı • +%14 Atış Hızı', effects: { doubleShotChance: 0.30, fireRatePct: 0.14 } },
+      { id: 'b', name: 'Zırh Avcısı', icon: '🛡️', desc: '%50 Zırh Delme • +%18 Hasar', effects: { armorIgnore: 0.50, dmgPct: 0.18 } },
     ],
     25: [
-      { id: 'a', name: 'Kritik İnfaz', icon: '💀', desc: '+%40 Zayıf (<%35 Can) • +%50 Kritik Hasarı', effects: { executePct: 0.40, critDmgPct: 0.50 } },
-      { id: 'b', name: 'Yakıcı Çekirdek', icon: '🔥', desc: '%40 Yakma + %22 Yavaşlatma • +%22 Hasar', effects: { burnPct: 0.40, slowPct: 0.22, dmgPct: 0.22 } },
+      { id: 'a', name: 'Kritik İnfaz', icon: '💀', desc: '+%45 Zayıf (<%35 Can) • +%55 Kritik Hasarı • +%15 Hasar', effects: { executePct: 0.45, critDmgPct: 0.55, dmgPct: 0.15 } },
+      { id: 'b', name: 'Hızlı Çekim Ustası', icon: '💨', desc: '%25 Çift Mermi Şansı • +%24 Atış Hızı • +%20 Hasar', effects: { doubleShotChance: 0.25, fireRatePct: 0.24, dmgPct: 0.20 } },
     ],
   },
   smg: {
     10: [
-      { id: 'a', name: 'Hızlı Şarjör', icon: '💨', desc: '+%26 Atış Hızı • +%8 Hasar', effects: { fireRatePct: 0.26, dmgPct: 0.08 } },
-      { id: 'b', name: 'Geri İtme Dalgası', icon: '💥', desc: 'Mermiler Geri İter (8) • +%14 Hasar', effects: { knockback: 8, dmgPct: 0.14 } },
+      { id: 'a', name: 'Hızlı Şarjör', icon: '💨', desc: '+%26 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.26, dmgPct: 0.10 } },
+      { id: 'b', name: 'Delici Namlu', icon: '🗡️', desc: '+1 Delme • +%15 Hasar', effects: { extraPierce: 1, dmgPct: 0.15 } },
     ],
     20: [
-      { id: 'a', name: 'Sekme Mermisi', icon: '🗡️', desc: '+2 Delme • +%15 Hasar', effects: { extraPierce: 2, dmgPct: 0.15 } },
-      { id: 'b', name: 'Şok Namlusu', icon: '❄️', desc: '%24 Yavaşlatma • +%18 Atış Hızı', effects: { slowPct: 0.24, fireRatePct: 0.18 } },
+      { id: 'a', name: 'Sekme Çekirdeği', icon: '🎯', desc: '+2 Delme • +%14 Menzil', effects: { extraPierce: 2, rangePct: 0.14 } },
+      { id: 'b', name: 'Çelik Şerit', icon: '🛡️', desc: '%50 Zırh Delme • +%18 Atış Hızı', effects: { armorIgnore: 0.50, fireRatePct: 0.18 } },
     ],
     25: [
-      { id: 'a', name: 'Mermi Sağanağı', icon: '⚡', desc: '%35 Çift Mermi Şansı • +%20 Hasar', effects: { doubleShotChance: 0.35, dmgPct: 0.20 } },
-      { id: 'b', name: 'Yakıcı Seri', icon: '🔥', desc: '%38 Yakma • %45 Zırh Delme • +%20 Hasar', effects: { burnPct: 0.38, armorIgnore: 0.45, dmgPct: 0.20 } },
+      { id: 'a', name: 'Mermi Sağanağı', icon: '⚡', desc: '%34 Çift Mermi Şansı • +%22 Hasar', effects: { doubleShotChance: 0.34, dmgPct: 0.22 } },
+      { id: 'b', name: 'Sürü Avcısı', icon: '💀', desc: '+%40 Zayıf (<%35 Can) • +1 Delme • +%24 Hasar', effects: { executePct: 0.40, extraPierce: 1, dmgPct: 0.24 } },
     ],
   },
   uzi: {
     10: [
       { id: 'a', name: 'Aşırı Seri', icon: '⚡', desc: '+%30 Atış Hızı • +%8 Hasar', effects: { fireRatePct: 0.30, dmgPct: 0.08 } },
-      { id: 'b', name: 'Kritik Yağmur', icon: '🎯', desc: '+%22 Kritik Şansı • +%12 Hasar', effects: { critChance: 0.22, dmgPct: 0.12 } },
+      { id: 'b', name: 'Kritik Yağmur', icon: '🎯', desc: '+%24 Kritik Şansı • +%10 Hasar', effects: { critChance: 0.24, dmgPct: 0.10 } },
     ],
     20: [
       { id: 'a', name: 'İkiz Namlu', icon: '🔫', desc: '+1 Ek Mermi (Saçma) • +%10 Menzil', effects: { extraPellets: 1, rangePct: 0.10 } },
-      { id: 'b', name: 'Sürüyü Biç', icon: '💀', desc: '+%35 Zayıf (<%35 Can) • +1 Delme', effects: { executePct: 0.35, extraPierce: 1 } },
+      { id: 'b', name: 'Acımasız Tarama', icon: '💀', desc: '+%38 Zayıf (<%35 Can) • +%16 Kritik Şansı', effects: { executePct: 0.38, critChance: 0.16 } },
     ],
     25: [
-      { id: 'a', name: 'Yakıcı Fırtına', icon: '🔥', desc: '%35 Yakma • +%24 Atış Hızı • +%18 Hasar', effects: { burnPct: 0.35, fireRatePct: 0.24, dmgPct: 0.18 } },
-      { id: 'b', name: 'Saf Kritik', icon: '💎', desc: '+%25 Kritik Şansı • +%65 Kritik Hasarı • +%18 Hasar', effects: { critChance: 0.25, critDmgPct: 0.65, dmgPct: 0.18 } },
+      { id: 'a', name: 'Saf Kritik Fırtına', icon: '💎', desc: '+%24 Kritik Şansı • +%70 Kritik Hasarı • +%18 Hasar', effects: { critChance: 0.24, critDmgPct: 0.70, dmgPct: 0.18 } },
+      { id: 'b', name: 'Hızlı Çift Tetik', icon: '💨', desc: '%32 Çift Mermi Şansı • +%26 Atış Hızı • +%16 Hasar', effects: { doubleShotChance: 0.32, fireRatePct: 0.26, dmgPct: 0.16 } },
     ],
   },
   shotgun: {
     10: [
-      { id: 'a', name: 'Geri İtme', icon: '💨', desc: 'Güçlü Geri İtme (18) • +%12 Hasar', effects: { knockback: 18, dmgPct: 0.12 } },
-      { id: 'b', name: 'Yakıcı Saçma', icon: '🔥', desc: '%35 Yakma Hasarı • +1 Saçma', effects: { burnPct: 0.35, extraPellets: 1 } },
+      { id: 'a', name: 'Geri İtme Fişeği', icon: '💨', desc: 'Geri İtme (14) • +%14 Hasar', effects: { knockback: 14, dmgPct: 0.14 } },
+      { id: 'b', name: 'Ejderha Nefesi', icon: '🔥', desc: '%38 Yakma Hasarı • +1 Saçma', effects: { burnPct: 0.38, extraPellets: 1 } },
     ],
     20: [
-      { id: 'a', name: 'Geniş Saçma', icon: '💥', desc: '+2 Saçma • +%14 Atış Hızı', effects: { extraPellets: 2, fireRatePct: 0.14 } },
+      { id: 'a', name: 'Geniş Saçma', icon: '💥', desc: '+2 Saçma • +%16 Atış Hızı', effects: { extraPellets: 2, fireRatePct: 0.16 } },
       { id: 'b', name: 'Zırh Kıran Fişek', icon: '🛡️', desc: '%55 Zırh Delme • +1 Delme • +%18 Hasar', effects: { armorIgnore: 0.55, extraPierce: 1, dmgPct: 0.18 } },
     ],
     25: [
-      { id: 'a', name: 'Şok Namlusu', icon: '❄️', desc: 'Dev Geri İtme (26) + %25 Yavaşlatma • +%24 Hasar', effects: { knockback: 26, slowPct: 0.25, dmgPct: 0.24 } },
-      { id: 'b', name: 'Cehennem Fişeği', icon: '🔥', desc: '%55 Yakma • +%22 Kritik Şansı • +%24 Hasar', effects: { burnPct: 0.55, critChance: 0.22, dmgPct: 0.24 } },
+      { id: 'a', name: 'Çift Namlu Pompa', icon: '⚡', desc: '%34 Çift Atış Şansı • +1 Saçma • +%20 Hasar', effects: { doubleShotChance: 0.34, extraPellets: 1, dmgPct: 0.20 } },
+      { id: 'b', name: 'Cehennem Fişeği', icon: '🔥', desc: '%52 Yakma • +%22 Kritik Şansı • +%22 Hasar', effects: { burnPct: 0.52, critChance: 0.22, dmgPct: 0.22 } },
     ],
   },
   ak47: {
     10: [
       { id: 'a', name: 'Çelik Çekirdek', icon: '🛡️', desc: '%50 Zırh Delme • +1 Delme • +%10 Hasar', effects: { armorIgnore: 0.50, extraPierce: 1, dmgPct: 0.10 } },
-      { id: 'b', name: 'Ağır Mühimmat', icon: '💥', desc: '+%24 Hasar • +%10 Menzil', effects: { dmgPct: 0.24, rangePct: 0.10 } },
+      { id: 'b', name: 'Ağır Mühimmat', icon: '💥', desc: '+%26 Hasar • +%12 Menzil', effects: { dmgPct: 0.26, rangePct: 0.12 } },
     ],
     20: [
-      { id: 'a', name: 'Sürekli Taarruz', icon: '⚡', desc: '+%24 Atış Hızı • +%16 Boss Hasarı', effects: { fireRatePct: 0.24, bossDmgPct: 0.16 } },
-      { id: 'b', name: 'Kızgın Namlu', icon: '🔥', desc: '%40 Yakma • +1 Delme • +%15 Hasar', effects: { burnPct: 0.40, extraPierce: 1, dmgPct: 0.15 } },
+      { id: 'a', name: 'Sürekli Taarruz', icon: '⚡', desc: '+%24 Atış Hızı • +%20 Boss Hasarı', effects: { fireRatePct: 0.24, bossDmgPct: 0.20 } },
+      { id: 'b', name: 'Zırh Parçalayıcı', icon: '🗡️', desc: '%35 Zırh Delme • +2 Delme • +%16 Hasar', effects: { armorIgnore: 0.35, extraPierce: 2, dmgPct: 0.16 } },
     ],
     25: [
-      { id: 'a', name: 'Çift Kurşun', icon: '🔫', desc: '%34 Çift Mermi Şansı • +%22 Hasar', effects: { doubleShotChance: 0.34, dmgPct: 0.22 } },
-      { id: 'b', name: 'İnfaz Timi', icon: '💀', desc: '+%45 Zayıf (<%35 Can) • +%25 Kritik Şansı • +%20 Hasar', effects: { executePct: 0.45, critChance: 0.25, dmgPct: 0.20 } },
+      { id: 'a', name: 'Çift Kurşun', icon: '🔫', desc: '%35 Çift Mermi Şansı • +%22 Hasar', effects: { doubleShotChance: 0.35, dmgPct: 0.22 } },
+      { id: 'b', name: 'İnfaz Timi', icon: '💀', desc: '+%48 Zayıf (<%35 Can) • +%24 Kritik Şansı • +%20 Hasar', effects: { executePct: 0.48, critChance: 0.24, dmgPct: 0.20 } },
     ],
   },
   carbine: {
     10: [
-      { id: 'a', name: 'Taktik Dürbün', icon: '🎯', desc: '+%22 Kritik Şansı • +%16 Menzil', effects: { critChance: 0.22, rangePct: 0.16 } },
-      { id: 'b', name: 'Seri Atış Modu', icon: '💨', desc: '+%25 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.25, dmgPct: 0.10 } },
+      { id: 'a', name: 'Taktik Dürbün', icon: '🎯', desc: '+%22 Kritik Şansı • +%18 Menzil', effects: { critChance: 0.22, rangePct: 0.18 } },
+      { id: 'b', name: 'Seri Atış Modu', icon: '💨', desc: '+%26 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.26, dmgPct: 0.10 } },
     ],
     20: [
-      { id: 'a', name: 'Zırh Parçalayan', icon: '🛡️', desc: '%55 Zırh Delme • +%18 Hasar • +1 Delme', effects: { armorIgnore: 0.55, dmgPct: 0.18, extraPierce: 1 } },
-      { id: 'b', name: 'Buzul Mermisi', icon: '❄️', desc: '%28 Yavaşlatma • Geri İtme (10) • +%15 Hasar', effects: { slowPct: 0.28, knockback: 10, dmgPct: 0.15 } },
+      { id: 'a', name: 'Zırh Delici Mühimmat', icon: '🛡️', desc: '%55 Zırh Delme • +1 Delme • +%18 Hasar', effects: { armorIgnore: 0.55, extraPierce: 1, dmgPct: 0.18 } },
+      { id: 'b', name: 'Krio Mühimmat', icon: '❄️', desc: '%22 Yavaşlatma • +%12 Menzil • +%16 Hasar', effects: { slowPct: 0.22, rangePct: 0.12, dmgPct: 0.16 } },
     ],
     25: [
-      { id: 'a', name: 'Nokta Atışı', icon: '💎', desc: '+%32 Boss Hasarı • +%65 Kritik Hasarı • +%20 Hasar', effects: { bossDmgPct: 0.32, critDmgPct: 0.65, dmgPct: 0.20 } },
-      { id: 'b', name: 'Hiper Şarjör', icon: '⚡', desc: '%35 Çift Mermi Şansı • +%22 Atış Hızı', effects: { doubleShotChance: 0.35, fireRatePct: 0.22 } },
+      { id: 'a', name: 'Nokta Atışı', icon: '💎', desc: '+%34 Boss Hasarı • +%65 Kritik Hasarı • +%20 Hasar', effects: { bossDmgPct: 0.34, critDmgPct: 0.65, dmgPct: 0.20 } },
+      { id: 'b', name: 'Hiper Şarjör', icon: '⚡', desc: '%34 Çift Mermi Şansı • +%22 Atış Hızı • +%14 Hasar', effects: { doubleShotChance: 0.34, fireRatePct: 0.22, dmgPct: 0.14 } },
     ],
   },
   sniper: {
     10: [
-      { id: 'a', name: 'Boss Avcısı', icon: '👑', desc: '+%35 Boss Hasarı • +%12 Hasar', effects: { bossDmgPct: 0.35, dmgPct: 0.12 } },
-      { id: 'b', name: 'Zırh Delici', icon: '🛡️', desc: '%65 Zırh Delme • +2 Delme', effects: { armorIgnore: 0.65, extraPierce: 2 } },
+      { id: 'a', name: 'Boss Avcısı', icon: '👑', desc: '+%38 Boss Hasarı • +%14 Hasar', effects: { bossDmgPct: 0.38, dmgPct: 0.14 } },
+      { id: 'b', name: 'Zırh Delici Nişan', icon: '🛡️', desc: '%65 Zırh Delme • +2 Delme', effects: { armorIgnore: 0.65, extraPierce: 2 } },
     ],
     20: [
-      { id: 'a', name: 'İnfaz Atışı', icon: '💀', desc: '+%50 Zayıf (<%35 Can) • +%20 Kritik Şansı', effects: { executePct: 0.50, critChance: 0.20 } },
-      { id: 'b', name: 'Hızlı Sürgü', icon: '⚡', desc: '+%30 Atış Hızı • +%14 Menzil', effects: { fireRatePct: 0.30, rangePct: 0.14 } },
+      { id: 'a', name: 'İnfaz Atışı', icon: '💀', desc: '+%55 Zayıf (<%35 Can) • +%22 Kritik Şansı', effects: { executePct: 0.55, critChance: 0.22 } },
+      { id: 'b', name: 'Hızlı Sürgü', icon: '⚡', desc: '+%32 Atış Hızı • +%16 Menzil', effects: { fireRatePct: 0.32, rangePct: 0.16 } },
     ],
     25: [
-      { id: 'a', name: 'Kafadan Vuruş', icon: '🎯', desc: '+%28 Kritik Şansı • +%75 Kritik Hasarı • +%20 Hasar', effects: { critChance: 0.28, critDmgPct: 0.75, dmgPct: 0.20 } },
-      { id: 'b', name: 'Çift Nişan', icon: '🔫', desc: '%35 Çift Atış Şansı • +2 Delme • +%18 Hasar', effects: { doubleShotChance: 0.35, extraPierce: 2, dmgPct: 0.18 } },
+      { id: 'a', name: 'Kafadan Vuruş', icon: '🎯', desc: '+%28 Kritik Şansı • +%80 Kritik Hasarı • +%22 Hasar', effects: { critChance: 0.28, critDmgPct: 0.80, dmgPct: 0.22 } },
+      { id: 'b', name: 'Çift Nişan', icon: '🔫', desc: '%36 Çift Atış Şansı • +%28 Boss Hasarı • +%20 Hasar', effects: { doubleShotChance: 0.36, bossDmgPct: 0.28, dmgPct: 0.20 } },
     ],
   },
   rpg: {
     10: [
-      { id: 'a', name: 'Dev Patlama', icon: '💣', desc: '+%35 Patlama Yarıçapı • +%14 Hasar', effects: { splashPct: 0.35, dmgPct: 0.14 } },
-      { id: 'b', name: 'Yakıcı Başlık', icon: '🔥', desc: '%48 Yakma Hasarı • +%12 Hasar', effects: { burnPct: 0.48, dmgPct: 0.12 } },
+      { id: 'a', name: 'Dev Patlama', icon: '💣', desc: '+%36 Patlama Yarıçapı • +%15 Hasar', effects: { splashPct: 0.36, dmgPct: 0.15 } },
+      { id: 'b', name: 'Napalm Başlığı', icon: '🔥', desc: '%50 Yakma Hasarı • +%14 Hasar', effects: { burnPct: 0.50, dmgPct: 0.14 } },
     ],
     20: [
-      { id: 'a', name: 'Çift Roket', icon: '🚀', desc: '%32 Çift Roket Şansı • +%12 Atış Hızı', effects: { doubleShotChance: 0.32, fireRatePct: 0.12 } },
-      { id: 'b', name: 'Sarsıcı Şok', icon: '💥', desc: 'Geri İtme (24) + %28 Yavaşlatma • +%20 Alan', effects: { knockback: 24, slowPct: 0.28, splashPct: 0.20 } },
+      { id: 'a', name: 'Çift Roket', icon: '🚀', desc: '%34 Çift Roket Şansı • +%14 Atış Hızı', effects: { doubleShotChance: 0.34, fireRatePct: 0.14 } },
+      { id: 'b', name: 'Termit Başlık', icon: '🛡️', desc: '%60 Zırh Delme • +%26 Boss Hasarı • +%14 Hasar', effects: { armorIgnore: 0.60, bossDmgPct: 0.26, dmgPct: 0.14 } },
     ],
     25: [
-      { id: 'a', name: 'Termit Çekirdek', icon: '👑', desc: '+%42 Boss Hasarı • %60 Zırh Delme • +%22 Hasar', effects: { bossDmgPct: 0.42, armorIgnore: 0.60, dmgPct: 0.22 } },
-      { id: 'b', name: 'Halı Bombardımanı', icon: '☄️', desc: '+%45 Patlama Alanı • %24 Çift Roket • +%20 Hasar', effects: { splashPct: 0.45, doubleShotChance: 0.24, dmgPct: 0.20 } },
+      { id: 'a', name: 'Halı Bombardımanı', icon: '☄️', desc: '+%45 Patlama Alanı • %26 Çift Roket • +%20 Hasar', effects: { splashPct: 0.45, doubleShotChance: 0.26, dmgPct: 0.20 } },
+      { id: 'b', name: 'Cehennem Napalmi', icon: '🔥', desc: '%45 Yakma • +%25 Patlama Alanı • +%26 Hasar', effects: { burnPct: 0.45, splashPct: 0.25, dmgPct: 0.26 } },
     ],
   },
   lmg: {
     10: [
-      { id: 'a', name: 'Tambur Yükleme', icon: '💨', desc: '+%28 Atış Hızı • +%8 Hasar', effects: { fireRatePct: 0.28, dmgPct: 0.08 } },
-      { id: 'b', name: 'Ağır Kalibre', icon: '🛡️', desc: '%50 Zırh Delme • +%18 Hasar', effects: { armorIgnore: 0.50, dmgPct: 0.18 } },
+      { id: 'a', name: 'Tambur Yükleme', icon: '💨', desc: '+%28 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.28, dmgPct: 0.10 } },
+      { id: 'b', name: 'Ağır Kalibre', icon: '🛡️', desc: '%52 Zırh Delme • +%20 Hasar', effects: { armorIgnore: 0.52, dmgPct: 0.20 } },
     ],
     20: [
-      { id: 'a', name: 'Baskı Ateşi', icon: '❄️', desc: '%26 Yavaşlatma • Geri İtme (9) • +%15 Hasar', effects: { slowPct: 0.26, knockback: 9, dmgPct: 0.15 } },
-      { id: 'b', name: 'Sürü Delici', icon: '🗡️', desc: '+2 Delme • +%20 Kritik Şansı', effects: { extraPierce: 2, critChance: 0.20 } },
+      { id: 'a', name: 'Baskı Ateşi', icon: '❄️', desc: '%25 Yavaşlatma • +%14 Menzil • +%16 Hasar', effects: { slowPct: 0.25, rangePct: 0.14, dmgPct: 0.16 } },
+      { id: 'b', name: 'Sürü Delici', icon: '🗡️', desc: '+2 Delme • +%22 Kritik Şansı', effects: { extraPierce: 2, critChance: 0.22 } },
     ],
     25: [
-      { id: 'a', name: 'Alev Yağmuru', icon: '🔥', desc: '%42 Yakma • %28 Çift Mermi Şansı • +%20 Hasar', effects: { burnPct: 0.42, doubleShotChance: 0.28, dmgPct: 0.20 } },
-      { id: 'b', name: 'Boss Avcı Şeridi', icon: '👑', desc: '+%38 Boss Hasarı • +%25 Atış Hızı • +%20 Hasar', effects: { bossDmgPct: 0.38, fireRatePct: 0.25, dmgPct: 0.20 } },
+      { id: 'a', name: 'Çift Şerit Barajı', icon: '⚡', desc: '%34 Çift Mermi Şansı • +%20 Atış Hızı • +%18 Hasar', effects: { doubleShotChance: 0.34, fireRatePct: 0.20, dmgPct: 0.18 } },
+      { id: 'b', name: 'Boss Avcı Şeridi', icon: '👑', desc: '+%40 Boss Hasarı • %35 Zırh Delme • +%24 Hasar', effects: { bossDmgPct: 0.40, armorIgnore: 0.35, dmgPct: 0.24 } },
     ],
   },
   heavy_shotgun: {
     10: [
-      { id: 'a', name: 'Ağır Şok', icon: '💨', desc: 'Güçlü Geri İtme (24) • +%15 Hasar', effects: { knockback: 24, dmgPct: 0.15 } },
-      { id: 'b', name: 'Volkanik Saçma', icon: '🔥', desc: '%42 Yakma Hasarı • +1 Saçma', effects: { burnPct: 0.42, extraPellets: 1 } },
+      { id: 'a', name: 'Ağır Şok Fişeği', icon: '💨', desc: 'Güçlü Geri İtme (16) • +%16 Hasar', effects: { knockback: 16, dmgPct: 0.16 } },
+      { id: 'b', name: 'Altın Saçma', icon: '💥', desc: '+2 Saçma • +%12 Hasar', effects: { extraPellets: 2, dmgPct: 0.12 } },
     ],
     20: [
-      { id: 'a', name: 'Sekizli Saçma', icon: '💥', desc: '+3 Saçma • +%12 Menzil', effects: { extraPellets: 3, rangePct: 0.12 } },
-      { id: 'b', name: 'Tungsten Fişek', icon: '🛡️', desc: '%65 Zırh Delme • +2 Delme • +%18 Hasar', effects: { armorIgnore: 0.65, extraPierce: 2, dmgPct: 0.18 } },
+      { id: 'a', name: 'Sekizli Saçma', icon: '🔫', desc: '+3 Saçma • +%14 Menzil', effects: { extraPellets: 3, rangePct: 0.14 } },
+      { id: 'b', name: 'Tungsten Fişek', icon: '🛡️', desc: '%65 Zırh Delme • +2 Delme • +%20 Hasar', effects: { armorIgnore: 0.65, extraPierce: 2, dmgPct: 0.20 } },
     ],
     25: [
-      { id: 'a', name: 'Çift Tetik Yıkım', icon: '⚡', desc: '%35 Çift Atış Şansı • +%24 Hasar', effects: { doubleShotChance: 0.35, dmgPct: 0.24 } },
-      { id: 'b', name: 'Altın Yargı', icon: '💎', desc: '+%28 Kritik Şansı • +%70 Kritik Hasarı • +%22 Hasar', effects: { critChance: 0.28, critDmgPct: 0.70, dmgPct: 0.22 } },
+      { id: 'a', name: 'Çift Tetik Yıkım', icon: '⚡', desc: '%36 Çift Atış Şansı • +%24 Hasar', effects: { doubleShotChance: 0.36, dmgPct: 0.24 } },
+      { id: 'b', name: 'Altın Yargı', icon: '💎', desc: '+%28 Kritik Şansı • +%75 Kritik Hasarı • +%22 Hasar', effects: { critChance: 0.28, critDmgPct: 0.75, dmgPct: 0.22 } },
     ],
   },
   minigun: {
     10: [
-      { id: 'a', name: 'Aşırı Devir', icon: '⚙️', desc: '+%32 Atış Hızı • +%8 Hasar', effects: { fireRatePct: 0.32, dmgPct: 0.08 } },
-      { id: 'b', name: 'Zırh Kemirici', icon: '🛡️', desc: '%55 Zırh Delme • +1 Delme • +%12 Hasar', effects: { armorIgnore: 0.55, extraPierce: 1, dmgPct: 0.12 } },
+      { id: 'a', name: 'Aşırı Devir', icon: '⚙️', desc: '+%32 Atış Hızı • +%10 Hasar', effects: { fireRatePct: 0.32, dmgPct: 0.10 } },
+      { id: 'b', name: 'Zırh Kemirici', icon: '🛡️', desc: '%58 Zırh Delme • +1 Delme • +%14 Hasar', effects: { armorIgnore: 0.58, extraPierce: 1, dmgPct: 0.14 } },
     ],
     20: [
-      { id: 'a', name: 'Kızıl Alev', icon: '🔥', desc: '%38 Yakma • +%22 Kritik Şansı', effects: { burnPct: 0.38, critChance: 0.22 } },
-      { id: 'b', name: 'İtici Duvar', icon: '💨', desc: 'Mermiler Geri İter (8) • %24 Yavaşlatma • +%16 Hasar', effects: { knockback: 8, slowPct: 0.24, dmgPct: 0.16 } },
+      { id: 'a', name: 'Kritik Fırtına', icon: '🎯', desc: '+%24 Kritik Şansı • +%50 Kritik Hasarı', effects: { critChance: 0.24, critDmgPct: 0.50 } },
+      { id: 'b', name: 'Kıyım Modu', icon: '💀', desc: '+%45 Zayıf (<%35 Can) • +%20 Atış Hızı • +%14 Hasar', effects: { executePct: 0.45, fireRatePct: 0.20, dmgPct: 0.14 } },
     ],
     25: [
-      { id: 'a', name: 'Cehennem Çekirdeği', icon: '👑', desc: '+%40 Boss Hasarı • +%25 Atış Hızı • +%20 Hasar', effects: { bossDmgPct: 0.40, fireRatePct: 0.25, dmgPct: 0.20 } },
-      { id: 'b', name: 'Çift Şerit Fırtına', icon: '⚡', desc: '%36 Çift Mermi Şansı • +1 Delme • +%22 Hasar', effects: { doubleShotChance: 0.36, extraPierce: 1, dmgPct: 0.22 } },
+      { id: 'a', name: 'Cehennem Çekirdeği', icon: '👑', desc: '+%44 Boss Hasarı • +%26 Atış Hızı • +%22 Hasar', effects: { bossDmgPct: 0.44, fireRatePct: 0.26, dmgPct: 0.22 } },
+      { id: 'b', name: 'Çift Şerit Fırtına', icon: '⚡', desc: '%38 Çift Mermi Şansı • +1 Delme • +%24 Hasar', effects: { doubleShotChance: 0.38, extraPierce: 1, dmgPct: 0.24 } },
     ],
   },
   railgun: {
     10: [
-      { id: 'a', name: 'Sonsuz Deliş', icon: '⚡', desc: '+4 Delme • +%65 Zırh Delme', effects: { extraPierce: 4, armorIgnore: 0.65 } },
-      { id: 'b', name: 'Aşırı Şarj', icon: '💥', desc: '+%28 Hasar • +%30 Boss Hasarı', effects: { dmgPct: 0.28, bossDmgPct: 0.30 } },
+      { id: 'a', name: 'Sonsuz Deliş', icon: '⚡', desc: '+4 Delme • %72 Zırh Delme', effects: { extraPierce: 4, armorIgnore: 0.72 } },
+      { id: 'b', name: 'Aşırı Şarj', icon: '💥', desc: '+%28 Hasar • +%32 Boss Hasarı', effects: { dmgPct: 0.28, bossDmgPct: 0.32 } },
     ],
     20: [
-      { id: 'a', name: 'Hızlı Kondansatör', icon: '💨', desc: '+%30 Atış Hızı • +%15 Menzil', effects: { fireRatePct: 0.30, rangePct: 0.15 } },
-      { id: 'b', name: 'Manyetik Şok', icon: '❄️', desc: 'Geri İtme (24) + %32 Yavaşlatma • +%22 Kritik Şansı', effects: { knockback: 24, slowPct: 0.32, critChance: 0.22 } },
+      { id: 'a', name: 'Hızlı Kondansatör', icon: '💨', desc: '+%32 Atış Hızı • +%16 Menzil', effects: { fireRatePct: 0.32, rangePct: 0.16 } },
+      { id: 'b', name: 'Yüksek Voltaj İnfazı', icon: '💀', desc: '+%52 Zayıf (<%35 Can) • +%24 Kritik Şansı • +%14 Hasar', effects: { executePct: 0.52, critChance: 0.24, dmgPct: 0.14 } },
     ],
     25: [
-      { id: 'a', name: 'Kuantum Vuruş', icon: '💎', desc: '+%30 Kritik Şansı • +%85 Kritik Hasarı • +%22 Hasar', effects: { critChance: 0.30, critDmgPct: 0.85, dmgPct: 0.22 } },
-      { id: 'b', name: 'İkiz Ray', icon: '🔫', desc: '%38 Çift Atış Şansı • +3 Delme • +%20 Hasar', effects: { doubleShotChance: 0.38, extraPierce: 3, dmgPct: 0.20 } },
+      { id: 'a', name: 'Kuantum Vuruş', icon: '💎', desc: '+%30 Kritik Şansı • +%90 Kritik Hasarı • +%24 Hasar', effects: { critChance: 0.30, critDmgPct: 0.90, dmgPct: 0.24 } },
+      { id: 'b', name: 'İkiz Ray', icon: '🔫', desc: '%38 Çift Atış Şansı • +3 Delme • +%22 Hasar', effects: { doubleShotChance: 0.38, extraPierce: 3, dmgPct: 0.22 } },
     ],
   },
   thermobaric: {
     10: [
-      { id: 'a', name: 'Nükleer Yarıçap', icon: '☢️', desc: '+%40 Patlama Yarıçapı • +%15 Hasar', effects: { splashPct: 0.40, dmgPct: 0.15 } },
-      { id: 'b', name: 'Kızgın Plazma', icon: '🔥', desc: '%60 Yakma Hasarı • %55 Zırh Delme', effects: { burnPct: 0.60, armorIgnore: 0.55 } },
+      { id: 'a', name: 'Nükleer Yarıçap', icon: '☢️', desc: '+%40 Patlama Yarıçapı • +%16 Hasar', effects: { splashPct: 0.40, dmgPct: 0.16 } },
+      { id: 'b', name: 'Kızgın Plazma', icon: '🔥', desc: '%65 Yakma Hasarı • %60 Zırh Delme', effects: { burnPct: 0.65, armorIgnore: 0.60 } },
     ],
     20: [
-      { id: 'a', name: 'Basınç Dalgası', icon: '💨', desc: 'Dev Geri İtme (30) + %34 Yavaşlatma • +%20 Alan', effects: { knockback: 30, slowPct: 0.34, splashPct: 0.20 } },
-      { id: 'b', name: 'İkiz Füze', icon: '🚀', desc: '%32 Çift Füze Şansı • +%16 Atış Hızı', effects: { doubleShotChance: 0.32, fireRatePct: 0.16 } },
+      { id: 'a', name: 'İkiz Füze', icon: '🚀', desc: '%34 Çift Füze Şansı • +%18 Atış Hızı', effects: { doubleShotChance: 0.34, fireRatePct: 0.18 } },
+      { id: 'b', name: 'Kaos Çekirdeği', icon: '💥', desc: '+%26 Hasar • +%22 Kritik Şansı • +%20 Alan', effects: { dmgPct: 0.26, critChance: 0.22, splashPct: 0.20 } },
     ],
     25: [
-      { id: 'a', name: 'Kaos Kıyameti', icon: '💀', desc: '+%50 Zayıf (<%35 Can) • +%45 Boss Hasarı • +%24 Hasar', effects: { executePct: 0.50, bossDmgPct: 0.45, dmgPct: 0.24 } },
-      { id: 'b', name: 'Süpernova Ateşi', icon: '☄️', desc: '+%45 Patlama Alanı • +%26 Kritik Şansı • +%25 Hasar', effects: { splashPct: 0.45, critChance: 0.26, dmgPct: 0.25 } },
+      { id: 'a', name: 'Kaos Kıyameti', icon: '💀', desc: '+%55 Zayıf (<%35 Can) • +%45 Boss Hasarı • +%24 Hasar', effects: { executePct: 0.55, bossDmgPct: 0.45, dmgPct: 0.24 } },
+      { id: 'b', name: 'Süpernova Ateşi', icon: '☄️', desc: '+%45 Patlama Alanı • +%70 Kritik Hasarı • +%26 Hasar', effects: { splashPct: 0.45, critDmgPct: 0.70, dmgPct: 0.26 } },
     ],
   },
   starbreaker: {
     10: [
-      { id: 'a', name: 'Yıldız Delici', icon: '🗡️', desc: '+3 Delme • %70 Zırh Delme • +%12 Hasar', effects: { extraPierce: 3, armorIgnore: 0.70, dmgPct: 0.12 } },
-      { id: 'b', name: 'Kozmik Fırtına', icon: '⚡', desc: '+%28 Atış Hızı • +%18 Menzil', effects: { fireRatePct: 0.28, rangePct: 0.18 } },
+      { id: 'a', name: 'Yıldız Delici', icon: '🗡️', desc: '+3 Delme • %75 Zırh Delme • +%14 Hasar', effects: { extraPierce: 3, armorIgnore: 0.75, dmgPct: 0.14 } },
+      { id: 'b', name: 'Kozmik Fırtına', icon: '⚡', desc: '+%30 Atış Hızı • +%18 Menzil', effects: { fireRatePct: 0.30, rangePct: 0.18 } },
     ],
     20: [
-      { id: 'a', name: 'Zaman Çöküşü', icon: '❄️', desc: '%35 Yavaşlatma + Geri İtme (14) • +%22 Hasar', effects: { slowPct: 0.35, knockback: 14, dmgPct: 0.22 } },
-      { id: 'b', name: 'Galaktik Yargı', icon: '👑', desc: '+%42 Boss Hasarı • +%24 Kritik Şansı', effects: { bossDmgPct: 0.42, critChance: 0.24 } },
+      { id: 'a', name: 'Yerçekimi Çöküşü', icon: '❄️', desc: '%30 Yavaşlatma • +%24 Hasar', effects: { slowPct: 0.30, dmgPct: 0.24 } },
+      { id: 'b', name: 'Galaktik Yargı', icon: '👑', desc: '+%44 Boss Hasarı • +%26 Kritik Şansı', effects: { bossDmgPct: 0.44, critChance: 0.26 } },
     ],
     25: [
-      { id: 'a', name: 'Evren Çöküşü', icon: '💎', desc: '+%30 Kritik Şansı • +%85 Kritik Hasarı • +%25 Hasar', effects: { critChance: 0.30, critDmgPct: 0.85, dmgPct: 0.25 } },
+      { id: 'a', name: 'Evren Çöküşü', icon: '💎', desc: '+%30 Kritik Şansı • +%90 Kritik Hasarı • +%26 Hasar', effects: { critChance: 0.30, critDmgPct: 0.90, dmgPct: 0.26 } },
       { id: 'b', name: 'Çift Yörünge', icon: '🌌', desc: '%40 Çift Mermi Şansı • +2 Delme • +%24 Hasar', effects: { doubleShotChance: 0.40, extraPierce: 2, dmgPct: 0.24 } },
     ],
   },
@@ -632,7 +632,7 @@ export function getWeaponSpecBonuses(weaponId, level = 1, weaponSpecs = null) {
     }
   }
   out.armorIgnore = Math.min(0.95, out.armorIgnore);
-  out.slowPct = Math.min(0.65, out.slowPct);
+  out.slowPct = Math.min(0.38, out.slowPct);
   out.doubleShotChance = Math.min(0.85, out.doubleShotChance);
   return out;
 }
@@ -757,7 +757,139 @@ export function getWeaponDps(weaponDef, level = 1, workshop = null, weaponSpecs 
   const critChance = spec.critChance || 0;
   const critMult = 1.8 + (spec.critDmgPct || 0);
   const critFactor = critChance > 0 ? 1 + Math.min(0.95, critChance) * (critMult - 1) : 1;
-  return Math.round(dmg * rate * pellets * doubleFactor * critFactor);
+  const burnFactor = 1 + (spec.burnPct || 0) * 0.65;
+  const execFactor = 1 + (spec.executePct || 0) * 0.35;
+  const armorFactor = 1 + (spec.armorIgnore || 0) * 0.18;
+  const bossFactor = 1 + (spec.bossDmgPct || 0) * 0.15;
+  return Math.round(dmg * rate * pellets * doubleFactor * critFactor * burnFactor * execFactor * armorFactor * bossFactor);
+}
+
+export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = null, wave = 1, cmdBonuses = null, opts = null) {
+  const dmg = getWeaponDamage(weaponDef, level, null, weaponSpecs);
+  const rate = getWeaponFireRate(weaponDef, level, weaponSpecs);
+  const spec = getWeaponSpecBonuses(weaponDef.id, level, weaponSpecs);
+  const pellets = (weaponDef.pellets || 1) + (spec.extraPellets || 0);
+  const extraOnDouble = pellets > 1 ? Math.ceil(pellets * 0.5) / pellets : 1;
+  const doubleFactor = 1 + (spec.doubleShotChance || 0) * extraOnDouble;
+
+  const totalCritChance = Math.min(0.95, ((cmdBonuses?.critChance || 0) / 100) + (spec.critChance || 0));
+  const critMult = Math.max(1.8, cmdBonuses?.critDmgMult || 1.8) + (spec.critDmgPct || 0);
+  const critFactor = totalCritChance > 0 ? 1 + totalCritChance * (critMult - 1) : 1;
+
+  // 4-stack additive burn scales with final crit dmg; fast weapons cap at 4 stacks over 3s
+  const effBurnStacks = Math.min(4, Math.max(1, rate * pellets * 1.5));
+  const burnFactor = 1 + Math.min(0.55, ((spec.burnPct || 0) * effBurnStacks) / (3.0 * Math.max(0.5, rate * pellets)));
+  const execFactor = (spec.executePct || 0) > 0 ? 1 / (0.65 + 0.35 / (1 + spec.executePct)) : 1;
+
+  const w = Math.max(1, Math.floor(wave || 1));
+  const stageProf = getStageWaveProfile(w);
+  const regMix = stageProf.regInfo.region.enemyMix;
+  const pArmoredWave = regMix ? (regMix.armored || 0) : (w >= 4 ? 0.24 : 0);
+  const magmaShareWave = stageProf.signatureType === 'magma_brute' ? stageProf.signatureShare : 0;
+  const weightedArmorShare = pArmoredWave * (1 - stageProf.signatureShare) * 0.20 + magmaShareWave * 0.30;
+  const armorFactor = 1 + (spec.armorIgnore || 0) * Math.min(0.35, weightedArmorShare);
+
+  // Road-coverage uptime from turret mount row & effRange (center road at x=195, turret dx=121, lane H=528)
+  const slotRow = Number.isFinite(opts?.slotRow)
+    ? opts.slotRow
+    : (WEAPON_SLOT_LAYOUT.find((s) => s.weaponId === weaponDef.id)?.row ?? 3);
+  const slotY = 34 + slotRow * 72;
+  const effRange = weaponDef.range * (1 + (spec.rangePct || 0));
+  const dy = effRange > 121 ? Math.sqrt(effRange * effRange - 121 * 121) : 0;
+  const coveredSpan = Math.max(0, Math.min(528, slotY + dy) - Math.max(0, slotY - dy));
+  const roadCoverage = coveredSpan / 528;
+  const uptimeFactor = 0.25 + 0.75 * roadCoverage;
+
+  const count = 6 + Math.min(34, Math.floor(w * 2.3));
+  const density = Math.max(0.2, Math.min(1, (count - 4) / 36));
+  const effSplash = weaponDef.splash > 0 ? weaponDef.splash * (1 + (spec.splashPct || 0)) : 0;
+  const splashMult = effSplash > 0 ? 1 + Math.min(3.0, (effSplash / 34) * density) : 1;
+  const totalPierce = (weaponDef.pierce || 0) + (spec.extraPierce || 0);
+  const pierceMult = totalPierce > 0 ? 1 + Math.min(2.2, Math.sqrt(totalPierce) * 0.65) * density : 1;
+  const multiTargetFactor = effSplash > 0 ? splashMult : pierceMult;
+
+  const isBossWave = w % 10 === 0;
+  const fullBossMult = (cmdBonuses?.bossDmgMult || 1) * (1 + (spec.bossDmgPct || 0));
+  const waveTargetFactor = isBossWave
+    ? (0.55 * multiTargetFactor + 0.45 * fullBossMult)
+    : multiTargetFactor;
+
+  const ccFactor = opts?.includePersonalCc
+    ? (1 + Math.min(0.14, Math.min(0.38, spec.slowPct || 0) * 0.22 + Math.min(25, spec.knockback || 0) * 0.0025))
+    : 1;
+
+  return Math.round(
+    dmg * rate * pellets * doubleFactor * critFactor *
+    burnFactor * execFactor * armorFactor * uptimeFactor * waveTargetFactor * ccFactor
+  );
+}
+
+export function computeTeamDefenseWindowMult(state, wave = 1, bonuses = null) {
+  const b = bonuses || computeCommanderBonuses(state);
+  const w = Math.max(1, Math.floor(wave || 1));
+  const isBossWave = w % 10 === 0;
+  const count = 6 + Math.min(34, Math.floor(w * 2.3));
+  const spawnDur = count * Math.max(0.28, 1.0 - w * 0.035);
+  const baseTravel = isBossWave ? 30.0 : 16.5;
+
+  let maxSlow = 0;
+  let slowCoverageRate = 0;
+  let maxKb = 0;
+  let kbTriggerRate = 0;
+
+  if (Array.isArray(state?.slots)) {
+    for (const slot of state.slots) {
+      if (!slot.unlocked || slot.level < 1) continue;
+      const def = WEAPONS_BY_ID[slot.weaponId];
+      if (!def) continue;
+      const spec = getWeaponSpecBonuses(def.id, slot.level, state?.weaponSpecs);
+      if (!(spec.slowPct > 0 || spec.knockback > 0)) continue;
+
+      const rate = getWeaponFireRate(def, slot.level, state?.weaponSpecs) * (b.armyFireRateMult || 1);
+      const pellets = (def.pellets || 1) + (spec.extraPellets || 0);
+      const extraOnDouble = pellets > 1 ? Math.ceil(pellets * 0.5) / pellets : 1;
+      const hitsPerSec = rate * pellets * (1 + (spec.doubleShotChance || 0) * extraOnDouble);
+      const effSplash = def.splash > 0 ? def.splash * (1 + (spec.splashPct || 0)) : 0;
+      const totalPierce = (def.pierce || 0) + (spec.extraPierce || 0);
+
+      if (spec.slowPct > 0) {
+        maxSlow = Math.max(maxSlow, spec.slowPct);
+        const cov = isBossWave ? 1.0 : (effSplash > 0 ? 1.0 : Math.min(1.0, 0.35 + totalPierce * 0.15));
+        slowCoverageRate += hitsPerSec * cov;
+      }
+      if (spec.knockback > 0) {
+        maxKb = Math.max(maxKb, spec.knockback);
+        const cov = isBossWave
+          ? 1.0
+          : (effSplash > 0 ? Math.min(1.0, effSplash / 75) : Math.min(0.85, (1 + totalPierce) * 0.18));
+        // Simultaneous pellets share the enemy kbCooldown ICD, so use shot rate rather than pellet rate
+        kbTriggerRate += rate * (1 + (spec.doubleShotChance || 0) * 0.5) * cov;
+      }
+    }
+  }
+
+  const slowUptime = slowCoverageRate > 0 ? 1 - Math.exp(-slowCoverageRate * 0.65) : 0;
+  const slowCap = isBossWave ? 0.22 : 0.38;
+  const effSlow = Math.min(slowCap, maxSlow * slowUptime);
+  const roadSlowFrac = isBossWave ? 0.82 : 0.72;
+  const slowWalkMult = 1 / (1 - effSlow * roadSlowFrac);
+
+  const kbUptime = kbTriggerRate > 0 ? 1 - Math.exp(-kbTriggerRate * 0.55) : 0;
+  const kbBonus = isBossWave
+    ? Math.min(0.06, (maxKb / 28) * 0.05 * kbUptime)
+    : Math.min(0.14, (maxKb / 28) * 0.12 * kbUptime);
+
+  const ccWalkCap = isBossWave ? 1.25 : 1.42;
+  const ccWalkMult = Math.min(ccWalkCap, slowWalkMult * (1 + kbBonus));
+
+  const barricadeEhp = (b.barricadeMaxHp || 100) / (1 - Math.min(0.60, (b.barricadeArmorPct || 0) / 100));
+  const regInfo = getRegionProgressForWave(w);
+  const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.15 : 1;
+  const ehpRatio = barricadeEhp / (100 * cycleMult);
+  const extraBarricadeSec = Math.min(isBossWave ? 9.0 : 5.5, Math.max(0, ehpRatio - 1) * (isBossWave ? 2.6 : 1.7));
+
+  const mult = (spawnDur + baseTravel * ccWalkMult + extraBarricadeSec) / (spawnDur + baseTravel);
+  return { mult, ccWalkMult, extraBarricadeSec, effSlow };
 }
 
 export function getWeaponSalvageValue(weaponDef, level = 1) {
@@ -1301,10 +1433,11 @@ export function getRecommendedWaveDps(wave = 1) {
     pWalker = Math.max(0, 1 - pRunner - pArmored);
   }
 
+  const armoredEffHp = (ENEMY_TYPES.armored?.hp || 60) / (1 - (ENEMY_TYPES.armored?.armorPct || 0) / 100);
   const baseMixHp =
     pWalker * (ENEMY_TYPES.walker?.hp || 26) +
     pRunner * (ENEMY_TYPES.runner?.hp || 18) +
-    pArmored * (ENEMY_TYPES.armored?.hp || 75);
+    pArmored * armoredEffHp;
 
   const SIG_EFF_MULT = {
     crystal_shield: 1.32,
@@ -1318,14 +1451,40 @@ export function getRecommendedWaveDps(wave = 1) {
 
   const totalNormalHp = count * avgBaseHp * normalScale;
   const spawnDur = count * Math.max(0.28, 1.0 - w * 0.035);
-  const normalReq = Math.max(10, Math.round((totalNormalHp / (spawnDur + 10.5)) * 1.18));
+
+  const travelSec = (def) => {
+    const r = def?.radius || 14;
+    const spd = Math.max(10, def?.speed || 30);
+    const stopY = 528 - Math.max(12, r * 0.72) - 4;
+    const startY = -r - 10;
+    return (stopY - startY) / spd;
+  };
+  const normWeightSum = Math.max(1, baseMixHp);
+  const baseMixTravel =
+    (pWalker * (ENEMY_TYPES.walker?.hp || 26) * travelSec(ENEMY_TYPES.walker) +
+      pRunner * (ENEMY_TYPES.runner?.hp || 18) * travelSec(ENEMY_TYPES.runner) +
+      pArmored * armoredEffHp * travelSec(ENEMY_TYPES.armored)) /
+    normWeightSum;
+  const sigTravel = sigDef ? travelSec(sigDef) : baseMixTravel;
+  const totalAvgWeight = Math.max(1, avgBaseHp);
+  const avgTravelSec =
+    (baseMixHp * (1 - signatureShare) * baseMixTravel + sigEffHp * signatureShare * sigTravel) /
+    totalAvgWeight;
+
+  // Pure zero-CC baseline benchmark; player CC + Barricade credit is computed on player power
+  const normalReq = Math.max(10, Math.round(totalNormalHp / (spawnDur + avgTravelSec)));
 
   if (w % 10 === 0) {
     const bossDef = ENEMY_TYPES[regInfo.bossTypeId] || ENEMY_TYPES.boss;
     const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.12 : 1;
     const roleMult = regInfo.isRegionLord ? 1.0 : 0.86;
     const bossHp = (bossDef?.hp || 420) * bossScale * roleMult * cycleMult;
-    const bossReq = Math.round(((totalNormalHp + bossHp * 1.15) / (spawnDur + 26)) * 1.15);
+    const BOSS_PHASE_MULT = { boss: 1.06, boss_t2: 1.18, boss_bio: 1.15, boss_magma: 1.20, boss_cosmic: 1.25 };
+    const basePhaseEff = BOSS_PHASE_MULT[bossDef?.id] || 1.06;
+    const bossPhaseEff = regInfo.isRegionLord ? basePhaseEff : 1 + (basePhaseEff - 1) * 0.65;
+    const br = bossDef?.radius || 28;
+    const bossTravelSec = (528 - Math.max(12, br * 0.72) - 4 - 68) / Math.max(10, bossDef?.speed || 15) + 1.5;
+    const bossReq = Math.round((totalNormalHp + bossHp * bossPhaseEff) / (spawnDur + 1.2 + bossTravelSec));
     return Math.max(normalReq, bossReq);
   }
   return normalReq;
@@ -1335,10 +1494,10 @@ export function getPowerReadinessState(currentDps = 0, recommendedDps = 1) {
   const rec = Math.max(1, recommendedDps || 1);
   const ratio = Math.max(0, currentDps || 0) / rec;
   const pct = Math.round(ratio * 100);
-  if (ratio >= 1.05) {
+  if (ratio >= 1.00) {
     return { ratio, pct, tier: 'good', label: 'RAHAT' };
   }
-  if (ratio >= 0.75) {
+  if (ratio >= 0.72) {
     return { ratio, pct, tier: 'warn', label: 'SINIRDA' };
   }
   return { ratio, pct, tier: 'danger', label: 'ZOR' };
@@ -1513,7 +1672,8 @@ export const ENEMY_TYPES = {
     name: 'Zırhlı Zombi',
     radius: 15,
     speed: 27,
-    hp: 75,
+    hp: 60,
+    armorPct: 20,
     reward: 8,
     damage: 22,
     attackInterval: 1.25,
@@ -2079,7 +2239,7 @@ export function getCommanderBarricadeShotDamage(state, bonuses = null) {
     for (const s of state.slots) {
       if (s.unlocked && s.level >= 1) {
         const def = WEAPONS_BY_ID[s.weaponId];
-        if (def) teamDps += getWeaponDps(def, s.level, state.workshop);
+        if (def) teamDps += getWeaponDps(def, s.level, state.workshop, state.weaponSpecs);
       }
     }
   }

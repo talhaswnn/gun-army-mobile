@@ -1,5 +1,5 @@
-import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, RARITIES, WEAPONS_BY_ID } from './data.js?v=147';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=147';
+import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, RARITIES, WEAPONS_BY_ID } from './data.js?v=151';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=151';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=132';
 import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=138';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=134';

@@ -20,7 +20,7 @@ import {
   rollCommanderGearDrop,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=147';
+} from './data.js?v=151';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -146,6 +146,7 @@ export class GameEngine {
     this.waveDamageStats = {
       wave: state?.wave || 1,
       total: 0,
+      elapsed: 0,
       bySource: Object.create(null),
     };
     this.lastWaveDamageStats = null;
@@ -253,12 +254,14 @@ export class GameEngine {
       this.lastWaveDamageStats = {
         wave: this.waveDamageStats.wave,
         total: this.waveDamageStats.total,
+        elapsed: this.waveDamageStats.elapsed || 0,
         bySource: { ...this.waveDamageStats.bySource },
       };
     }
     this.waveDamageStats = {
       wave: w,
       total: 0,
+      elapsed: 0,
       bySource: Object.create(null),
     };
     this.isBossWave = forceBoss || w % 10 === 0;
@@ -536,6 +539,9 @@ export class GameEngine {
     }
 
     if (this.waveActive) {
+      if (this.waveDamageStats) {
+        this.waveDamageStats.elapsed = (this.waveDamageStats.elapsed || 0) + dt;
+      }
       this.updateSpawner(dt);
       this.updateEnemies(dt);
       if (this.waveActive) {
@@ -837,8 +843,13 @@ export class GameEngine {
       landingStun: 0,
       slowTimer: 0,
       slowPct: 0,
+      kbCooldown: 0,
+      kbStacks: 0,
+      kbDecayTimer: 0,
+      kbImmuneTimer: 0,
       burnTimer: 0,
       burnDps: 0,
+      burnStacks: 0,
       burnTickAccum: 0,
       poisonTimer: 0,
       poisonPct: 0,
@@ -1022,6 +1033,12 @@ export class GameEngine {
         e.slowTimer = Math.max(0, e.slowTimer - dt);
         if (e.slowTimer === 0) e.slowPct = 0;
       }
+      if (e.kbCooldown > 0) e.kbCooldown = Math.max(0, e.kbCooldown - dt);
+      if (e.kbImmuneTimer > 0) e.kbImmuneTimer = Math.max(0, e.kbImmuneTimer - dt);
+      if (e.kbDecayTimer > 0) {
+        e.kbDecayTimer = Math.max(0, e.kbDecayTimer - dt);
+        if (e.kbDecayTimer === 0) e.kbStacks = 0;
+      }
       if (e.hasteTimer > 0) {
         e.hasteTimer = Math.max(0, e.hasteTimer - dt);
       }
@@ -1108,7 +1125,7 @@ export class GameEngine {
         e.walkBlend = Math.max(0, (e.walkBlend ?? 1) - dt * 10);
         e.attackCooldown -= dt;
         if (e.attackCooldown <= 0) {
-          e.attackCooldown = (e.attackInterval || 1.0) * (e.enraged ? 0.78 : 1.0) * (e.slowTimer > 0 ? 1.25 : 1.0);
+          e.attackCooldown = (e.attackInterval || 1.0) * (e.enraged ? 0.78 : 1.0) * (e.slowTimer > 0 ? 1 + (e.slowPct || 0) * 0.45 : 1.0);
           e.attackLunge = 1.0;
           const regInfo = getRegionProgressForWave(this.state.wave);
           const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.15 : 1;
@@ -1276,24 +1293,29 @@ export class GameEngine {
       // Fire burn DoT tick
       if (e.burnTimer > 0) {
         e.burnTimer = Math.max(0, e.burnTimer - dt);
-        e.burnTickAccum += dt;
-        if (e.burnTickAccum >= 0.45) {
-          e.burnTickAccum -= 0.45;
-          const burnDmg = Math.max(1, Math.round(e.burnDps * 0.45));
-          if (this.particles.length < 130) {
-            this.particles.push({
-              x: e.x + (Math.random() - 0.5) * e.radius,
-              y: e.y - 2,
-              vx: (Math.random() - 0.5) * 14,
-              vy: -22 - Math.random() * 14,
-              size: 2.4,
-              color: '#fb923c',
-              life: 0.25,
-              maxLife: 0.25,
-            });
-          }
-          if (!this.damageEnemy(i, burnDmg, '#fb923c', false, e.burnSourceId || null, { isDoT: true })) {
-            continue;
+        if (e.burnTimer === 0) {
+          e.burnDps = 0;
+          e.burnStacks = 0;
+        } else {
+          e.burnTickAccum += dt;
+          if (e.burnTickAccum >= 0.45) {
+            e.burnTickAccum -= 0.45;
+            const burnDmg = Math.max(1, Math.round(e.burnDps * 0.45));
+            if (this.particles.length < 130) {
+              this.particles.push({
+                x: e.x + (Math.random() - 0.5) * e.radius,
+                y: e.y - 2,
+                vx: (Math.random() - 0.5) * 14,
+                vy: -22 - Math.random() * 14,
+                size: 2.4,
+                color: '#fb923c',
+                life: 0.25,
+                maxLife: 0.25,
+              });
+            }
+            if (!this.damageEnemy(i, burnDmg, '#fb923c', false, e.burnSourceId || null, { isDoT: true })) {
+              continue;
+            }
           }
         }
       }
@@ -1663,17 +1685,44 @@ export class GameEngine {
     });
 
     if (survived && spec) {
-      if (spec.knockback > 0 && !e.isEntering) {
-        const pushAmt = spec.knockback * (e.isBoss ? 0.20 : 1.0);
-        e.y = Math.max(16, e.y - pushAmt);
+      if (spec.knockback > 0 && !e.isEntering && e.y >= 68 && e.kbCooldown <= 0 && e.kbImmuneTimer <= 0) {
+        const drTable = e.isBoss ? [1.0, 0.45, 0] : [1.0, 0.55, 0.25, 0];
+        const drMult = drTable[Math.min(e.kbStacks || 0, drTable.length - 1)];
+        if (drMult > 0) {
+          const maxPush = e.isBoss ? 4 : 18;
+          const basePush = Math.min(maxPush, spec.knockback * (e.isBoss ? 0.20 : 1.0));
+          const pushAmt = basePush * drMult;
+          const minY = e.isBoss ? 76 : 64;
+          e.y = Math.max(minY, e.y - pushAmt);
+          e.kbCooldown = e.isBoss ? 1.40 : 0.55;
+          e.kbStacks = (e.kbStacks || 0) + 1;
+          e.kbDecayTimer = 3.5;
+          if (e.kbStacks >= drTable.length - 1) {
+            e.kbImmuneTimer = 3.5;
+            e.kbStacks = 0;
+            e.kbDecayTimer = 0;
+          }
+        }
       }
       if (spec.slowPct > 0) {
-        e.slowTimer = Math.max(e.slowTimer || 0, 1.8);
-        e.slowPct = Math.max(e.slowPct || 0, Math.min(0.65, spec.slowPct));
+        const slowCap = e.isBoss ? 0.22 : 0.38;
+        const effSlow = Math.min(slowCap, spec.slowPct * (e.isBoss ? 0.65 : 1.0));
+        e.slowTimer = Math.max(e.slowTimer || 0, e.isBoss ? 1.5 : 1.8);
+        e.slowPct = Math.max(e.slowPct || 0, effSlow);
       }
       if (spec.burnPct > 0 && !e.fireImmune) {
-        e.burnTimer = Math.max(e.burnTimer || 0, 3.0);
-        e.burnDps = Math.max(e.burnDps || 0, (baseDamage * spec.burnPct) / 3.0);
+        const hitDps = Math.max(1, (finalDmg * spec.burnPct) / 3.0);
+        if (e.burnTimer <= 0) {
+          e.burnDps = hitDps;
+          e.burnStacks = 1;
+        } else if ((e.burnStacks || 0) < 4) {
+          e.burnDps = (e.burnDps || 0) + hitDps;
+          e.burnStacks = (e.burnStacks || 0) + 1;
+        } else {
+          const avgStack = (e.burnDps || 0) / 4;
+          if (hitDps > avgStack) e.burnDps = (e.burnDps || 0) - avgStack + hitDps;
+        }
+        e.burnTimer = 3.0;
         if (sourceId) e.burnSourceId = sourceId;
       }
     }
@@ -1685,6 +1734,7 @@ export class GameEngine {
 
     const isDoT = Boolean(opts?.isDoT);
     const bypassArmor = Boolean(opts?.bypassArmor);
+    const armorIgnore = Math.max(0, Math.min(0.95, opts?.armorIgnore || 0));
     let effAmount = amount;
     let displayColor = color;
     let shieldHit = false;
@@ -1693,7 +1743,8 @@ export class GameEngine {
     let hpDmgDealt = 0;
 
     if (!e.isBoss && e.hitShield > 0 && !isDoT) {
-      e.hitShield -= 1;
+      const pips = (isCrit || armorIgnore >= 0.50) ? 2 : 1;
+      e.hitShield = Math.max(0, e.hitShield - pips);
       e.hitFlash = 0.72;
       displayColor = '#67e8f9';
       if (this.particles.length < 165) {
@@ -1728,8 +1779,9 @@ export class GameEngine {
       shieldHit = true;
       const isLava = e.shieldType === 'lava';
       const isCosmic = e.shieldType === 'cosmic';
+      const lavaDr = (e.bossRole === 'vanguard' ? 0.20 : 0.30) * (1 - armorIgnore * 0.75);
       const mitigated = isLava
-        ? Math.max(1, Math.round(effAmount * (e.bossRole === 'vanguard' ? 0.80 : 0.70)))
+        ? Math.max(1, Math.round(effAmount * (1 - lavaDr)))
         : effAmount;
       const absorbed = Math.min(e.shield, mitigated);
       e.shield -= absorbed;
@@ -1803,11 +1855,10 @@ export class GameEngine {
       }
     } else {
       if (e.isBoss && e.armorBuffTimer > 0) {
-        effAmount = Math.max(1, Math.round(effAmount * 0.65));
+        effAmount = Math.max(1, Math.round(effAmount * (1 - 0.35 * (1 - armorIgnore * 0.75))));
       } else if (e.isBoss && e.vulnerableTimer > 0) {
         effAmount = Math.round(effAmount * (e.vulnMult || 1.35));
       } else if (!e.isBoss && e.armorPct > 0 && !bypassArmor) {
-        const armorIgnore = Math.max(0, Math.min(0.95, opts?.armorIgnore || 0));
         const effArmorPct = e.armorPct * (1 - armorIgnore);
         effAmount = Math.max(1, Math.round(effAmount * (1 - effArmorPct / 100)));
       }

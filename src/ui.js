@@ -10,6 +10,7 @@ import {
   COMMANDER_GEAR_SLOTS,
   COMMANDER_RANKS,
   computeCommanderBonuses,
+  computeTeamDefenseWindowMult,
   CRATE_MULTI_UNLOCKS,
   ENEMY_TYPES,
   formatDuration,
@@ -38,6 +39,7 @@ import {
   getUnclaimedBestiaryCount,
   getUnpickedWeaponSpecCount,
   getWeaponDps,
+  getWeaponEffectiveWaveDps,
   getWeaponMilestoneMultiplier,
   getWeaponSalvageValue,
   getWeaponUpgradeRequirement,
@@ -58,7 +60,7 @@ import {
   WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-} from './data.js?v=147';
+} from './data.js?v=151';
 import { sound } from './sound.js?v=136';
 import {
   clearSave,
@@ -66,7 +68,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=147';
+} from './state.js?v=151';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=132';
 import {
   createArcadeAttachmentSvg,
@@ -964,30 +966,53 @@ export class UIController {
 
   getDetailedPowerStats() {
     const bonuses = computeCommanderBonuses(this.state);
+    const wave = this.state.wave || 1;
+    const isBossWave = wave % 10 === 0;
     const armyMult = bonuses.armyDmgMult * bonuses.armyFireRateMult;
-    let rawTurretDps = 0;
+    let scaledTurretDps = 0;
     const weaponEntries = [];
     for (const slot of this.state.slots) {
       if (!slot.unlocked || slot.level < 1) continue;
       const def = WEAPONS_BY_ID[slot.weaponId];
       if (!def) continue;
-      const rawDps = getWeaponDps(def, slot.level, this.state.workshop, this.state.weaponSpecs);
-      rawTurretDps += rawDps;
+      const effRawDps = getWeaponEffectiveWaveDps(def, slot.level, this.state.weaponSpecs, wave, bonuses, {
+        slotRow: slot.row,
+        includePersonalCc: false,
+      });
+      const effScaledDps = Math.round(effRawDps * armyMult);
+      scaledTurretDps += effScaledDps;
       weaponEntries.push({
         id: def.id,
         def,
         level: slot.level,
-        dps: Math.round(rawDps * armyMult),
+        dps: effScaledDps,
       });
     }
-    const scaledTurretDps = Math.round(rawTurretDps * armyMult);
     const cmdShot = getCommanderBarricadeShotDamage(this.state, bonuses);
-    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult);
+    const cmdCritChance = Math.min(0.95, (bonuses.critChance || 0) / 100);
+    const cmdCritMult = Math.max(1.8, bonuses.critDmgMult || 1.8);
+    const cmdCritFactor = cmdCritChance > 0 ? 1 + cmdCritChance * (cmdCritMult - 1) : 1;
+    const count = 6 + Math.min(34, Math.floor(Math.max(1, wave) * 2.3));
+    const density = Math.max(0.2, Math.min(1, (count - 4) / 36));
+    const cmdSplash = bonuses.cmdSplash || 0;
+    const cmdPierce = bonuses.cmdPierce || 0;
+    const cmdMultiTarget = cmdSplash > 0
+      ? 1 + Math.min(3.5, (cmdSplash / 16) * density)
+      : (cmdPierce > 0 ? 1 + Math.min(cmdPierce, 6) * 0.52 * density : 1);
+    const cmdWaveTargetFactor = isBossWave
+      ? (0.55 * cmdMultiTarget + 0.45 * (bonuses.bossDmgMult || 1))
+      : cmdMultiTarget;
+    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor);
+    const rawTotalDps = scaledTurretDps + cmdDps;
+    const defenseWindow = computeTeamDefenseWindowMult(this.state, wave, bonuses);
+    const totalDps = Math.round(rawTotalDps * defenseWindow.mult);
     return {
-      totalDps: scaledTurretDps + cmdDps,
+      totalDps,
+      rawTotalDps,
       scaledTurretDps,
       cmdDps,
       armyMult,
+      defenseMult: defenseWindow.mult,
       bonuses,
       weaponEntries,
     };
@@ -2511,7 +2536,9 @@ export class UIController {
       this.elStatsReadinessPill.className = `stats-readiness-pill is-${readiness.tier}`;
     }
     if (this.elStatsArmyMeta) {
-      this.elStatsArmyMeta.textContent = `Silahlar: ${fmtVal(stats.scaledTurretDps)} • Komutan: ${fmtVal(stats.cmdDps)} • Ordu ×${stats.armyMult.toFixed(2)}`;
+      this.elStatsArmyMeta.textContent = stats.defenseMult > 1.02
+        ? `Silahlar: ${fmtVal(stats.scaledTurretDps)} • Komutan: ${fmtVal(stats.cmdDps)} • Kontrol ×${stats.defenseMult.toFixed(2)}`
+        : `Silahlar: ${fmtVal(stats.scaledTurretDps)} • Komutan: ${fmtVal(stats.cmdDps)} • Ordu ×${stats.armyMult.toFixed(2)}`;
     }
 
     for (const btn of this.elStatsTabBtns || []) {
@@ -2527,10 +2554,12 @@ export class UIController {
       const activeLive = this.engine?.waveDamageStats?.total > 0 ? this.engine.waveDamageStats : null;
       const sourceStats = activeLive || this.engine?.lastWaveDamageStats || null;
       if (this.elStatsTabSub) {
+        const elapsed = sourceStats?.elapsed || 0;
+        const dpsTxt = elapsed > 0.5 ? ` • ${fmtVal(Math.round(sourceStats.total / elapsed))}/sn` : '';
         this.elStatsTabSub.textContent = activeLive
-          ? `Dalga ${sourceStats.wave} • Canlı (${fmtVal(sourceStats.total)})`
+          ? `Dalga ${sourceStats.wave} • Canlı (${fmtVal(sourceStats.total)}${dpsTxt})`
           : sourceStats
-            ? `Dalga ${sourceStats.wave} • Son Dalga (${fmtVal(sourceStats.total)})`
+            ? `Dalga ${sourceStats.wave} • Son Dalga (${fmtVal(sourceStats.total)}${dpsTxt})`
             : 'Dalga Başlayınca Dolar';
       }
 
@@ -4221,7 +4250,9 @@ export class UIController {
     }
 
     const hero = this._wsHeroRefs;
-    const dpsVal = getWeaponDps(selDef, selUnlocked ? selLv : 1, null, this.state.weaponSpecs);
+    const dpsVal = getWeaponEffectiveWaveDps(selDef, selUnlocked ? selLv : 1, this.state.weaponSpecs, this.state.wave || 1, null, {
+      includePersonalCc: true,
+    });
     const selSpecSig = selActiveSpecs.map((s) => `${s.tier}:${s.opt.id}`).join(',');
     const heroKey = `${selDef.id}|${selLv}|${selSpecSig}|${selUnpicked}|${dpsVal}|${totalActiveSpecs}|${totalUnlockedSpecSlots}`;
     if (hero.prevKey !== heroKey) {
