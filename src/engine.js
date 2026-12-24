@@ -4,10 +4,12 @@ import {
   computeCommanderBonuses,
   ENEMY_TYPES,
   FIRST_CLEAR_LORD_REWARD,
+  formatDuration,
   getBossHuntCoreDropCount,
   getBossTierConfig,
   getCampaignBossCoreDropCount,
   getCommanderBarricadeShotDamage,
+  getCrateWaveShaveSec,
   getRegionProgressForWave,
   getStageWaveProfile,
   getWaveBossScale,
@@ -23,7 +25,7 @@ import {
   rollCommanderGearDrop,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=156';
+} from './data.js?v=161';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -2530,7 +2532,14 @@ export class GameEngine {
         this.isSummonedBoss = false;
         this.summonedBossTier = 1;
         this.triggerPetCelebration(3.0);
-        this.callbacks.onToast('🏆 Boss Avı tamamlandı!');
+        let bossShaveSuffix = '';
+        if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
+          const durSec = Math.max(1, (this.state.crateUpgradeDuration || 30000) / 1000);
+          const shaveSec = getCrateWaveShaveSec(durSec, { isBoss: true });
+          this.state.crateUpgradeEndsAt = Math.max(Date.now(), this.state.crateUpgradeEndsAt - shaveSec * 1000);
+          bossShaveSuffix = ` • Cephane -${formatDuration(shaveSec)}`;
+        }
+        this.callbacks.onToast(`🏆 Boss Avı tamamlandı!${bossShaveSuffix}`);
       } else {
         const clearedWave = this.state.wave;
         const peakWave = Math.max(clearedWave, this.state.maxWave || clearedWave);
@@ -2542,8 +2551,11 @@ export class GameEngine {
 
         let crateSpeedSuffix = '';
         if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
-          this.state.crateUpgradeEndsAt = Math.max(Date.now(), this.state.crateUpgradeEndsAt - 15000);
-          crateSpeedSuffix = ' • Cephane -15 sn';
+          const durSec = Math.max(1, (this.state.crateUpgradeDuration || 30000) / 1000);
+          const isMilestoneBoss = !isFarming && clearedWave % 10 === 0;
+          const shaveSec = getCrateWaveShaveSec(durSec, { isBoss: isMilestoneBoss, isFarming });
+          this.state.crateUpgradeEndsAt = Math.max(Date.now(), this.state.crateUpgradeEndsAt - shaveSec * 1000);
+          crateSpeedSuffix = ` • Cephane -${formatDuration(shaveSec)}`;
         }
 
         // Pet celebrates ONLY on 10-wave milestones (boss waves), never on every regular wave!

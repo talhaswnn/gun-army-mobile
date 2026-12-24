@@ -3773,6 +3773,10 @@ input:focus-visible {
 }
 
 .crate-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   padding: 2px 4px;
   background: var(--tier-head-bg, var(--tier-color, #64748b));
   border-bottom: 1px solid rgba(0, 0, 0, 0.45);
@@ -3785,6 +3789,22 @@ input:focus-visible {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.crate-tile-yield {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #141821;
+  border: 1.4px solid #fde047;
+  color: #fde047;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.25;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
 }
 
 .crate-tile-body {
@@ -5810,7 +5830,7 @@ input:focus-visible {
 
 .auto-tier-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
 }
 
@@ -13950,6 +13970,7 @@ input:focus-visible {
 .cmd-pet-pedestal-chip.rarity-uncommon { border-color: #16a34a; box-shadow: 0 0 0 1.5px #0d0f14, 0 2px 0 #0d0f14; }
 .cmd-pet-pedestal-chip.rarity-rare { border-color: #0284c7; box-shadow: 0 0 0 1.5px #0d0f14, 0 2px 0 #0d0f14; }
 .cmd-pet-pedestal-chip.rarity-epic { border-color: #9333ea; box-shadow: 0 0 0 1.5px #0d0f14, 0 2px 0 #0d0f14; }
+.cmd-pet-pedestal-chip.rarity-legendary { border-color: #f59e0b; box-shadow: 0 0 0 1.5px #0d0f14, 0 2px 0 #0d0f14; }
 .cmd-pet-pedestal-chip.rarity-mythic { border-color: #e11d48; box-shadow: 0 0 0 1.5px #0d0f14, 0 2px 0 #0d0f14; }
 
 .cmd-pet-pedestal-chip:focus-visible {
@@ -14101,10 +14122,12 @@ input:focus-visible {
   gap: 6px;
 }
 
-.pet-egg-ico {
-  font-size: 20px;
-  line-height: 1;
+.pet-egg-img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
   flex: 0 0 auto;
+  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.45));
 }
 
 .pet-egg-title-col {

@@ -930,28 +930,49 @@ export function getWeaponSalvageValue(weaponDef, level = 1) {
   return Math.round(rar.salvage * (1 + (Math.max(1, level) - 1) * 0.35));
 }
 
-// Crate Level progression: Lv 1 -> Lv 15 (wave-gated + escalating build time)
-export const MAX_CRATE_LEVEL = 15;
+// Crate Level progression: Lv 1 -> Lv 20 (wave-gated, multi-stage funding, real idle timers)
+export const MAX_CRATE_LEVEL = 20;
 
 export const CRATE_UPGRADE_STEPS = {
-  1:  { reqWave: 3,   goldCost: 180,     durationSec: 15 },
-  2:  { reqWave: 7,   goldCost: 600,     durationSec: 35 },
-  3:  { reqWave: 12,  goldCost: 1650,    durationSec: 75 },
-  4:  { reqWave: 18,  goldCost: 4000,    durationSec: 150 },
-  5:  { reqWave: 25,  goldCost: 8000,    durationSec: 300 },
-  6:  { reqWave: 33,  goldCost: 15500,   durationSec: 600 },
-  7:  { reqWave: 42,  goldCost: 29000,   durationSec: 1200 },
-  8:  { reqWave: 52,  goldCost: 54000,   durationSec: 2100 },
-  9:  { reqWave: 64,  goldCost: 100000,  durationSec: 3300 },
-  10: { reqWave: 76,  goldCost: 185000,  durationSec: 4800 },
-  11: { reqWave: 90,  goldCost: 325000,  durationSec: 6600 },
-  12: { reqWave: 105, goldCost: 560000,  durationSec: 9000 },
-  13: { reqWave: 122, goldCost: 950000,  durationSec: 12000 },
-  14: { reqWave: 140, goldCost: 1600000, durationSec: 16200 },
+  1:  { reqWave: 3,   stages: 1, goldCost: 350,        durationSec: 30 },
+  2:  { reqWave: 8,   stages: 1, goldCost: 1800,       durationSec: 120 },
+  3:  { reqWave: 15,  stages: 1, goldCost: 8500,       durationSec: 300 },
+  4:  { reqWave: 24,  stages: 2, goldCost: 25000,      durationSec: 600 },
+  5:  { reqWave: 34,  stages: 2, goldCost: 70000,      durationSec: 1200 },
+  6:  { reqWave: 45,  stages: 2, goldCost: 180000,     durationSec: 2100 },
+  7:  { reqWave: 58,  stages: 2, goldCost: 450000,     durationSec: 3600 },
+  8:  { reqWave: 72,  stages: 3, goldCost: 1050000,    durationSec: 6300 },
+  9:  { reqWave: 88,  stages: 3, goldCost: 2250000,    durationSec: 10800 },
+  10: { reqWave: 106, stages: 3, goldCost: 4800000,    durationSec: 16200 },
+  11: { reqWave: 126, stages: 3, goldCost: 10200000,   durationSec: 25200 },
+  12: { reqWave: 148, stages: 3, goldCost: 21600000,   durationSec: 36000 },
+  13: { reqWave: 172, stages: 4, goldCost: 46000000,   durationSec: 50400 },
+  14: { reqWave: 198, stages: 4, goldCost: 96000000,   durationSec: 64800 },
+  15: { reqWave: 225, stages: 4, goldCost: 208000000,  durationSec: 86400 },
+  16: { reqWave: 255, stages: 4, goldCost: 460000000,  durationSec: 129600 },
+  17: { reqWave: 285, stages: 4, goldCost: 1000000000, durationSec: 172800 },
+  18: { reqWave: 318, stages: 5, goldCost: 2300000000, durationSec: 216000 },
+  19: { reqWave: 350, stages: 5, goldCost: 5000000000, durationSec: 259200 },
 };
 
 export function getCrateUpgradeStep(currentLevel) {
   return CRATE_UPGRADE_STEPS[currentLevel] || null;
+}
+
+export function getCrateStageGoldCost(step) {
+  if (!step) return 0;
+  return roundNiceCost(step.goldCost / Math.max(1, step.stages || 1));
+}
+
+export function getCrateWaveShaveSec(durationSec, opts = {}) {
+  const dur = Math.max(1, Number(durationSec) || 0);
+  if (opts.isBoss) {
+    return Math.max(60, Math.min(1800, Math.round(dur * 0.05)));
+  }
+  if (opts.isFarming) {
+    return Math.max(3, Math.min(30, Math.round(dur * 0.005)));
+  }
+  return Math.max(5, Math.min(60, Math.round(dur * 0.01)));
 }
 
 export const AUTO_CRATE_UNLOCK_LEVEL = 3;
@@ -964,6 +985,8 @@ export const CRATE_MULTI_UNLOCKS = [
   { multi: 5,  reqLevel: 11 },
   { multi: 8,  reqLevel: 13 },
   { multi: 10, reqLevel: 15 },
+  { multi: 15, reqLevel: 17 },
+  { multi: 20, reqLevel: 20 },
 ];
 
 export function isAutoCrateUnlocked(crateLevel = 1) {
@@ -999,9 +1022,11 @@ export function sanitizeAutoCrateMulti(multi, crateLevel = 1) {
 
 export function formatDuration(totalSec) {
   const s = Math.max(0, Math.ceil(totalSec));
-  const h = Math.floor(s / 3600);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
   const rem = s % 60;
+  if (d > 0) return `${d}g ${String(h).padStart(2, '0')}sa`;
   if (h > 0) return `${h}sa ${String(m).padStart(2, '0')}dk`;
   if (m > 0) return `${m}dk ${String(rem).padStart(2, '0')}sn`;
   return `${rem}sn`;
@@ -1009,34 +1034,115 @@ export function formatDuration(totalSec) {
 
 export const RARITY_UNLOCK_CRATE_LEVEL = {
   common: 1,
-  uncommon: 1,
-  rare: 1,
-  epic: 1,
-  legendary: 2,
-  mythic: 4,
-  ancient: 7,
-  chaos: 10,
-  cosmic: 12,
+  uncommon: 2,
+  rare: 3,
+  epic: 5,
+  legendary: 7,
+  mythic: 9,
+  ancient: 11,
+  chaos: 13,
+  cosmic: 15,
 };
 
-// 9-tier smooth probability table for Crate Levels 1..15
-export function getCrateWeightsForLevel(level) {
-  const lv = Math.max(1, Math.min(MAX_CRATE_LEVEL, level));
-  return {
-    common: Math.max(2, 56 - (lv - 1) * 4.4),
-    uncommon: Math.max(6, 30 - Math.max(0, lv - 3) * 2.1),
-    rare: Math.max(10, Math.min(30, 11 + (lv - 1) * 2.2 - Math.max(0, lv - 8) * 1.8)),
-    epic: Math.min(25, 2.5 + (lv - 1) * 2.0),
-    legendary: lv >= 2 ? Math.min(18, 0.5 + (lv - 2) * 1.5) : 0,
-    mythic: lv >= 4 ? Math.min(12, 0.4 + (lv - 4) * 1.1) : 0,
-    ancient: lv >= 7 ? Math.min(8, 0.3 + (lv - 7) * 0.95) : 0,
-    chaos: lv >= 10 ? Math.min(5, 0.25 + (lv - 10) * 0.9) : 0,
-    cosmic: lv >= 12 ? Math.min(3, 0.2 + (lv - 12) * 0.85) : 0,
-  };
+export const CRATE_OVERFLOW_COST = 3;
+
+export function getMaxWeaponOverflowGold(rarityId, wave = 1) {
+  const tier = RARITIES[rarityId]?.tier || 1;
+  return roundNiceCost(tier * 30 * getWaveRewardScale(wave));
 }
 
-export function getCratePercentages(level) {
-  const weights = getCrateWeightsForLevel(level);
+// Deterministic Bulk Copy Drops so lower rarities never starve at high Crate Levels
+export function getCrateCopyYield(crateLevel = 1, rarity = 'common') {
+  const lv = Math.max(1, Math.min(MAX_CRATE_LEVEL, Math.floor(crateLevel || 1)));
+  if (rarity === 'common') {
+    if (lv >= 18) return 8;
+    if (lv >= 15) return 6;
+    if (lv >= 12) return 4;
+    if (lv >= 9) return 3;
+    if (lv >= 6) return 2;
+    return 1;
+  }
+  if (rarity === 'uncommon') {
+    if (lv >= 18) return 6;
+    if (lv >= 15) return 4;
+    if (lv >= 12) return 3;
+    if (lv >= 8) return 2;
+    return 1;
+  }
+  if (rarity === 'rare') {
+    if (lv >= 18) return 4;
+    if (lv >= 15) return 3;
+    if (lv >= 11) return 2;
+    return 1;
+  }
+  if (rarity === 'epic') {
+    if (lv >= 18) return 3;
+    if (lv >= 14) return 2;
+    return 1;
+  }
+  if (rarity === 'legendary') {
+    return lv >= 17 ? 2 : 1;
+  }
+  return 1;
+}
+
+// Explicit 20-level probability table (every row sums to 100.0% exactly)
+const CRATE_ODDS_TABLE = {
+  1:  { common: 100 },
+  2:  { common: 72,   uncommon: 28 },
+  3:  { common: 56,   uncommon: 32,   rare: 12 },
+  4:  { common: 46,   uncommon: 34,   rare: 20 },
+  5:  { common: 38,   uncommon: 32,   rare: 24,   epic: 6 },
+  6:  { common: 32,   uncommon: 30,   rare: 26,   epic: 12 },
+  7:  { common: 26,   uncommon: 27,   rare: 26,   epic: 17,   legendary: 4 },
+  8:  { common: 21,   uncommon: 24,   rare: 26,   epic: 20,   legendary: 9 },
+  9:  { common: 16.5, uncommon: 21,   rare: 24.5, epic: 22,   legendary: 13,   mythic: 3 },
+  10: { common: 13,   uncommon: 18,   rare: 23,   epic: 23,   legendary: 16,   mythic: 7 },
+  11: { common: 10.5, uncommon: 15,   rare: 21,   epic: 23,   legendary: 18,   mythic: 10,   ancient: 2.5 },
+  12: { common: 8.5,  uncommon: 13,   rare: 19,   epic: 22.5, legendary: 19.5, mythic: 12,   ancient: 5.5 },
+  13: { common: 8.0,  uncommon: 11.5, rare: 17,   epic: 21,   legendary: 19.5, mythic: 13,   ancient: 8,    chaos: 2 },
+  14: { common: 7.5,  uncommon: 10.5, rare: 15.5, epic: 19.5, legendary: 19.5, mythic: 14,   ancient: 9.5,  chaos: 4 },
+  15: { common: 7.0,  uncommon: 9.5,  rare: 14.0, epic: 18.0, legendary: 19.0, mythic: 15.0, ancient: 11.0, chaos: 5.5,  cosmic: 1.0 },
+  16: { common: 6.8,  uncommon: 9.0,  rare: 13.2, epic: 16.8, legendary: 18.5, mythic: 15.5, ancient: 12.0, chaos: 6.7,  cosmic: 1.5 },
+  17: { common: 6.6,  uncommon: 8.6,  rare: 12.4, epic: 15.6, legendary: 18.0, mythic: 16.0, ancient: 12.8, chaos: 7.9,  cosmic: 2.1 },
+  18: { common: 6.5,  uncommon: 8.4,  rare: 11.7, epic: 14.5, legendary: 17.4, mythic: 16.3, ancient: 13.5, chaos: 9.0,  cosmic: 2.7 },
+  19: { common: 6.5,  uncommon: 8.2,  rare: 11.1, epic: 13.5, legendary: 16.7, mythic: 16.5, ancient: 14.0, chaos: 10.2, cosmic: 3.3 },
+  20: { common: 6.5,  uncommon: 8.0,  rare: 10.5, epic: 12.5, legendary: 16.0, mythic: 16.5, ancient: 14.5, chaos: 11.5, cosmic: 4.0 },
+};
+
+export function getCrateWeightsForLevel(level, fundedStage = 0) {
+  const lv = Math.max(1, Math.min(MAX_CRATE_LEVEL, Math.floor(level || 1)));
+  const baseRow = CRATE_ODDS_TABLE[lv] || CRATE_ODDS_TABLE[1];
+  const out = {};
+  for (const rId of RARITY_ORDER) {
+    out[rId] = baseRow[rId] || 0;
+  }
+
+  const stage = Math.max(0, Math.floor(fundedStage || 0));
+  const step = CRATE_UPGRADE_STEPS[lv];
+  if (stage > 0 && lv < MAX_CRATE_LEVEL && step && (step.stages || 1) > 1) {
+    const nextRow = CRATE_ODDS_TABLE[lv + 1] || baseRow;
+    const clampedStage = Math.min(stage, step.stages - 1);
+    const t = (clampedStage / step.stages) * 0.65;
+    let sum = 0;
+    for (const rId of RARITY_ORDER) {
+      if (out[rId] > 0) {
+        const target = nextRow[rId] || 0;
+        out[rId] = Math.max(0.1, out[rId] + (target - out[rId]) * t);
+        sum += out[rId];
+      }
+    }
+    if (sum > 0) {
+      for (const rId of RARITY_ORDER) {
+        if (out[rId] > 0) out[rId] = (out[rId] / sum) * 100;
+      }
+    }
+  }
+  return out;
+}
+
+export function getCratePercentages(level, fundedStage = 0) {
+  const weights = getCrateWeightsForLevel(level, fundedStage);
   const total = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
   const out = {};
   for (const rId of RARITY_ORDER) {
@@ -1045,7 +1151,7 @@ export function getCratePercentages(level) {
   return out;
 }
 
-export function rollWeaponByWeights(weights) {
+export function rollWeaponByWeights(weights, slots = null) {
   const entries = Object.entries(weights).filter(([, w]) => w > 0);
   const total = entries.reduce((sum, [, w]) => sum + w, 0);
   let r = Math.random() * total;
@@ -1058,6 +1164,15 @@ export function rollWeaponByWeights(weights) {
     }
   }
   const pool = WEAPONS.filter((w) => w.rarity === pickedRarity);
+  if (pool.length > 1 && Array.isArray(slots)) {
+    const slotById = Object.fromEntries(slots.map((s) => [s.weaponId, s]));
+    const locked = pool.filter((w) => !slotById[w.id]?.unlocked || (slotById[w.id]?.level || 0) < 1);
+    const unlocked = pool.filter((w) => slotById[w.id]?.unlocked && (slotById[w.id]?.level || 0) >= 1);
+    if (locked.length > 0 && unlocked.length > 0) {
+      const targetPool = Math.random() < 0.70 ? locked : unlocked;
+      return targetPool[Math.floor(Math.random() * targetPool.length)];
+    }
+  }
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -1927,19 +2042,31 @@ export function getActiveMissionState(state) {
   let hint = 'wave';
 
   if (repeatSlot === 1) {
+    const crateTarget = 12 + Math.floor((state?.crateLevel || 1) * 2);
     id = 'rep_crates';
-    title = '12 Silah Sandığı Aç';
+    title = `${crateTarget} Silah Sandığı Aç`;
     current = Math.max(0, (state?.crateOpens || 0) - (base.crateOpens || 0));
-    target = 12;
+    target = crateTarget;
     reward = { gold: waveMultGold(240) };
     hint = 'crate';
   } else if (repeatSlot === 2) {
-    id = 'rep_upgrade';
-    title = '1 Silah Seviye Yükselt';
-    current = Math.max(0, (stats.weaponUpgrades || 0) - (base.weaponUpgrades || 0));
-    target = 1;
-    reward = { bones: 4, gold: waveMultGold(160) };
-    hint = 'arsenal';
+    const allMaxed = Array.isArray(state?.slots) && state.slots.length > 0
+      && state.slots.every((s) => s.unlocked && (s.level || 0) >= MAX_WEAPON_LEVEL);
+    if (allMaxed) {
+      id = 'rep_waves_2';
+      title = '6 Dalga Temizle';
+      current = Math.max(0, (stats.wavesCleared || 0) - (base.wavesCleared || 0));
+      target = 6;
+      reward = { bones: 5, gold: waveMultGold(220) };
+      hint = 'wave';
+    } else {
+      id = 'rep_upgrade';
+      title = '1 Silah Seviye Yükselt';
+      current = Math.max(0, (stats.weaponUpgrades || 0) - (base.weaponUpgrades || 0));
+      target = 1;
+      reward = { bones: 4, gold: waveMultGold(160) };
+      hint = 'arsenal';
+    }
   } else if (repeatSlot === 3) {
     id = 'rep_boss';
     title = '1 Dalga Bossunu Yen';
@@ -2226,6 +2353,16 @@ export const PET_DEFS = [
     renderScale: 0.95,
   },
   {
+    id: 'war_falcon',
+    name: 'Savaş Şahini',
+    rarity: 'rare',
+    roleLabel: 'Kritik Uzmanı',
+    desc: 'Hedef monoküllü hava gözcüsü; kritik şansını ve kritik hasarı artırır.',
+    baseStats: { critChance: 4, critDmgPct: 16 },
+    perLevel: { critChance: 1, critDmgPct: 4 },
+    renderScale: 0.98,
+  },
+  {
     id: 'steel_bear',
     name: 'Çelik Ayı',
     rarity: 'epic',
@@ -2234,6 +2371,16 @@ export const PET_DEFS = [
     baseStats: { armyDmgPct: 12, barricadeHpPct: 12, barricadeArmorPct: 4 },
     perLevel: { armyDmgPct: 3, barricadeHpPct: 4, barricadeArmorPct: 1 },
     renderScale: 1.08,
+  },
+  {
+    id: 'cyber_wolf',
+    name: 'Siber Kurt',
+    rarity: 'legendary',
+    roleLabel: 'Hız & Boss Avı',
+    desc: 'Siber zırhlı avcı kurt; ateş hızı, boss hasarı ve ordu hasarını artırır.',
+    baseStats: { armyFireRatePct: 8, bossDmgPct: 15, armyDmgPct: 14 },
+    perLevel: { armyFireRatePct: 2, bossDmgPct: 4, armyDmgPct: 4 },
+    renderScale: 1.06,
   },
   {
     id: 'cosmic_dragon',
@@ -2256,17 +2403,19 @@ export const PET_EGG_TIERS = {
     reqWave: 50,
     goldCost: 50000,
     pityEpicEvery: 10,
+    pityLegEvery: 0,
     pityMythicEvery: 0,
-    weights: { common: 44, uncommon: 26, rare: 17, epic: 10, mythic: 3 },
+    weights: { common: 40, uncommon: 24, rare: 18, epic: 10, legendary: 6, mythic: 2 },
   },
   elite: {
     id: 'elite',
     name: 'Elit Yumurta',
     reqWave: 100,
     goldCost: 400000,
-    pityEpicEvery: 10,
+    pityEpicEvery: 0,
+    pityLegEvery: 10,
     pityMythicEvery: 20,
-    weights: { uncommon: 20, rare: 34, epic: 32, mythic: 14 },
+    weights: { uncommon: 14, rare: 26, epic: 26, legendary: 22, mythic: 12 },
   },
 };
 
@@ -2387,6 +2536,9 @@ export function rollPetFromEgg(eggId, pityState = null, rng = Math.random) {
   if (egg.pityMythicEvery > 0 && curMythicCount >= egg.pityMythicEvery) {
     petDef = pickByRarities(['mythic'], false);
     pityTriggered = 'mythic';
+  } else if (egg.pityLegEvery > 0 && curEpicCount >= egg.pityLegEvery) {
+    petDef = pickByRarities(['legendary', 'mythic'], true);
+    pityTriggered = 'legendary';
   } else if (egg.pityEpicEvery > 0 && curEpicCount >= egg.pityEpicEvery) {
     petDef = pickByRarities(['epic', 'legendary', 'mythic'], true);
     pityTriggered = 'epic';
@@ -2396,10 +2548,11 @@ export function rollPetFromEgg(eggId, pityState = null, rng = Math.random) {
 
   const rarTier = RARITIES[petDef.rarity]?.tier || 1;
   const isEpicPlus = rarTier >= (RARITIES.epic?.tier || 4);
+  const isLegPlus = rarTier >= (RARITIES.legendary?.tier || 5);
   const isMythicPlus = rarTier >= (RARITIES.mythic?.tier || 6);
 
   if (egg.id === 'elite') {
-    nextPity.elite = isEpicPlus ? 0 : curEpicCount;
+    nextPity.elite = isLegPlus ? 0 : curEpicCount;
     nextPity.mythic = isMythicPlus ? 0 : curMythicCount;
   } else {
     nextPity.standard = isEpicPlus ? 0 : curEpicCount;

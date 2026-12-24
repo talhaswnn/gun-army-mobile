@@ -4,6 +4,7 @@ import {
   COMMANDER_GEAR_BY_ID,
   COMMANDER_GEAR_SLOTS,
   computeLegacyWorkshopRefund,
+  CRATE_UPGRADE_STEPS,
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
   MAX_GEAR_LEVEL,
@@ -19,7 +20,7 @@ import {
   WEAPON_SPEC_TIERS,
   WEAPON_SPECIALIZATIONS,
   WEAPONS_BY_ID,
-} from './data.js?v=156';
+} from './data.js?v=161';
 
 const SAVE_KEY = 'gun_army_mobile_save_v2';
 
@@ -186,7 +187,7 @@ export function createDefaultState() {
   slots[0].level = 1;
 
   return {
-    schemaVersion: 14,
+    schemaVersion: 15,
     gold: 50,
     bones: 3,
     keys: 0,
@@ -195,6 +196,8 @@ export function createDefaultState() {
     maxWave: 1,
     isFarmingWave: false,
     crateLevel: 1,
+    crateUpgradeStage: 0,
+    crateOverflow: {},
     crateUpgradeEndsAt: 0,
     crateUpgradeDuration: 0,
     crateOpens: 0,
@@ -388,6 +391,23 @@ export function loadState() {
     const crateMulti = Number.isFinite(parsed.crateMulti)
       ? sanitizeAutoCrateMulti(parsed.crateMulti, crateLevel)
       : 1;
+    const stepCfg = CRATE_UPGRADE_STEPS[crateLevel];
+    const crateEndsAt = Number.isFinite(parsed.crateUpgradeEndsAt) ? Math.max(0, parsed.crateUpgradeEndsAt) : 0;
+    const maxStage = stepCfg ? Math.max(0, (stepCfg.stages || 1) - 1) : 0;
+    const crateUpgradeStage = (crateLevel >= MAX_CRATE_LEVEL || crateEndsAt > Date.now())
+      ? 0
+      : Number.isFinite(parsed.crateUpgradeStage)
+        ? Math.max(0, Math.min(maxStage, Math.floor(parsed.crateUpgradeStage)))
+        : 0;
+    const crateOverflow = {};
+    if (parsed.crateOverflow && typeof parsed.crateOverflow === 'object') {
+      for (const rId of RARITY_ORDER) {
+        const val = parsed.crateOverflow[rId];
+        if (Number.isFinite(val) && val > 0) {
+          crateOverflow[rId] = Math.floor(val);
+        }
+      }
+    }
 
     const claimedRegionLords = Array.isArray(parsed.claimedRegionLords)
       ? Array.from(new Set(parsed.claimedRegionLords.filter((id) => Boolean(CAMPAIGN_REGIONS_BY_ID[id]))))
@@ -492,7 +512,7 @@ export function loadState() {
 
     const migrated = {
       ...base,
-      schemaVersion: 14,
+      schemaVersion: 15,
       gold: baseGold + migratedRefund + workshopGoldRefund,
       bones: Number.isFinite(parsed.bones) ? Math.max(0, Math.floor(parsed.bones)) : base.bones,
       keys: Number.isFinite(parsed.keys) ? Math.max(0, Math.floor(parsed.keys)) : base.keys,
@@ -501,7 +521,9 @@ export function loadState() {
       maxWave,
       isFarmingWave,
       crateLevel,
-      crateUpgradeEndsAt: Number.isFinite(parsed.crateUpgradeEndsAt) ? Math.max(0, parsed.crateUpgradeEndsAt) : 0,
+      crateUpgradeStage,
+      crateOverflow,
+      crateUpgradeEndsAt: crateEndsAt,
       crateUpgradeDuration: Number.isFinite(parsed.crateUpgradeDuration) ? Math.max(0, parsed.crateUpgradeDuration) : 0,
       crateOpens: Number.isFinite(parsed.crateOpens) ? Math.max(0, Math.floor(parsed.crateOpens)) : 0,
       crateMulti,
@@ -542,7 +564,7 @@ export function loadState() {
       slots: freshSlots,
     };
     applyActiveFormation(migrated);
-    if ((parsed.schemaVersion || 0) < 14) {
+    if ((parsed.schemaVersion || 0) < 15) {
       saveState(migrated);
     }
     return migrated;

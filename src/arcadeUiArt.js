@@ -655,11 +655,12 @@ export const CRATE_VISUAL_TIERS = [
   { id: 3, name: 'Altın Zırhlı',    min: 5,  max: 6,  accent: '#f5be38', glow: 'rgba(245, 190, 56, 0.40)' },
   { id: 4, name: 'Epik Zırhlı',     min: 7,  max: 9,  accent: '#a855f7', glow: 'rgba(168, 85, 247, 0.42)' },
   { id: 5, name: 'Kaos Reaktör',    min: 10, max: 11, accent: '#ef4444', glow: 'rgba(239, 68, 68, 0.42)' },
-  { id: 6, name: 'Kozmik Plazma',   min: 12, max: 15, accent: '#22d3ee', glow: 'rgba(34, 211, 238, 0.44)' },
+  { id: 6, name: 'Kozmik Plazma',   min: 12, max: 16, accent: '#22d3ee', glow: 'rgba(34, 211, 238, 0.44)' },
+  { id: 7, name: 'Süpernova Zırhlı', min: 17, max: 20, accent: '#f472b6', glow: 'rgba(244, 114, 182, 0.48)' },
 ];
 
 export function getCrateVisualTier(level = 1) {
-  const lv = Math.max(1, Math.min(15, Math.floor(level || 1)));
+  const lv = Math.max(1, Math.min(20, Math.floor(level || 1)));
   return CRATE_VISUAL_TIERS.find((t) => lv >= t.min && lv <= t.max) || CRATE_VISUAL_TIERS[0];
 }
 
@@ -712,11 +713,19 @@ const CRATE_EVO_PALETTES = {
     handle: '#22d3ee', latch: '#0f172a', latchIn: '#67e8f9',
     seamGlow: '#22d3ee',
   },
+  7: {
+    aura: 'rgba(244, 114, 182, 0.46)',
+    bodyTop: '#24153b', bodyLeft: '#0f0a1a', bodyFront: '#1a102e',
+    lidTop: '#3b1c63', lidFront: '#f5be38', lidSide: '#f472b6',
+    trim: '#f5be38', trimHi: '#f472b6',
+    handle: '#67e8f9', latch: '#0b0614', latchIn: '#f472b6',
+    seamGlow: '#f472b6',
+  },
 };
 
-/** Build a crisp 3/4 isometric Arcade Vektör crate SVG scaled across all 6 tiers & sub-levels (Lv 1–15). */
+/** Build a crisp 3/4 isometric Arcade Vektör crate SVG scaled across all 7 tiers & sub-levels (Lv 1–20). */
 export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg') {
-  const lv = Math.max(1, Math.min(15, Math.floor(level || 1)));
+  const lv = Math.max(1, Math.min(20, Math.floor(level || 1)));
   const tier = getCrateVisualTier(lv);
   const sub = lv - tier.min;
   const p = CRATE_EVO_PALETTES[tier.id] || CRATE_EVO_PALETTES[1];
@@ -878,7 +887,7 @@ export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg')
         <path d="M93 9L94.3 11.7L97 12.9L94.3 14.1L93 16.8L91.7 14.1L89 12.9L91.7 11.7Z" fill="${spCol}" />
       `;
     }
-    if ((tier.id === 3 && sub >= 1) || (tier.id >= 5 && sub >= 1) || tier.id === 6) {
+    if ((tier.id === 3 && sub >= 1) || (tier.id >= 5 && sub >= 1) || tier.id >= 6) {
       sparklesSvg += `
         <path d="M96 54L97.4 57L100.4 58.2L97.4 59.4L96 62.4L94.6 59.4L91.6 58.2L94.6 57Z" fill="#fde047" />
       `;
@@ -887,6 +896,17 @@ export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg')
       sparklesSvg += `
         <polygon points="10,48 14,42 18,48 14,54" fill="#c084fc" stroke="#0d0f14" stroke-width="1.4" />
         <polygon points="101,40 105,34 109,40 105,46" fill="#22d3ee" stroke="#0d0f14" stroke-width="1.4" />
+      `;
+    }
+    if (lv >= 17) {
+      sparklesSvg += `
+        <polygon points="56,1 60,7 56,12 52,7" fill="#f472b6" stroke="#0d0f14" stroke-width="1.4" />
+        <polygon points="20,14 23,19 20,24 17,19" fill="#fde047" stroke="#0d0f14" stroke-width="1.2" />
+      `;
+    }
+    if (lv >= 19) {
+      sparklesSvg += `
+        <polygon points="92,14 96,20 92,26 88,20" fill="#67e8f9" stroke="#0d0f14" stroke-width="1.3" />
       `;
     }
   }

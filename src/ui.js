@@ -13,6 +13,7 @@ import {
   computePetBonuses,
   computeTeamDefenseWindowMult,
   CRATE_MULTI_UNLOCKS,
+  CRATE_OVERFLOW_COST,
   ENEMY_TYPES,
   formatDuration,
   formatGearStatSummary,
@@ -26,12 +27,15 @@ import {
   getCommanderRankCost,
   getCommanderRankInfo,
   getCommanderTargetPriority,
+  getCrateCopyYield,
   getCratePercentages,
+  getCrateStageGoldCost,
   getCrateUpgradeStep,
   getCrateWeightsForLevel,
   getEquippedWeaponCount,
   getGearUpgradeRequirement,
   getMaxCrateMultiForLevel,
+  getMaxWeaponOverflowGold,
   getNextCrateMultiUnlock,
   getPetCollectionStats,
   getPetStatsAtLevel,
@@ -77,7 +81,7 @@ import {
   WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-} from './data.js?v=156';
+} from './data.js?v=161';
 import { sound } from './sound.js?v=136';
 import {
   applyActiveFormation,
@@ -88,7 +92,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=157';
+} from './state.js?v=161';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=132';
 import {
   createArcadeAttachmentSvg,
@@ -106,7 +110,7 @@ import {
   getArcadeCoreDataUrl,
   getArcadeKeyDataUrl,
   getCrateVisualTier,
-} from './arcadeUiArt.js?v=134';
+} from './arcadeUiArt.js?v=135';
 
 const TOAST_ICONS = {
   bolt: '<path d="M13.5 2.5L5.5 13h6l-1.5 8.5L18.5 10.5h-6l1-8z" fill="#ffe164" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round"/>',
@@ -434,9 +438,13 @@ function formatClockDuration(totalSec) {
 
 function formatCompactClock(totalSec) {
   const s = Math.max(0, Math.ceil(totalSec));
-  const hrs = Math.floor(s / 3600);
+  const days = Math.floor(s / 86400);
+  const hrs = Math.floor((s % 86400) / 3600);
   const mins = Math.floor((s % 3600) / 60);
   const secs = s % 60;
+  if (days > 0) {
+    return `${days}g ${String(hrs).padStart(2, '0')}sa`;
+  }
   if (hrs > 0) {
     return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
@@ -461,6 +469,14 @@ function createCrateChipSvg(kind) {
 
 function formatCompactGold(amount) {
   const n = Math.max(0, Math.round(amount || 0));
+  if (n >= 1000000000000) {
+    const t = n / 1000000000000;
+    return `${Number.isInteger(t) ? t : t.toFixed(1)}T`;
+  }
+  if (n >= 1000000000) {
+    const b = n / 1000000000;
+    return `${Number.isInteger(b) ? b : b.toFixed(1)}B`;
+  }
   if (n >= 1000000) {
     const m = n / 1000000;
     return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
@@ -2958,6 +2974,7 @@ export class UIController {
         const prevMax = getMaxCrateMultiForLevel(oldLv);
         this.state.crateUpgradeEndsAt = 0;
         this.state.crateUpgradeDuration = 0;
+        this.state.crateUpgradeStage = 0;
         this.state.crateLevel = Math.min(MAX_CRATE_LEVEL, oldLv + 1);
         const newMax = getMaxCrateMultiForLevel(this.state.crateLevel);
         saveState(this.state);
@@ -3323,10 +3340,11 @@ export class UIController {
 
     let selectedRar = this.state.autoStopRarity || 'epic';
     if (!RARITY_ORDER.slice(1).includes(selectedRar)) {
-      selectedRar = 'epic';
+      selectedRar = 'rare';
     }
     if (lv < (RARITY_UNLOCK_CRATE_LEVEL[selectedRar] || 1)) {
-      selectedRar = 'epic';
+      const unlockedRars = RARITY_ORDER.slice(1).filter((r) => lv >= (RARITY_UNLOCK_CRATE_LEVEL[r] || 1));
+      selectedRar = unlockedRars.length > 0 ? unlockedRars[unlockedRars.length - 1] : 'uncommon';
     }
 
     if (this.elModalAutoMultiBadge) {
@@ -3383,7 +3401,7 @@ export class UIController {
       } else if (nextUnlock) {
         this.elModalAutoTierHint.textContent = `Sonraki kademe: OTO ×${nextUnlock.multi} → Cephane Sv.${nextUnlock.reqLevel}`;
       } else {
-        this.elModalAutoTierHint.textContent = '★ Tüm Oto-Kasa kademeleri (×10) açık!';
+        this.elModalAutoTierHint.textContent = `★ Tüm Oto-Kasa kademeleri (×${getMaxCrateMultiForLevel(MAX_CRATE_LEVEL)}) açık!`;
       }
     }
 
@@ -3518,14 +3536,14 @@ export class UIController {
 
       const wantMulti = sanitizeAutoCrateMulti(this.state.crateMulti, lv);
       const openCount = Math.min(wantMulti, bones);
-      const weights = getCrateWeightsForLevel(lv);
+      const weights = getCrateWeightsForLevel(lv, this.state.crateUpgradeStage || 0);
       const stopRarity = this.state.autoStopRarity || 'epic';
       const stopIdx = Math.max(0, RARITY_ORDER.indexOf(stopRarity));
 
       this.state.bones -= openCount;
       this.state.crateOpens = (this.state.crateOpens || 0) + openCount;
 
-      const drops = Array.from({ length: openCount }, () => rollWeaponByWeights(weights));
+      const drops = Array.from({ length: openCount }, () => rollWeaponByWeights(weights, this.state.slots));
       let bestNewStopIdx = -1;
       let bestNewRarIdx = -1;
       let bestDrop = drops[0];
@@ -3565,7 +3583,8 @@ export class UIController {
           const other = drops[i];
           if (other.id === stopDrop.id && stopSlot) {
             // Keep stopDrop unequipped so showRolledWeaponCard presents it as YENİ
-            stopSlot.copies = (stopSlot.copies || 0) + 1;
+            const extraY = getCrateCopyYield(lv, other.rarity);
+            stopSlot.copies = (stopSlot.copies || 0) + extraY;
           } else {
             this.applyCrateDropQuiet(other);
           }
@@ -3585,13 +3604,15 @@ export class UIController {
       this.playCrateReveal(bestDrop, () => {
         let hasMaxSalvage = false;
         let bestNotifyOutcome = 'copy';
+        let bestNotifyYield = 1;
         for (const rolled of drops) {
           const outcome = this.applyCrateDropQuiet(rolled);
-          if (outcome === 'max_salvage') {
+          if (outcome === 'max_gold' || outcome === 'step_up') {
             hasMaxSalvage = true;
           }
           if (bestNotifyDrop && rolled.id === bestNotifyDrop.id) {
             bestNotifyOutcome = outcome;
+            bestNotifyYield = getCrateCopyYield(lv, rolled.rarity);
           }
         }
         if (hasMaxSalvage) {
@@ -3601,7 +3622,15 @@ export class UIController {
           const rar = RARITIES[bestNotifyDrop.rarity];
           const suffix = notifyCount > 1
             ? `(+${notifyCount} nadir)`
-            : (bestNotifyOutcome === 'max_salvage' ? '(Altın)' : '(+1 Kopya)');
+            : (bestNotifyOutcome === 'max_gold'
+              ? '(Altın)'
+              : bestNotifyOutcome === 'step_up'
+                ? '(Taşma 3:1 ↑)'
+                : bestNotifyOutcome === 'twin'
+                  ? '(İkize Aktarıldı)'
+                  : bestNotifyOutcome === 'banked'
+                    ? '(Taşma Birikti)'
+                    : `(+${bestNotifyYield} Kopya)`);
           this.showToast(`✨ ${rar.label} • ${bestNotifyDrop.name} ${suffix}`, {
             key: 'auto-notable',
             duration: 1800,
@@ -3624,26 +3653,93 @@ export class UIController {
     return false;
   }
 
+  _findOverflowTwin(rarityId, excludeWeaponId) {
+    const candidates = this.state.slots.filter((s) => {
+      if (!s.unlocked || (s.level || 0) < 1 || (s.level || 0) >= MAX_WEAPON_LEVEL) return false;
+      if (s.weaponId === excludeWeaponId) return false;
+      return WEAPONS_BY_ID[s.weaponId]?.rarity === rarityId;
+    });
+    if (candidates.length === 0) return null;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  _findOverflowStepUpTarget(rarityId) {
+    const startIdx = Math.max(0, RARITY_ORDER.indexOf(rarityId));
+    for (let i = startIdx + 1; i < RARITY_ORDER.length; i++) {
+      const targetRar = RARITY_ORDER[i];
+      const candidates = this.state.slots.filter((s) => {
+        if (!s.unlocked || (s.level || 0) < 1 || (s.level || 0) >= MAX_WEAPON_LEVEL) return false;
+        return WEAPONS_BY_ID[s.weaponId]?.rarity === targetRar;
+      });
+      if (candidates.length > 0) {
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+    }
+    return null;
+  }
+
+  resolveMaxWeaponOverflow(rolled, yieldCount = 1) {
+    const y = Math.max(1, Math.floor(yieldCount || 1));
+    // 1. Lossless redirect to an unlocked unmaxed twin in the SAME rarity
+    const twin = this._findOverflowTwin(rolled.rarity, rolled.id);
+    if (twin) {
+      twin.copies = (twin.copies || 0) + y;
+      return {
+        mode: 'twin',
+        targetDef: WEAPONS_BY_ID[twin.weaponId],
+        added: y,
+      };
+    }
+
+    // 2. Deterministic 3:1 Step-Up Overflow to next unlocked unmaxed rarity
+    const stepTarget = this._findOverflowStepUpTarget(rolled.rarity);
+    if (stepTarget) {
+      if (!this.state.crateOverflow || typeof this.state.crateOverflow !== 'object') {
+        this.state.crateOverflow = {};
+      }
+      const curPts = Math.max(0, Math.floor(this.state.crateOverflow[rolled.rarity] || 0)) + y;
+      const converted = Math.floor(curPts / CRATE_OVERFLOW_COST);
+      const rem = curPts % CRATE_OVERFLOW_COST;
+      this.state.crateOverflow[rolled.rarity] = rem;
+      if (converted > 0) {
+        stepTarget.copies = (stepTarget.copies || 0) + converted;
+        return {
+          mode: 'step_up',
+          targetDef: WEAPONS_BY_ID[stepTarget.weaponId],
+          added: converted,
+          rem,
+          cost: CRATE_OVERFLOW_COST,
+        };
+      }
+      return { mode: 'banked', rem, cost: CRATE_OVERFLOW_COST };
+    }
+
+    // 3. Full-collection endgame wave-scaled gold fallback (not multiplied by bulk yield)
+    const gold = getMaxWeaponOverflowGold(rolled.rarity, this.state.wave || 1);
+    this.state.gold += gold;
+    return { mode: 'gold', gold };
+  }
+
   applyCrateDropQuiet(rolled) {
+    const lv = this.state.crateLevel || 1;
+    const yieldCount = getCrateCopyYield(lv, rolled.rarity);
     const slot = getSlotByWeaponId(this.state, rolled.id);
     const rar = RARITIES[rolled.rarity];
     if (!slot || !slot.unlocked || slot.level < 1) {
       if (slot) {
         slot.unlocked = true;
         slot.level = 1;
-        slot.copies = 0;
+        slot.copies = Math.max(0, yieldCount - 1);
         this.engine.sendCommanderToSlot(slot.index, rar.color);
       }
       return 'unlock';
     }
     if (slot.level < MAX_WEAPON_LEVEL) {
-      slot.copies = (slot.copies || 0) + 1;
+      slot.copies = (slot.copies || 0) + yieldCount;
       return 'copy';
     }
-    const bonusSalvage = getWeaponSalvageValue(rolled, slot.level) * 2;
-    this.state.gold += bonusSalvage;
-    this.shaveCrateTimer(5000);
-    return 'max_salvage';
+    const res = this.resolveMaxWeaponOverflow(rolled, yieldCount);
+    return res.mode === 'gold' ? 'max_gold' : res.mode;
   }
 
   renderCrateLevelModal() {
@@ -3710,8 +3806,11 @@ export class UIController {
       }
     }
 
-    const curPct = getCratePercentages(lv);
-    const nextPct = isMaxLv ? curPct : getCratePercentages(lv + 1);
+    const fundedStage = (this.previewCrateLv || isUpgrading || isMaxLv)
+      ? 0
+      : Math.max(0, Math.min(Math.max(0, (step?.stages || 1) - 1), Math.floor(this.state.crateUpgradeStage || 0)));
+    const curPct = getCratePercentages(lv, fundedStage);
+    const nextPct = isMaxLv ? curPct : getCratePercentages(lv + 1, 0);
 
     if (!this._crateOddsRows) {
       this._crateOddsRows = [];
@@ -3727,7 +3826,11 @@ export class UIController {
 
         const head = document.createElement('div');
         head.className = 'crate-tile-head';
-        head.textContent = rar.label;
+        const headLbl = document.createElement('span');
+        headLbl.textContent = rar.label;
+        const yieldBadge = document.createElement('span');
+        yieldBadge.className = 'crate-tile-yield hidden';
+        head.append(headLbl, yieldBadge);
 
         const body = document.createElement('div');
         body.className = 'crate-tile-body';
@@ -3749,7 +3852,7 @@ export class UIController {
         body.append(pctEl, deltaEl, lockWrap);
         tile.append(head, body);
         frag.appendChild(tile);
-        this._crateOddsRows.push({ rId, tile, pctEl, deltaEl, lockWrap, prevKey: '' });
+        this._crateOddsRows.push({ rId, tile, yieldBadge, pctEl, deltaEl, lockWrap, prevKey: '' });
       }
       this.elCrateOddsTable.replaceChildren(frag);
     }
@@ -3758,6 +3861,8 @@ export class UIController {
       const curVal = curPct[refs.rId] || 0;
       const nextVal = nextPct[refs.rId] || 0;
       const isLockedBoth = curVal === 0 && nextVal === 0;
+      const shownLvForYield = isMaxLv ? lv : lv + 1;
+      const yieldVal = getCrateCopyYield(shownLvForYield, refs.rId);
       const diff = nextVal - curVal;
       const deltaMode = isMaxLv
         ? 'same'
@@ -3771,7 +3876,7 @@ export class UIController {
 
       const shownPct = isMaxLv ? curVal : nextVal;
       const pctText = `%${shownPct.toFixed(1)}`;
-      const key = `${isLockedBoth ? 1 : 0}|${pctText}|${deltaMode}|${diff.toFixed(1)}|${isArcade ? 1 : 0}`;
+      const key = `${isLockedBoth ? 1 : 0}|${pctText}|${deltaMode}|${diff.toFixed(1)}|${yieldVal}|${isArcade ? 1 : 0}`;
       if (refs.prevKey === key) continue;
       refs.prevKey = key;
 
@@ -3780,6 +3885,12 @@ export class UIController {
       refs.lockWrap.classList.toggle('hidden', !isLockedBoth);
       refs.pctEl.classList.toggle('hidden', isLockedBoth);
       refs.deltaEl.classList.toggle('hidden', isLockedBoth);
+
+      if (refs.yieldBadge) {
+        const showYield = !isLockedBoth && yieldVal > 1;
+        refs.yieldBadge.classList.toggle('hidden', !showYield);
+        if (showYield) refs.yieldBadge.textContent = `×${yieldVal}`;
+      }
 
       if (!isLockedBoth) {
         refs.pctEl.textContent = pctText;
@@ -3807,7 +3918,7 @@ export class UIController {
       if (this.elModalCrateCostBadge) {
         const tip = document.createElement('span');
         tip.className = 'crate-speed-tip';
-        tip.textContent = '-15sn Dalga • -5sn Parçala';
+        tip.textContent = 'Dalga: -%1 • Boss: -%5';
         this.elModalCrateCostBadge.replaceChildren(tip);
       }
       this.elBtnUpgradeCrate.disabled = true;
@@ -3821,9 +3932,12 @@ export class UIController {
       this.elModalCrateReqValues?.classList.remove('hidden');
       this.elModalCrateUpgProgress?.classList.add('hidden');
 
+      const totalStages = Math.max(1, step.stages || 1);
+      const stageCost = getCrateStageGoldCost(step);
+      const isFinalStage = fundedStage >= totalStages - 1;
       const unlockedWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
       const waveOk = unlockedWave >= step.reqWave;
-      const goldOk = this.state.gold >= step.goldCost;
+      const goldOk = this.state.gold >= stageCost;
 
       if (this.elCrateReqSocket) {
         this.elCrateReqSocket.className = `crate-socket req-socket ${waveOk ? 'is-ok' : 'is-missing'}`;
@@ -3850,17 +3964,24 @@ export class UIController {
         );
       }
 
-      if (this.elModalCrateCostKicker) this.elModalCrateCostKicker.textContent = 'YÜKSELTME BEDELİ';
+      if (this.elModalCrateCostKicker) {
+        this.elModalCrateCostKicker.textContent = totalStages > 1
+          ? `AŞAMA ${fundedStage}/${totalStages}`
+          : 'YÜKSELTME BEDELİ';
+      }
       if (this.elModalCrateCostBadge) {
+        const costTxt = stageCost >= 1000000
+          ? formatCompactGold(stageCost)
+          : stageCost.toLocaleString('tr-TR');
         if (isArcade) {
           const coinImg = this._makeCoinIcon();
           coinImg.className = 'crate-cost-coin';
           this.elModalCrateCostBadge.replaceChildren(
             coinImg,
-            document.createTextNode(` ${step.goldCost.toLocaleString('tr-TR')}`)
+            document.createTextNode(` ${costTxt}`)
           );
         } else {
-          this.elModalCrateCostBadge.textContent = `🪙 ${step.goldCost.toLocaleString('tr-TR')}`;
+          this.elModalCrateCostBadge.textContent = `🪙 ${costTxt}`;
         }
       }
 
@@ -3869,7 +3990,9 @@ export class UIController {
         ? `DALGA ${step.reqWave} GEREKLİ`
         : !goldOk
           ? 'YETERSİZ ALTIN'
-          : `CEPHANEYİ SV. ${lv + 1} YAP`;
+          : !isFinalStage
+            ? `AŞAMA ${fundedStage + 1}/${totalStages} FİNANSE ET`
+            : `CEPHANEYİ SV. ${lv + 1} YAP`;
       this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', btnText);
     }
   }
@@ -3884,9 +4007,22 @@ export class UIController {
       this.showToast(`🔒 Cephane Sv.${lv + 1} için önce Dalga ${step.reqWave}'e ulaş!`);
       return;
     }
-    if (this.state.gold < step.goldCost) return;
+    const totalStages = Math.max(1, step.stages || 1);
+    const funded = Math.max(0, Math.min(totalStages - 1, Math.floor(this.state.crateUpgradeStage || 0)));
+    const stageCost = getCrateStageGoldCost(step);
+    if (this.state.gold < stageCost) return;
 
-    this.state.gold -= step.goldCost;
+    this.state.gold -= stageCost;
+    if (funded + 1 < totalStages) {
+      this.state.crateUpgradeStage = funded + 1;
+      saveState(this.state);
+      sound.playCoin();
+      this.showToast(`✅ Aşama ${funded + 1}/${totalStages} tamam! Mevcut oranlar yükseldi!`);
+      this.refreshAll();
+      return;
+    }
+
+    this.state.crateUpgradeStage = 0;
     this.state.crateUpgradeDuration = step.durationSec * 1000;
     this.state.crateUpgradeEndsAt = Date.now() + this.state.crateUpgradeDuration;
     saveState(this.state);
@@ -4007,12 +4143,14 @@ export class UIController {
     this.state.bones -= 1;
     this.state.crateOpens = (this.state.crateOpens || 0) + 1;
 
-    const weights = getCrateWeightsForLevel(lv);
-    const rolled = rollWeaponByWeights(weights);
+    const weights = getCrateWeightsForLevel(lv, this.state.crateUpgradeStage || 0);
+    const rolled = rollWeaponByWeights(weights, this.state.slots);
     this.playCrateReveal(rolled, () => this.showRolledWeaponCard(rolled));
   }
 
   showRolledWeaponCard(rolled, restoring = false) {
+    const crateLv = this.state.crateLevel || 1;
+    const yieldCount = getCrateCopyYield(crateLv, rolled.rarity);
     const slot = getSlotByWeaponId(this.state, rolled.id);
     const isUnlocked = Boolean(slot && slot.unlocked && slot.level >= 1);
     const curLevel = isUnlocked ? slot.level : 0;
@@ -4035,13 +4173,13 @@ export class UIController {
       const newDps = getWeaponDps(rolled, 1, this.state.workshop, this.state.weaponSpecs);
       actionType = 'unlock';
       deltaDps = newDps;
-      ribbonText = 'YENİ';
+      ribbonText = yieldCount > 1 ? `YENİ (+${yieldCount - 1})` : 'YENİ';
       bayChipText = `${sideLabel} Hat #${bayNum}`;
       dpsPillText = `+${newDps.toLocaleString('tr-TR')} DPS ▲`;
-      actionLabel = 'Yuvaya Kur';
+      actionLabel = yieldCount > 1 ? `Kur (+${yieldCount - 1} Kopya)` : 'Yuvaya Kur';
     } else if (!isMaxLevel) {
       const req = getWeaponUpgradeRequirement(rolled, curLevel);
-      const afterCopies = (slot.copies || 0) + 1;
+      const afterCopies = (slot.copies || 0) + yieldCount;
       const canInstantUpgrade = Boolean(req && afterCopies >= req.copies && this.state.gold >= req.goldCost);
       const oldDps = getWeaponDps(rolled, curLevel, this.state.workshop, this.state.weaponSpecs);
       const newDps = getWeaponDps(rolled, curLevel + 1, this.state.workshop, this.state.weaponSpecs);
@@ -4059,22 +4197,37 @@ export class UIController {
         actionLabel = isMilestoneUpgrade ? `Terfi Sv.${curLevel + 1} •` : `Sv.${curLevel + 1} Yükselt •`;
       } else {
         actionType = 'add_copy';
-        ribbonText = isMilestoneUpgrade ? 'TERFİ +1' : '+1 KOPYA';
+        ribbonText = isMilestoneUpgrade ? `TERFİ +${yieldCount}` : `+${yieldCount} KOPYA`;
         bayChipText = `${sideLabel} Hat #${bayNum} • Sv.${curLevel}${isMilestoneUpgrade ? ' • Terfi' : ''}`;
         dpsPillText = `Kopya: ${afterCopies} / ${req ? req.copies : 0}`;
         actionLabel = req && afterCopies >= req.copies
-          ? `Kopyayı Al (${afterCopies}/${req.copies} Hazır!)`
-          : `Kopyayı Ekle (${afterCopies}/${req ? req.copies : 0})`;
+          ? `Kopyaları Al (${afterCopies}/${req.copies} Hazır!)`
+          : `+${yieldCount} Kopya Ekle (${afterCopies}/${req ? req.copies : 0})`;
       }
     } else {
       actionType = 'max_salvage';
       deltaDps = 0;
-      const bonusSalvage = salvageValue * 2;
-      ribbonText = 'MAX';
-      bayChipText = `Sv.${MAX_WEAPON_LEVEL} Tamam`;
-      dpsPillText = '★ Maksimum';
-      actionCoinCost = bonusSalvage;
-      actionLabel = 'Altına Çevir (+';
+      const hasTwin = Boolean(this._findOverflowTwin(rolled.rarity, rolled.id));
+      const hasStepUp = Boolean(this._findOverflowStepUpTarget(rolled.rarity));
+      if (hasTwin) {
+        ribbonText = `İKİZ +${yieldCount}`;
+        bayChipText = `Sv.${MAX_WEAPON_LEVEL} Tamam`;
+        dpsPillText = 'Aynı Nadirlik ↑';
+        actionLabel = `İkize Aktar (+${yieldCount})`;
+      } else if (hasStepUp) {
+        const curPts = Math.max(0, Math.floor(this.state.crateOverflow?.[rolled.rarity] || 0));
+        ribbonText = 'TAŞMA';
+        bayChipText = `Sv.${MAX_WEAPON_LEVEL} Tamam`;
+        dpsPillText = `3:1 (${curPts}+${yieldCount})`;
+        actionLabel = `Taşma Biriktir (+${yieldCount})`;
+      } else {
+        const overflowGold = getMaxWeaponOverflowGold(rolled.rarity, this.state.wave || 1);
+        ribbonText = 'MAX';
+        bayChipText = `Sv.${MAX_WEAPON_LEVEL} Tamam`;
+        dpsPillText = '★ Maksimum';
+        actionCoinCost = overflowGold;
+        actionLabel = 'Altına Çevir (+';
+      }
     }
 
     this.pendingRoll = {
@@ -4082,7 +4235,8 @@ export class UIController {
       slotIndex: slot ? slot.index : 0,
       actionType,
       deltaDps,
-      salvageValue: actionType === 'max_salvage' ? salvageValue * 2 : salvageValue,
+      yieldCount,
+      salvageValue: actionType === 'max_salvage' && actionCoinCost !== null ? actionCoinCost : salvageValue,
     };
     this.state.pendingRoll = {
       weaponId: rolled.id,
@@ -4143,15 +4297,13 @@ export class UIController {
     this.elBtnRollEquip.classList.toggle('is-upgrade', actionType !== 'unlock');
     this.elBtnRollEquip.classList.toggle('is-milestone', actionType === 'copy_and_upgrade' && isMilestoneUpgrade);
 
-    const hasTimer = (this.state.crateUpgradeEndsAt || 0) > Date.now();
     if (isArcadeRoll) {
       this.elBtnRollSalvage.replaceChildren(
         document.createTextNode(`Parçala • +${salvageValue.toLocaleString('tr-TR')} `),
-        this._makeCoinIcon(),
-        document.createTextNode(hasTimer ? ' (-5sn)' : '')
+        this._makeCoinIcon()
       );
     } else {
-      this.elBtnRollSalvage.textContent = `Parçala • +${salvageValue.toLocaleString('tr-TR')} 🪙${hasTimer ? ' (-5sn)' : ''}`;
+      this.elBtnRollSalvage.textContent = `Parçala • +${salvageValue.toLocaleString('tr-TR')} 🪙`;
     }
     this.elBtnRollSalvage.classList.toggle('hidden', actionType === 'max_salvage');
 
@@ -4167,19 +4319,20 @@ export class UIController {
     const rar = RARITIES[r.weaponDef.rarity];
     const slot = this.state.slots[r.slotIndex];
 
+    const y = Math.max(1, Math.floor(r.yieldCount || 1));
     if (r.actionType === 'unlock' && slot) {
       slot.unlocked = true;
       slot.level = 1;
-      slot.copies = 0;
+      slot.copies = Math.max(0, y - 1);
       applyActiveFormation(this.state);
       this.engine.syncFormationAngles();
       this.engine.sendCommanderToSlot(slot.index, rar.color);
       sound.playEquip();
       const bayTxt = `${slot.side === 'left' ? 'Sol' : 'Sağ'} Hat #${7 - slot.row}`;
-      this.showToast(`🆕 ${r.weaponDef.name} (${bayTxt}) boş yuvaya kuruldu!`);
+      this.showToast(`🆕 ${r.weaponDef.name} (${bayTxt}) kuruldu!${y > 1 ? ` (+${y - 1} kopya)` : ''}`);
     } else if (r.actionType === 'copy_and_upgrade' && slot) {
       const req = getWeaponUpgradeRequirement(r.weaponDef, slot.level);
-      const afterCopies = (slot.copies || 0) + 1;
+      const afterCopies = (slot.copies || 0) + y;
       if (req && afterCopies >= req.copies && this.state.gold >= req.goldCost) {
         slot.unlocked = true;
         slot.copies = afterCopies - req.copies;
@@ -4198,22 +4351,29 @@ export class UIController {
       } else {
         slot.copies = afterCopies;
         sound.playEquip();
-        this.showToast(`📦 +1 Kopya: ${r.weaponDef.name} (${slot.copies}${req ? `/${req.copies}` : ''})`);
+        this.showToast(`📦 +${y} Kopya: ${r.weaponDef.name} (${slot.copies}${req ? `/${req.copies}` : ''})`);
       }
     } else if (r.actionType === 'add_copy' && slot) {
-      slot.copies = (slot.copies || 0) + 1;
+      slot.copies = (slot.copies || 0) + y;
       const req = getWeaponUpgradeRequirement(r.weaponDef, slot.level);
       sound.playEquip();
       if (req && slot.copies >= req.copies) {
         this.showToast(`📦 ${r.weaponDef.name} ${slot.copies}/${req.copies} — Cephanelikte Yükselt!`);
       } else {
-        this.showToast(`📦 +1 Kopya: ${r.weaponDef.name} (${slot.copies}${req ? `/${req.copies}` : ''})`);
+        this.showToast(`📦 +${y} Kopya: ${r.weaponDef.name} (${slot.copies}${req ? `/${req.copies}` : ''})`);
       }
     } else if (r.actionType === 'max_salvage') {
-      this.state.gold += r.salvageValue;
-      this.shaveCrateTimer(5000);
+      const ov = this.resolveMaxWeaponOverflow(r.weaponDef, y);
       sound.playSalvage();
-      this.showToast(`🪙 Maksimum silah altına çevrildi: +${r.salvageValue.toLocaleString('tr-TR')} 🪙`);
+      if (ov.mode === 'twin') {
+        this.showToast(`♻️ Maks. ikiz aktarım: +${ov.added} ${ov.targetDef.name}!`);
+      } else if (ov.mode === 'step_up') {
+        this.showToast(`✨ Taşma Dönüşümü (3:1): +${ov.added} ${ov.targetDef.name}! (${ov.rem}/${ov.cost})`);
+      } else if (ov.mode === 'banked') {
+        this.showToast(`♻️ Taşma birikti: ${ov.rem}/${ov.cost} (3:1 üst nadirlik)`);
+      } else {
+        this.showToast(`🪙 Maksimum silah altına çevrildi: +${ov.gold.toLocaleString('tr-TR')} 🪙`);
+      }
     }
 
     let unlockedSpecWeaponId = null;
@@ -4234,12 +4394,11 @@ export class UIController {
     if (!this.pendingRoll) return;
     const val = this.pendingRoll.salvageValue;
     this.state.gold += val;
-    const shaved = this.shaveCrateTimer(5000);
     this.pendingRoll = null;
     this.state.pendingRoll = null;
     saveState(this.state);
     sound.playSalvage();
-    this.showToast(`♻️ Silah parçalandı: +${val.toLocaleString('tr-TR')} 🪙${shaved ? ' (Cephane -5sn)' : ''}`);
+    this.showToast(`♻️ Silah parçalandı: +${val.toLocaleString('tr-TR')} 🪙`);
     this.refreshAll();
   }
 
@@ -5204,10 +5363,11 @@ export class UIController {
 
       const top = document.createElement('div');
       top.className = 'pet-egg-top';
-      const icon = document.createElement('span');
-      icon.className = 'pet-egg-ico';
+      const icon = document.createElement('img');
+      icon.className = 'pet-egg-img';
+      icon.src = `./assets/pets/egg_${egg.id}.png?v=1`;
+      icon.alt = '';
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = egg.id === 'elite' ? '✨🥚' : '🥚';
       const titleCol = document.createElement('div');
       titleCol.className = 'pet-egg-title-col';
       const nameEl = document.createElement('strong');
@@ -5215,15 +5375,15 @@ export class UIController {
       const oddsEl = document.createElement('span');
       oddsEl.className = 'pet-egg-odds';
       oddsEl.textContent = egg.id === 'elite'
-        ? 'Sıradan yok • %14 Mitik şans'
-        : 'Sıradan → Mitik (%3)';
+        ? 'Sıradan yok • %22 Efs / %12 Mitik'
+        : 'Sıradan → Mitik (%2)';
       titleCol.append(nameEl, oddsEl);
       top.append(icon, titleCol);
 
       const pityLine = document.createElement('div');
       pityLine.className = 'pet-egg-pity';
       if (egg.id === 'elite') {
-        pityLine.textContent = `Epik+: ${pets.pity?.elite || 0}/${egg.pityEpicEvery} • Mitik: ${pets.pity?.mythic || 0}/${egg.pityMythicEvery}`;
+        pityLine.textContent = `Efs+: ${pets.pity?.elite || 0}/${egg.pityLegEvery} • Mitik: ${pets.pity?.mythic || 0}/${egg.pityMythicEvery}`;
       } else {
         pityLine.textContent = `Epik+ Garanti: ${pets.pity?.standard || 0}/${egg.pityEpicEvery}`;
       }
@@ -5267,9 +5427,11 @@ export class UIController {
       const rSub = document.createElement('span');
       const pityTxt = hr.pityTriggered === 'mythic'
         ? ' • Mitik Garanti!'
-        : hr.pityTriggered === 'epic'
-          ? ' • Epik+ Garanti!'
-          : '';
+        : hr.pityTriggered === 'legendary'
+          ? ' • Efsanevi+ Garanti!'
+          : hr.pityTriggered === 'epic'
+            ? ' • Epik+ Garanti!'
+            : '';
       rSub.textContent = `${rar.label}${hr.isNew ? '' : ` • Kopya: ${hr.copiesAfter}`}${pityTxt}`;
       rMeta.append(rBadge, rSub);
 
@@ -5285,7 +5447,7 @@ export class UIController {
       wrap.appendChild(reveal);
     }
 
-    // 5. Pet Collection Grid (6 approved high-craft pets)
+    // 5. Pet Collection Grid (8/8 complete roster)
     const grid = document.createElement('div');
     grid.className = 'pet-cards-grid';
     for (const def of PET_DEFS) {
@@ -5395,7 +5557,7 @@ export class UIController {
 
     const soonNote = document.createElement('div');
     soonNote.className = 'cmd-future-note';
-    soonNote.textContent = 'Yakında: Savaş Şahini ve Siber Kurt da yoldaş koleksiyonuna eklenecek!';
+    soonNote.textContent = '★ 8/8 Komutan Yoldaşı Koleksiyonu tamamlandı!';
     wrap.appendChild(soonNote);
 
     container.replaceChildren(wrap);
