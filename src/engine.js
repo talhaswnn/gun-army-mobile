@@ -32,7 +32,7 @@ export const WORLD_W = 390;
 export const WORLD_H = 556;
 export const ROAD_LEFT = 116;
 export const ROAD_RIGHT = 274;
-export const BASE_Y = 528;
+export const BASE_Y = 474;
 
 const DROP_MIN_X = ROAD_LEFT + 14;
 const DROP_MAX_X = ROAD_RIGHT - 14;
@@ -61,8 +61,8 @@ function formatCompactCombatNumber(val) {
 
 export function getSlotPosition(slot) {
   const x = slot.side === 'left' ? 74 : WORLD_W - 74;
-  const startY = 34;
-  const spacingY = 72;
+  const startY = 30;
+  const spacingY = 64;
   const y = startY + slot.row * spacingY;
   return { x, y };
 }
@@ -111,10 +111,10 @@ export class GameEngine {
       flash: 0,
     }));
 
-    // Komutan 2.0: Stationed firmly at the barricade actively defending the lane!
+    // Komutan 2.0: Stationed firmly behind the barricade defending the lane!
     this.commander = {
       x: WORLD_W / 2,
-      y: BASE_Y - 34,
+      y: BASE_Y + 42,
       vx: 0,
       vy: 0,
       facing: -Math.PI / 2,
@@ -137,14 +137,14 @@ export class GameEngine {
 
     // Active Commander Pet / Yoldaş runtime state (passive aura + animated battlefield companion)
     this.pet = {
-      x: WORLD_W / 2 + 30,
-      y: BASE_Y - 34,
+      x: WORLD_W / 2 + 36,
+      y: BASE_Y + 48,
       vx: 0,
       vy: 0,
       dir: 'back',
       flipX: false,
-      targetX: WORLD_W / 2 + 30,
-      targetY: BASE_Y - 34,
+      targetX: WORLD_W / 2 + 36,
+      targetY: BASE_Y + 48,
       idlePause: 1.0,
       waypointsVisited: 0,
       walkPhase: 0,
@@ -672,9 +672,9 @@ export class GameEngine {
 
   updateCommanderAI(dt) {
     const c = this.commander;
-    // Stay firmly stationed right in front of the barricade (never wander aimlessly on the road!)
+    // Stay firmly stationed right behind the barricade in the Command Post
     c.x = WORLD_W / 2;
-    c.y = BASE_Y - 38;
+    c.y = BASE_Y + 42;
     c.vx = 0;
     c.vy = 0;
     c.moveBlend = 0;
@@ -2769,8 +2769,8 @@ export class GameEngine {
     const p = this.pet;
     p.bobPhase += dt * 4.5;
 
-    const homeX = this.commander.x + 30;
-    const homeY = this.commander.y + 4;
+    const homeX = this.commander.x + 36;
+    const homeY = this.commander.y + 6;
 
     if (p.celebrateTimer > 0) p.celebrateTimer = Math.max(0, p.celebrateTimer - dt);
     if (p.heartTimer > 0) p.heartTimer = Math.max(0, p.heartTimer - dt);
@@ -2827,11 +2827,11 @@ export class GameEngine {
       return;
     }
 
-    // Roam mode: freely patrol the open road & barricade zone (immune to enemies)
+    // Roam mode: freely patrol the open road & behind-barricade command zone (immune to enemies)
     const minX = ROAD_LEFT + 18;
     const maxX = ROAD_RIGHT - 18;
     const minY = 140;
-    const maxY = BASE_Y - 26;
+    const maxY = BASE_Y + 48;
 
     if (p.idlePause > 0) {
       p.idlePause -= dt;

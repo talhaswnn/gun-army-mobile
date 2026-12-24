@@ -1,5 +1,5 @@
 import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=161';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=161';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=162';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=132';
 import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=138';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=135';
@@ -1561,7 +1561,7 @@ export class GameRenderer {
       }
     };
     drawCurvedTireTrack(ROAD_RIGHT - 28, -10, ROAD_RIGHT - 14, 118, ROAD_RIGHT - 32, 232, 13);
-    drawCurvedTireTrack(ROAD_RIGHT - 48, 336, ROAD_RIGHT - 32, 434, ROAD_RIGHT - 22, BASE_Y + 26, 13);
+    drawCurvedTireTrack(ROAD_RIGHT - 48, 336, ROAD_RIGHT - 32, 420, ROAD_RIGHT - 22, BASE_Y - 14, 13);
 
     // 9. Iconic bold road shoulder curbs + slightly organic thick black comic borders
     ctx.fillStyle = pal.curb;
@@ -1588,8 +1588,8 @@ export class GameRenderer {
     drawInkBorder(ROAD_RIGHT, 2.1);
     drawInkBorder(ROAD_RIGHT + 6, 3.0);
 
-    // 10. Crisp painted rectangular center highway dashes
-    for (let dy = -480; dy < WORLD_H + 24; dy += 50) {
+    // 10. Crisp painted rectangular center highway dashes (stop cleanly in front of the barricade)
+    for (let dy = -480; dy < BASE_Y - 16; dy += 50) {
       ctx.fillStyle = 'rgba(14, 17, 22, 0.38)';
       ctx.beginPath();
       ctx.roundRect(WORLD_W / 2 - 3.6, dy + 1.4, 7.2, 28, 1.6);
@@ -1641,6 +1641,49 @@ export class GameRenderer {
         [[[ROAD_LEFT + 11, 388], [ROAD_LEFT + 16, 377], [ROAD_LEFT + 24, 374]], 1.7],
         [[[ROAD_LEFT + 23, 394], [ROAD_LEFT + 28, 405], [ROAD_LEFT + 35, 409]], 1.4],
       ]);
+    }
+
+    // 11b. Subtle fortified Command Post floor pad behind the barricade (cached in terrainCache)
+    const cpX = ROAD_LEFT + 6;
+    const cpY = BASE_Y + 13;
+    const cpW = (ROAD_RIGHT - 6) - cpX;
+    const cpH = (WORLD_H - 5) - cpY;
+    if (cpH > 12) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(16, 20, 28, 0.32)';
+      ctx.strokeStyle = 'rgba(14, 17, 22, 0.52)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cpX, cpY, cpW, cpH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle warm-gold corner tactical brackets
+      ctx.strokeStyle = 'rgba(248, 204, 50, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const bLen = 9;
+      const bIn = 5;
+      ctx.beginPath();
+      // Top-left
+      ctx.moveTo(cpX + bIn, cpY + bIn + bLen);
+      ctx.lineTo(cpX + bIn, cpY + bIn);
+      ctx.lineTo(cpX + bIn + bLen, cpY + bIn);
+      // Top-right
+      ctx.moveTo(cpX + cpW - bIn - bLen, cpY + bIn);
+      ctx.lineTo(cpX + cpW - bIn, cpY + bIn);
+      ctx.lineTo(cpX + cpW - bIn, cpY + bIn + bLen);
+      // Bottom-left
+      ctx.moveTo(cpX + bIn, cpY + cpH - bIn - bLen);
+      ctx.lineTo(cpX + bIn, cpY + cpH - bIn);
+      ctx.lineTo(cpX + bIn + bLen, cpY + cpH - bIn);
+      // Bottom-right
+      ctx.moveTo(cpX + cpW - bIn - bLen, cpY + cpH - bIn);
+      ctx.lineTo(cpX + cpW - bIn, cpY + cpH - bIn);
+      ctx.lineTo(cpX + cpW - bIn, cpY + cpH - bIn - bLen);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 12. Tall (~44px) plump 3-tier pyramidal bunkers flanking BOTH sides of the bottom road
