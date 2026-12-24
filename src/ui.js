@@ -625,6 +625,8 @@ export class UIController {
     this.elModalMissionsProgress = document.getElementById('modal-missions-progress');
     this.elMissionsActiveCard = document.getElementById('missions-active-card');
     this.elMissionsList = document.getElementById('missions-list');
+    this.elMissionsChainFill = document.getElementById('missions-chain-fill');
+    this.elMissionsChainCount = document.getElementById('missions-chain-count');
 
     // Main Crate Station elements (Smithing Master style)
     this.elBenchDefault = document.getElementById('bench-default');
@@ -2275,6 +2277,13 @@ export class UIController {
     targetEl.replaceChildren(...nodes);
   }
 
+  _getMissionEmblemSrc(hint) {
+    if (hint === 'crate' || hint === 'crate-level' || hint === 'arsenal') return './assets/ui/icon_armory.png';
+    if (hint === 'wave') return './assets/ui/icon_bestiary.png?v=1';
+    if (hint === 'workshop') return './assets/ui/icon_formation.png?v=1';
+    return './assets/ui/icon_missions.png?v=1';
+  }
+
   renderMissionsModal() {
     if (!this.elMissionsActiveCard || !this.elMissionsList) return;
     const mIndex = Math.max(0, Math.floor(this.state.mission?.index || 0));
@@ -2286,6 +2295,14 @@ export class UIController {
         : `★ Kontrat #${m.number - ONBOARDING_MISSIONS.length}`;
     }
 
+    const chainDone = Math.min(mIndex, ONBOARDING_MISSIONS.length);
+    if (this.elMissionsChainFill) {
+      this.elMissionsChainFill.style.width = `${Math.round((chainDone / Math.max(1, ONBOARDING_MISSIONS.length)) * 100)}%`;
+    }
+    if (this.elMissionsChainCount) {
+      this.elMissionsChainCount.textContent = `${chainDone}/${ONBOARDING_MISSIONS.length}`;
+    }
+
     if (!this._missionHeroRefs) {
       const top = document.createElement('div');
       top.className = 'mission-hero-top';
@@ -2295,8 +2312,28 @@ export class UIController {
       reward.className = 'mission-hero-reward';
       top.append(tag, reward);
 
+      const body = document.createElement('div');
+      body.className = 'mission-hero-body';
+
+      const head = document.createElement('div');
+      head.className = 'mission-hero-head';
+      const emblem = document.createElement('div');
+      emblem.className = 'mission-hero-emblem';
+      const emblemImg = document.createElement('img');
+      emblemImg.className = 'mission-hero-emblem-img';
+      emblemImg.alt = '';
+      emblemImg.setAttribute('aria-hidden', 'true');
+      emblemImg.draggable = false;
+      emblem.appendChild(emblemImg);
+
+      const meta = document.createElement('div');
+      meta.className = 'mission-hero-meta';
+      const sub = document.createElement('span');
+      sub.className = 'mission-hero-sub';
       const title = document.createElement('h3');
       title.className = 'mission-hero-title';
+      meta.append(sub, title);
+      head.append(emblem, meta);
 
       const progWrap = document.createElement('div');
       progWrap.className = 'mission-hero-prog-row';
@@ -2304,28 +2341,35 @@ export class UIController {
       track.className = 'mission-hero-bar';
       const fill = document.createElement('div');
       fill.className = 'mission-hero-fill';
-      track.appendChild(fill);
       const progTxt = document.createElement('span');
       progTxt.className = 'mission-hero-prog-txt';
-      progWrap.append(track, progTxt);
+      track.append(fill, progTxt);
+      progWrap.appendChild(track);
 
       const cta = document.createElement('button');
       cta.type = 'button';
       cta.className = 'mission-hero-cta';
       cta.addEventListener('click', () => this.handleMissionAction());
 
-      this.elMissionsActiveCard.replaceChildren(top, title, progWrap, cta);
-      this._missionHeroRefs = { tag, reward, title, fill, progTxt, cta, prevKey: '' };
+      body.append(head, progWrap, cta);
+      this.elMissionsActiveCard.replaceChildren(top, body);
+      this._missionHeroRefs = { tag, reward, emblemImg, sub, title, fill, progTxt, cta, prevKey: '' };
     }
 
     const hRefs = this._missionHeroRefs;
-    const heroKey = `${m.number}|${m.id}|${m.current}|${m.target}|${m.done ? 1 : 0}|${m.rewardLabel}`;
+    const heroKey = `${m.number}|${m.id}|${m.current}|${m.target}|${m.done ? 1 : 0}|${m.rewardLabel}|${m.hint || ''}`;
     if (hRefs.prevKey !== heroKey) {
       hRefs.prevKey = heroKey;
       const pct = Math.max(0, Math.min(100, Math.round((m.current / Math.max(1, m.target)) * 100)));
       this.elMissionsActiveCard.classList.toggle('is-claimable', m.done);
       hRefs.tag.textContent = m.isRepeatable ? `KONTRAT #${m.number - ONBOARDING_MISSIONS.length}` : `GÖREV #${m.number}`;
       this._fillMissionRewardEl(hRefs.reward, m.reward);
+      hRefs.emblemImg.src = this._getMissionEmblemSrc(m.hint);
+      hRefs.sub.textContent = m.done
+        ? 'ÖDÜL ALINMAYA HAZIR'
+        : m.isRepeatable
+          ? 'TEKRARLANAN KONTRAT'
+          : 'AKTİF OPERASYON';
       hRefs.title.textContent = m.title;
       hRefs.fill.style.width = `${pct}%`;
       hRefs.progTxt.textContent = `${m.current} / ${m.target}`;
@@ -2342,6 +2386,9 @@ export class UIController {
       ONBOARDING_MISSIONS.forEach((def, idx) => {
         const row = document.createElement('div');
         row.className = 'mission-list-row';
+        row.addEventListener('click', () => {
+          if (row.classList.contains('is-ready')) this.handleMissionAction();
+        });
 
         const num = document.createElement('span');
         num.className = 'mission-row-num';
@@ -2362,7 +2409,7 @@ export class UIController {
 
         row.append(num, info, statePill);
         frag.appendChild(row);
-        this._missionRowMap.set(def.id, { row, statePill, prevKey: '' });
+        this._missionRowMap.set(def.id, { row, num, statePill, prevKey: '' });
       });
       this.elMissionsList.replaceChildren(frag);
     }
@@ -2378,10 +2425,15 @@ export class UIController {
       refs.row.classList.toggle('is-current', status === 'current' || status === 'ready');
       refs.row.classList.toggle('is-ready', status === 'ready');
       refs.row.classList.toggle('is-upcoming', status === 'upcoming');
+      refs.num.textContent = status === 'done'
+        ? '✓'
+        : status === 'ready'
+          ? '★'
+          : `#${idx + 1}`;
       refs.statePill.textContent = status === 'done'
         ? '✓ Alındı'
         : status === 'ready'
-          ? 'HAZIR!'
+          ? 'ÖDÜL AL!'
           : status === 'current'
             ? 'Aktif'
             : 'Sıradaki';

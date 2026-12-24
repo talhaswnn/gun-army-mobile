@@ -4765,56 +4765,80 @@ input:focus-visible {
 /* Top-Right Arena Floating Missions Button & Drawer */
 .arena-stats-btn {
   position: absolute;
-  top: 52px;
-  right: 6px;
+  top: 48px;
+  right: 2px;
   z-index: 12;
-  width: 44px;
-  min-height: 40px;
-  padding: 4px 3px;
-  border-radius: 8px;
-  border: 1.5px solid #395070;
-  border-bottom: 2.5px solid #060a11;
-  background: linear-gradient(180deg, rgba(26, 38, 57, 0.94) 0%, rgba(13, 21, 34, 0.94) 100%);
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: #e2e8f0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-  transition: transform 0.08s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.08s ease;
 }
 
 .arena-stats-btn:active {
-  transform: translateY(1px);
+  transform: translateY(1.5px) scale(0.95);
+}
+
+.arena-stats-btn:focus-visible {
+  outline: 2.5px solid #fde047;
+  outline-offset: 2px;
+}
+
+.arena-stats-ico {
+  width: 38px;
+  height: 38px;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
 }
 
 .arena-bestiary-btn {
   position: absolute;
-  top: 98px;
-  right: 6px;
+  top: 92px;
+  right: 2px;
   z-index: 12;
-  width: 44px;
-  min-height: 40px;
-  padding: 4px 3px;
-  border-radius: 8px;
-  border: 1.5px solid #395070;
-  border-bottom: 2.5px solid #060a11;
-  background: linear-gradient(180deg, rgba(26, 38, 57, 0.94) 0%, rgba(13, 21, 34, 0.94) 100%);
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: #e2e8f0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-  transition: transform 0.08s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.08s ease;
 }
 
 .arena-bestiary-btn:active {
-  transform: translateY(1px);
+  transform: translateY(1.5px) scale(0.95);
+}
+
+.arena-bestiary-ico {
+  width: 38px;
+  height: 38px;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+  transition: filter 0.16s ease;
+}
+
+.arena-bestiary-btn.is-claimable .arena-bestiary-ico {
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
 }
 
 .stats-power-dot {
@@ -4831,28 +4855,27 @@ input:focus-visible {
 
 .arena-farm-btn {
   position: absolute;
-  top: 10px;
-  left: 3px;
+  top: 4px;
+  left: 2px;
   z-index: 12;
-  width: 38px;
-  min-height: 44px;
-  padding: 3px 2px;
-  border-radius: 9px;
-  border: 2.4px solid #0e1116;
-  background: linear-gradient(180deg, #98a660 0%, #83924c 78%, #6d7b3e 100%);
+  width: 40px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: #11151b;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   cursor: pointer;
-  box-shadow: inset 0 1.5px 0 rgba(235, 242, 190, 0.45), inset 0 -3px 0 rgba(60, 68, 30, 0.45), 0 2px 3px rgba(68, 46, 18, 0.25);
-  transition: transform 0.08s ease, filter 0.14s ease, box-shadow 0.16s ease;
+  transition: transform 0.08s ease;
 }
 
 .arena-farm-btn:active {
-  transform: translateY(1px);
+  transform: translateY(1.5px) scale(0.95);
 }
 
 .arena-farm-btn:focus-visible {
@@ -4866,17 +4889,35 @@ input:focus-visible {
 }
 
 .arena-farm-btn.is-farming {
-  background: linear-gradient(180deg, #fde047 0%, #eab308 78%, #ca8a04 100%);
-  box-shadow: inset 0 1.5px 0 rgba(255, 252, 224, 0.72), inset 0 -3px 0 rgba(120, 68, 8, 0.45), 0 0 10px rgba(250, 204, 21, 0.45);
-  animation: farmReturnPulse 1.9s ease-in-out infinite;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  animation: none;
 }
 
-@keyframes farmReturnPulse {
+.arena-farm-ico {
+  width: 38px;
+  height: 38px;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+}
+
+.arena-farm-ico-return {
+  transform: scaleX(-1);
+}
+
+.arena-farm-btn.is-farming .arena-farm-ico {
+  animation: farmReturnGlow 1.9s ease-in-out infinite;
+}
+
+@keyframes farmReturnGlow {
   0%, 100% {
-    box-shadow: inset 0 1.5px 0 rgba(255, 252, 224, 0.72), inset 0 -3px 0 rgba(120, 68, 8, 0.45), 0 0 8px rgba(250, 204, 21, 0.38);
+    filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.65)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
   }
   50% {
-    box-shadow: inset 0 1.5px 0 rgba(255, 252, 224, 0.85), inset 0 -3px 0 rgba(120, 68, 8, 0.45), 0 0 14px rgba(253, 224, 71, 0.78);
+    filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.98)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
   }
 }
 
@@ -4887,12 +4928,29 @@ input:focus-visible {
 }
 
 .arena-farm-wave {
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  transform: translateX(-50%);
+  min-width: 24px;
+  padding: 1.5px 5px;
+  border-radius: 999px;
+  background: #1a2230;
+  color: #f8fafc;
+  border: 1.6px solid #0e1116;
+  box-shadow: 0 1.5px 0 #0e1116;
   font-size: 8.5px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  color: #11151b;
+  text-align: center;
+  pointer-events: none;
+}
+
+.arena-farm-btn.is-farming .arena-farm-wave {
+  background: #f5bc30;
+  color: #1a1404;
 }
 
 .arena-farm-badge {
@@ -5231,34 +5289,52 @@ input:focus-visible {
 
 .arena-missions-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 2px;
   z-index: 12;
-  width: 44px;
-  min-height: 40px;
-  padding: 4px 3px;
-  border-radius: 8px;
-  border: 1.5px solid #395070;
-  border-bottom: 2.5px solid #060a11;
-  background: linear-gradient(180deg, rgba(26, 38, 57, 0.94) 0%, rgba(13, 21, 34, 0.94) 100%);
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: #e2e8f0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-  transition: transform 0.08s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.08s ease;
 }
 
 .arena-missions-btn:active {
-  transform: translateY(1px);
+  transform: translateY(1.5px) scale(0.95);
+}
+
+.arena-missions-btn:focus-visible {
+  outline: 2.5px solid #fde047;
+  outline-offset: 2px;
 }
 
 .arena-missions-btn.is-claimable {
-  border-color: #4ade80;
-  box-shadow: 0 0 12px rgba(74, 222, 128, 0.35), 0 4px 12px rgba(0, 0, 0, 0.55);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.arena-missions-ico {
+  width: 38px;
+  height: 38px;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+  transition: filter 0.16s ease;
+}
+
+.arena-missions-btn.is-claimable .arena-missions-ico {
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
 }
 
 .arena-missions-svg {
@@ -6158,11 +6234,11 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .arena-missions-btn {
-  background: #8d9a54;
-  border: 2.5px solid #1a1e24;
-  border-radius: 9px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
   color: #1a1e24;
-  box-shadow: 0 3px 0 #1a1e24;
+  box-shadow: none;
 }
 
 :root[data-theme="arcade"] .arena-missions-lbl {
@@ -6170,9 +6246,9 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .arena-missions-btn.is-claimable {
-  background: #9eb357;
-  border-color: #1a1e24;
-  box-shadow: 0 3px 0 #1a1e24;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 :root[data-theme="arcade"] .arena-fab-badge {
@@ -6724,22 +6800,27 @@ input:focus-visible {
 /* --- TOP-RIGHT MISSIONS BUTTON PARITY --- */
 
 :root[data-theme="arcade"] .arena-farm-btn {
-  top: 6px;
+  top: 4px;
   left: 2px;
-  width: 35px;
-  min-height: 40px;
-  padding: 2px;
-  border: 2.4px solid #0e1116;
-  border-radius: 9px;
+  width: 40px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
 }
 
 :root[data-theme="arcade"] .arena-farm-btn.is-farming {
-  background: linear-gradient(180deg, #fde047 0%, #eab308 78%, #ca8a04 100%);
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 :root[data-theme="arcade"] .arena-farm-badge {
-  top: -4px;
-  right: -4px;
+  top: -2px;
+  right: -2px;
   min-width: 15px;
   height: 15px;
   border-radius: 5px;
@@ -6750,15 +6831,21 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .arena-missions-btn {
-  top: 6px;
+  top: 4px;
   right: 2px;
-  width: 28px;
-  min-height: 28px;
-  padding: 2px;
-  background: linear-gradient(180deg, #98a660 0%, #83924c 78%, #6d7b3e 100%);
-  border: 2.2px solid #0e1116;
-  border-radius: 7px;
-  box-shadow: inset 0 1.5px 0 rgba(235, 242, 190, 0.45), inset 0 -2.5px 0 rgba(60, 68, 30, 0.45), 0 2px 3px rgba(68, 46, 18, 0.25);
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+:root[data-theme="arcade"] .arena-missions-btn .arena-fab-badge {
+  top: -2px;
+  right: -1px;
 }
 
 :root[data-theme="arcade"] .arena-missions-svg {
@@ -6785,15 +6872,16 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .arena-stats-btn {
-  top: 41px;
+  top: 48px;
   right: 2px;
-  width: 28px;
-  min-height: 28px;
-  padding: 2px;
-  background: linear-gradient(180deg, #98a660 0%, #83924c 78%, #6d7b3e 100%);
-  border: 2.2px solid #0e1116;
-  border-radius: 7px;
-  box-shadow: inset 0 1.5px 0 rgba(235, 242, 190, 0.45), inset 0 -2.5px 0 rgba(60, 68, 30, 0.45), 0 2px 3px rgba(68, 46, 18, 0.25);
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
 }
 
 :root[data-theme="arcade"] .arena-stats-btn .arena-missions-svg {
@@ -6806,15 +6894,21 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .arena-bestiary-btn {
-  top: 82px;
+  top: 92px;
   right: 2px;
-  width: 28px;
-  min-height: 28px;
-  padding: 2px;
-  background: linear-gradient(180deg, #98a660 0%, #83924c 78%, #6d7b3e 100%);
-  border: 2.2px solid #0e1116;
-  border-radius: 7px;
-  box-shadow: inset 0 1.5px 0 rgba(235, 242, 190, 0.45), inset 0 -2.5px 0 rgba(60, 68, 30, 0.45), 0 2px 3px rgba(68, 46, 18, 0.25);
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+:root[data-theme="arcade"] .arena-bestiary-btn .arena-fab-badge {
+  top: -2px;
+  right: -1px;
 }
 
 :root[data-theme="arcade"] .arena-bestiary-btn .arena-missions-svg {
@@ -6827,15 +6921,16 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] .arena-bestiary-btn.is-claimable {
-  background: #9eb357;
-  border-color: #0e1116;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 :root[data-theme="arcade"] .stats-power-dot {
-  top: -3px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
   border: 1.8px solid #0d0f14;
 }
 
@@ -8968,8 +9063,17 @@ input:focus-visible {
 /* --------------------------------------------------------------------------
    5. GÖREVLER (#modal-missions) — Arcade Vektör Unified Comic Parity
    -------------------------------------------------------------------------- */
+.header-arcade-img {
+  width: 28px;
+  height: 28px;
+  display: block;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
+}
+
 :root[data-theme="arcade"] #modal-missions {
-  background: linear-gradient(180deg, #efe4c8 0%, #e4d4b2 100%);
+  background: linear-gradient(180deg, #efe4c8 0%, #e2d1ac 100%);
   border-top: 2.8px solid #0d0f14;
   border-left: 2.5px solid #0d0f14;
   border-right: 2.5px solid #0d0f14;
@@ -8979,30 +9083,35 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] #modal-missions .sheet-header {
-  background: linear-gradient(180deg, #353945 0%, #2b2f3a 100%);
+  background: linear-gradient(180deg, #3c4352 0%, #262c38 100%);
   border-bottom: 2.5px solid #0d0f14;
   padding: 10px 12px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -2px 0 rgba(230, 162, 34, 0.45);
 }
 
 :root[data-theme="arcade"] #modal-missions .sheet-header h2 {
   color: #fae9b8;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 900;
   letter-spacing: 0.04em;
   text-shadow: 0 1.5px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions #modal-missions-progress {
-  background: linear-gradient(180deg, #252833 0%, #1c1f28 100%);
+  background: linear-gradient(180deg, #252833 0%, #191d26 100%);
   border: 2px solid #0d0f14;
   border-radius: 8px;
   padding: 3px 9px;
   color: #ffdf59;
   font-size: 12px;
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 0 #0d0f14;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 223, 89, 0.2),
+    0 2px 2px rgba(0, 0, 0, 0.38);
 }
 
 :root[data-theme="arcade"] #modal-missions .close-btn {
@@ -9038,23 +9147,36 @@ input:focus-visible {
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-card {
   flex: 0 0 auto;
-  background: linear-gradient(180deg, #fbf4e2 0%, #efe2c4 100%);
-  border: 2.2px solid #0d0f14;
-  border-radius: 12px;
-  padding: 15px 12px 12px;
-  gap: 8px;
+  background: linear-gradient(180deg, #fcf6e6 0%, #efe1c1 100%);
+  border: 2.4px solid #0d0f14;
+  border-radius: 13px;
+  padding: 0;
+  gap: 0;
   overflow: hidden;
-  box-shadow:
-    inset 0 5px 0 #e6a222,
-    0 3px 0 rgba(13, 15, 20, 0.24);
+  box-shadow: 0 3.5px 0 rgba(13, 15, 20, 0.3);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-card.is-claimable {
-  background: linear-gradient(180deg, #f5f8df 0%, #e5ecc2 100%);
+  background: linear-gradient(180deg, #f4f9e0 0%, #e1ecc0 100%);
   border-color: #0d0f14;
   box-shadow:
-    inset 0 5px 0 #6fa838,
-    0 3px 0 #0d0f14;
+    0 0 0 1.5px rgba(74, 222, 128, 0.5),
+    0 3.5px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  background: linear-gradient(180deg, #2d3444 0%, #1f2532 100%);
+  border-bottom: 2px solid #0d0f14;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-card.is-claimable .mission-hero-top {
+  background: linear-gradient(180deg, #2d4c2c 0%, #1e351e 100%);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-tag {
@@ -9065,14 +9187,14 @@ input:focus-visible {
   color: #1b160a;
   font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.04em;
-  box-shadow: 0 1.5px 0 rgba(13, 15, 20, 0.25);
+  letter-spacing: 0.05em;
+  box-shadow: 0 1.5px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-card.is-claimable .mission-hero-tag {
-  background: linear-gradient(180deg, #95a756 0%, #788a3c 100%);
+  background: linear-gradient(180deg, #62c44c 0%, #3d982b 100%);
   border-color: #0d0f14;
-  color: #fff8de;
+  color: #fffdf5;
   text-shadow: 0 1px 0 #0d0f14;
 }
 
@@ -9080,15 +9202,15 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: linear-gradient(180deg, #252833 0%, #1c1f28 100%);
-  border: 2px solid #0d0f14;
+  background: linear-gradient(180deg, #1b202b 0%, #141821 100%);
+  border: 1.8px solid #0d0f14;
   border-radius: 7px;
-  padding: 2.5px 8px;
+  padding: 2px 8px;
   color: #ffdf59;
   font-size: 11.5px;
   font-weight: 900;
   text-shadow: 0 1px 0 #0d0f14;
-  box-shadow: 0 1.5px 0 rgba(13, 15, 20, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 223, 89, 0.16);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-reward-item {
@@ -9098,28 +9220,105 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-reward-svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   vertical-align: 0;
 }
 
+:root[data-theme="arcade"] #modal-missions .mission-hero-body {
+  padding: 11px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-emblem {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #343d50 0%, #202634 100%);
+  border: 2px solid #0d0f14;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 232, 158, 0.25),
+    0 2px 0 rgba(13, 15, 20, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-card.is-claimable .mission-hero-emblem {
+  background: linear-gradient(180deg, #356032 0%, #1f3e1d 100%);
+  border-color: #0d0f14;
+  box-shadow:
+    inset 0 1.5px 0 rgba(134, 239, 172, 0.4),
+    0 2px 0 rgba(13, 15, 20, 0.35);
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-emblem-img {
+  width: 32px;
+  height: 32px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 1.5px 0 rgba(13, 15, 20, 0.65));
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-sub {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #8c5a10;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-card.is-claimable .mission-hero-sub {
+  color: #2e7d22;
+}
+
 :root[data-theme="arcade"] #modal-missions .mission-hero-title {
-  color: #1c2028;
+  margin: 0;
+  color: #191d26;
   font-size: 15px;
   font-weight: 900;
+  line-height: 1.2;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-hero-prog-row {
+  display: flex;
+  align-items: center;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-bar {
-  height: 11px;
-  background: #272a32;
+  position: relative;
+  width: 100%;
+  height: 19px;
+  background: linear-gradient(180deg, #1b1f29 0%, #272d3a 100%);
   border: 2px solid #0d0f14;
   border-radius: 999px;
-  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-fill {
-  background: linear-gradient(180deg, #4ab7ae 0%, #42afa7 52%, #2a8785 55%, #257a79 100%);
+  height: 100%;
+  background: linear-gradient(180deg, #52cbc0 0%, #37ada4 52%, #248582 55%, #1e7371 100%);
   border-radius: 999px;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+  transition: width 0.25s ease;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-card.is-claimable .mission-hero-fill {
@@ -9127,9 +9326,17 @@ input:focus-visible {
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-prog-txt {
-  color: #23262e;
-  font-size: 11.5px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffdf5;
+  font-size: 11px;
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1.5px 0 #0d0f14, 0 0 4px rgba(13, 15, 20, 0.85);
+  pointer-events: none;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-cta {
@@ -9137,7 +9344,7 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 9px 12px;
+  padding: 10px 14px;
   background: linear-gradient(180deg, #f7c545 0%, #de991b 58%, #bc770b 100%);
   border: 2.2px solid #0d0f14;
   border-radius: 9px;
@@ -9146,21 +9353,19 @@ input:focus-visible {
   font-weight: 900;
   letter-spacing: 0.04em;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 250, 210, 0.52),
+    inset 0 1.5px 0 rgba(255, 250, 210, 0.56),
     inset 0 -2px 0 rgba(120, 68, 6, 0.35),
     0 2.5px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-hero-cta.is-claimable {
-  background: linear-gradient(180deg, #95a756 0%, #788a3c 58%, #60702c 100%);
+  background: linear-gradient(180deg, #62c44c 0%, #44a432 58%, #318022 100%);
   border-color: #0d0f14;
-  color: #fff8de;
-  -webkit-text-stroke: 2px #0d0f14;
-  paint-order: stroke fill;
+  color: #fffdf5;
   text-shadow: 0 1.5px 0 #0d0f14;
   box-shadow:
-    inset 0 1.5px 0 rgba(235, 246, 182, 0.42),
-    inset 0 -2px 0 rgba(48, 56, 20, 0.42),
+    inset 0 1.5px 0 rgba(220, 252, 231, 0.45),
+    inset 0 -2px 0 rgba(22, 60, 18, 0.45),
     0 2.5px 0 #0d0f14;
 }
 
@@ -9171,13 +9376,49 @@ input:focus-visible {
     0 1px 0 #0d0f14;
 }
 
+:root[data-theme="arcade"] #modal-missions .mission-chain-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 :root[data-theme="arcade"] #modal-missions .section-kicker {
   flex: 0 0 auto;
+  margin: 0;
   color: #5b4c34;
   font-size: 10.5px;
   font-weight: 900;
   letter-spacing: 0.06em;
-  margin-top: 2px;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-chain-meter {
+  flex: 1 1 auto;
+  height: 8px;
+  background: #232833;
+  border: 1.8px solid #0d0f14;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-chain-meter-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(180deg, #f7c545 0%, #de991b 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+:root[data-theme="arcade"] #modal-missions .mission-chain-count {
+  flex: 0 0 auto;
+  min-width: 34px;
+  text-align: right;
+  font-size: 10.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #463a26;
 }
 
 :root[data-theme="arcade"] #modal-missions .missions-list {
@@ -9188,90 +9429,106 @@ input:focus-visible {
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row {
   flex: 0 0 auto;
-  background: linear-gradient(180deg, #fbf4e2 0%, #efe2c4 100%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: linear-gradient(180deg, #f1e5c8 0%, #e5d5b3 100%);
   border: 2.2px solid #0d0f14;
   border-radius: 10px;
   padding: 8px 10px;
   overflow: hidden;
-  box-shadow: 0 2.5px 0 rgba(13, 15, 20, 0.2);
+  box-shadow: 0 2px 0 rgba(13, 15, 20, 0.16);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-done {
-  background: linear-gradient(180deg, #e7dabb 0%, #dbcba6 100%);
-  opacity: 0.88;
+  background: linear-gradient(180deg, #e6d9b9 0%, #d8c8a2 100%);
+  opacity: 0.85;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-upcoming {
-  background: linear-gradient(180deg, #f3e7cb 0%, #e5d5b2 100%);
+  background: linear-gradient(180deg, #f1e5c8 0%, #e5d5b3 100%);
   opacity: 0.94;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-current {
-  background: linear-gradient(180deg, #fff9e6 0%, #f6e7bd 100%);
+  background: linear-gradient(180deg, #fffaf0 0%, #f7e9c3 100%);
   border: 2.4px solid #0d0f14;
-  padding-top: 11px;
   box-shadow:
-    inset 0 4px 0 #e6a222,
+    inset 4px 0 0 #e6a222,
     0 3px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-ready {
-  background: linear-gradient(180deg, #f5f8df 0%, #e5ecc2 100%);
+  background: linear-gradient(180deg, #f4fae2 0%, #e4f0c4 100%);
   border: 2.4px solid #0d0f14;
-  padding-top: 11px;
+  cursor: pointer;
   box-shadow:
-    inset 0 4px 0 #6fa838,
+    inset 4px 0 0 #48b84e,
     0 3px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-row-num {
-  flex: 0 0 36px;
-  width: 36px;
-  min-width: 36px;
-  text-align: center;
-  padding: 2px 4px;
-  background: #272c38;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: linear-gradient(180deg, #323949 0%, #222733 100%);
   color: #fae9b8;
-  border: 1.8px solid #0d0f14;
-  border-radius: 6px;
-  font-size: 10.5px;
+  border: 2px solid #0d0f14;
+  border-radius: 8px;
+  font-size: 11px;
   font-weight: 900;
   text-shadow: 0 1px 0 #0d0f14;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-done .mission-row-num {
-  background: #5c6370;
-  color: #ece4cf;
+  background: linear-gradient(180deg, #62c44c 0%, #3d982b 100%);
+  color: #fffdf5;
+  font-size: 14px;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-current .mission-row-num {
   background: linear-gradient(180deg, #f7c545 0%, #de991b 100%);
   color: #1b160a;
   text-shadow: none;
+  box-shadow: inset 0 1.5px 0 rgba(255, 250, 210, 0.5);
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-ready .mission-row-num {
   background: linear-gradient(180deg, #62c44c 0%, #3d982b 100%);
   color: #fffdf5;
+  font-size: 14px;
   text-shadow: 0 1px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-row-title {
   color: #1c2028;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 900;
+  line-height: 1.2;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-done .mission-row-title {
-  color: #463d30;
+  color: #544939;
+  text-decoration: line-through;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-row-reward {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
-  color: #8f4f08;
+  gap: 4px;
+  padding: 1.5px 7px;
+  border-radius: 6px;
+  background: rgba(24, 29, 40, 0.08);
+  border: 1.4px solid rgba(13, 15, 20, 0.2);
+  color: #7e4506;
   font-size: 11px;
   font-weight: 900;
 }
@@ -9279,30 +9536,31 @@ input:focus-visible {
 :root[data-theme="arcade"] #modal-missions .mission-row-state {
   padding: 3px 8px;
   border-radius: 6px;
-  background: linear-gradient(180deg, #837a6c 0%, #6d6558 100%);
-  border: 1.8px solid #0d0f14;
-  color: #fff6dc;
+  background: rgba(88, 76, 56, 0.16);
+  border: 1.5px solid rgba(13, 15, 20, 0.28);
+  color: #544734;
   font-size: 10px;
   font-weight: 900;
-  text-shadow: 0 1px 0 #0d0f14;
+  text-shadow: none;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-done .mission-row-state {
   background: linear-gradient(180deg, #849a47 0%, #677b33 100%);
-  border-color: #0d0f14;
+  border: 1.8px solid #0d0f14;
   color: #fff8de;
+  text-shadow: 0 1px 0 #0d0f14;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-current .mission-row-state {
   background: linear-gradient(180deg, #f7c545 0%, #de991b 100%);
-  border-color: #0d0f14;
+  border: 1.8px solid #0d0f14;
   color: #1b160a;
   text-shadow: none;
 }
 
 :root[data-theme="arcade"] #modal-missions .mission-list-row.is-ready .mission-row-state {
   background: linear-gradient(180deg, #62c44c 0%, #3d982b 100%);
-  border-color: #0d0f14;
+  border: 1.8px solid #0d0f14;
   color: #fffdf5;
   text-shadow: 0 1px 0 #0d0f14;
 }
