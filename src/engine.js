@@ -15,12 +15,15 @@ import {
   getWaveRewardScale,
   getWeaponDamage,
   getWeaponFireRate,
+  getCommanderTargetPriority,
   getWeaponSpecBonuses,
+  getWeaponTargetPriority,
   MAX_TOTAL_GOLD_BONUS,
+  PETS_BY_ID,
   rollCommanderGearDrop,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=151';
+} from './data.js?v=156';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -100,7 +103,7 @@ export class GameEngine {
     this.comboBanner = null;
 
     this.turretRuntime = Array.from({ length: WEAPON_SLOT_LAYOUT.length }, (_, idx) => ({
-      angle: WEAPON_SLOT_LAYOUT[idx].side === 'left' ? 0 : Math.PI,
+      angle: (state?.slots?.[idx]?.side || WEAPON_SLOT_LAYOUT[idx].side) === 'left' ? 0 : Math.PI,
       cooldown: 0,
       recoil: 0,
       flash: 0,
@@ -129,6 +132,27 @@ export class GameEngine {
 
     this.drones = [];
     this.syncDrones();
+
+    // Active Commander Pet / Yoldaş runtime state (passive aura + animated battlefield companion)
+    this.pet = {
+      x: WORLD_W / 2 + 30,
+      y: BASE_Y - 34,
+      vx: 0,
+      vy: 0,
+      dir: 'back',
+      flipX: false,
+      targetX: WORLD_W / 2 + 30,
+      targetY: BASE_Y - 34,
+      idlePause: 1.0,
+      waypointsVisited: 0,
+      walkPhase: 0,
+      bobPhase: 0,
+      celebrateTimer: 0,
+      heartTimer: 0,
+      joyHop: 0,
+      fxTimer: 0,
+    };
+    this.petFx = [];
 
     this.screenShake = 0;
     this.time = 0;
@@ -368,9 +392,12 @@ export class GameEngine {
 
     if (wasSummoned) {
       this.callbacks.onToast('💥 Barikat yıkıldı! Anahtarın korundu — tekrar deneyebilirsin.');
-    } else {
+    } else if (this.state.autoWave) {
       this.callbacks.onToast(`💥 Barikat yıkıldı! Dalga ${this.state.wave} baştan başlıyor...`);
       this.restartDelay = 0.85;
+    } else {
+      this.restartDelay = 0;
+      this.callbacks.onToast(`💥 Barikat yıkıldı! Hazır olduğunda Dalga ${this.state.wave}'i başlat.`);
     }
 
     this.syncBarricadeStats(true);
@@ -516,6 +543,7 @@ export class GameEngine {
     }
 
     this.updateCommanderAI(dt);
+    this.updatePetAI(dt);
     this.updateDrones(dt);
     this.updateDrops(dt);
     this.updateParticles(dt);
@@ -556,6 +584,84 @@ export class GameEngine {
     }
   }
 
+  syncFormationAngles() {
+    for (let i = 0; i < this.state.slots.length; i++) {
+      const slot = this.state.slots[i];
+      const rt = this.turretRuntime[i];
+      if (!slot || !rt) continue;
+      rt.angle = slot.side === 'left' ? 0 : Math.PI;
+      rt.recoil = 0;
+      rt.flash = 0;
+    }
+  }
+
+  applyFormationWithCleanWaveReset(layoutChanged = true) {
+    this.syncFormationAngles();
+    if (this.waveActive && layoutChanged) {
+      this.collectAllGroundDropsInstant();
+      this.resetActiveWaveEntities();
+      if (this.state.autoWave) {
+        this.restartDelay = 0.35;
+      }
+      this.callbacks.onWaveStateChanged();
+      this.callbacks.onHudDirty();
+      return true;
+    }
+    return false;
+  }
+
+  selectTargetEnemy(originPos, maxRange, mode = 'first') {
+    const ranged = Number.isFinite(maxRange);
+    let best = null;
+    let bestScore = -Infinity;
+    let bestTieY = -Infinity;
+
+    let bestArmored = null;
+    let bestArmoredY = -Infinity;
+
+    for (const e of this.enemies) {
+      if (e.isEntering) continue;
+      if (ranged) {
+        const dist = Math.hypot(e.x - originPos.x, e.y - originPos.y);
+        if (dist > maxRange) continue;
+      }
+
+      if (mode === 'armored') {
+        const isProtected = e.armorPct > 0 || e.hitShield > 0 || e.shield > 0 || e.armorBuffTimer > 0;
+        if (isProtected && e.y > bestArmoredY) {
+          bestArmoredY = e.y;
+          bestArmored = e;
+        }
+        if (e.y > bestTieY) {
+          bestTieY = e.y;
+          best = e;
+        }
+      } else if (mode === 'strongest') {
+        const effHp = (e.hp || 0) + (e.shield || 0) + (e.isBoss ? 1 : 0);
+        if (effHp > bestScore || (effHp === bestScore && e.y > bestTieY)) {
+          bestScore = effHp;
+          bestTieY = e.y;
+          best = e;
+        }
+      } else if (mode === 'weakest') {
+        const hpRatio = (e.hp || 0) / Math.max(1, e.maxHp || 1);
+        const invScore = -hpRatio;
+        if (invScore > bestScore || (invScore === bestScore && e.y > bestTieY)) {
+          bestScore = invScore;
+          bestTieY = e.y;
+          best = e;
+        }
+      } else {
+        if (e.y > bestTieY) {
+          bestTieY = e.y;
+          best = e;
+        }
+      }
+    }
+
+    return (mode === 'armored' && bestArmored) ? bestArmored : best;
+  }
+
   updateCommanderAI(dt) {
     const c = this.commander;
     // Stay firmly stationed right in front of the barricade (never wander aimlessly on the road!)
@@ -569,16 +675,8 @@ export class GameEngine {
     c.recoil = Math.max(0, (c.recoil || 0) - dt * 26);
     c.flash = Math.max(0, (c.flash || 0) - dt * 15);
 
-    // Track the closest/frontmost enemy advancing down the road
-    let target = null;
-    let bestY = -Infinity;
-    for (const e of this.enemies) {
-      if (e.isEntering) continue;
-      if (e.y > bestY) {
-        bestY = e.y;
-        target = e;
-      }
-    }
+    const cmdMode = getCommanderTargetPriority(this.state);
+    const target = this.selectTargetEnemy(c, Infinity, cmdMode);
 
     const desiredAngle = target
       ? Math.atan2(target.y - (c.y - 4), target.x - c.x)
@@ -1368,17 +1466,8 @@ export class GameEngine {
       const pos = getSlotPosition(slot);
       const spec = getWeaponSpecBonuses(def.id, slot.level, this.state.weaponSpecs);
       const effRange = def.range * (1 + (spec.rangePct || 0));
-
-      let target = null;
-      let bestY = -Infinity;
-      for (const e of this.enemies) {
-        if (e.isEntering) continue;
-        const dist = Math.hypot(e.x - pos.x, e.y - pos.y);
-        if (dist <= effRange && e.y > bestY) {
-          bestY = e.y;
-          target = e;
-        }
-      }
+      const mode = getWeaponTargetPriority(this.state, def.id);
+      const target = this.selectTargetEnemy(pos, effRange, mode);
 
       if (target) {
         const desiredAngle = Math.atan2(target.y - pos.y, target.x - pos.x);
@@ -2434,6 +2523,7 @@ export class GameEngine {
       if (this.isSummonedBoss) {
         this.isSummonedBoss = false;
         this.summonedBossTier = 1;
+        this.triggerPetCelebration(3.0);
         this.callbacks.onToast('🏆 Boss Avı tamamlandı!');
       } else {
         const clearedWave = this.state.wave;
@@ -2448,6 +2538,11 @@ export class GameEngine {
         if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
           this.state.crateUpgradeEndsAt = Math.max(Date.now(), this.state.crateUpgradeEndsAt - 15000);
           crateSpeedSuffix = ' • Cephane -15 sn';
+        }
+
+        // Pet celebrates ONLY on 10-wave milestones (boss waves), never on every regular wave!
+        if (clearedWave % 10 === 0) {
+          this.triggerPetCelebration(3.2);
         }
 
         if (isFarming) {
@@ -2588,6 +2683,186 @@ export class GameEngine {
       ft.life -= dt;
       if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
+  }
+
+  spawnPetFx(x, y, kind = 'heart') {
+    if (this.petFx.length >= 18) this.petFx.shift();
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.9;
+    const speed = 20 + Math.random() * 18;
+    this.petFx.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 6,
+      kind,
+      life: 0.95 + Math.random() * 0.35,
+      maxLife: 1.3,
+      scale: 0.78 + Math.random() * 0.35,
+    });
+  }
+
+  triggerPetCelebration(duration = 3.0) {
+    const activeId = this.state.pets?.activeId;
+    if (!activeId || !PETS_BY_ID[activeId] || !this.pet) return;
+    this.pet.celebrateTimer = Math.max(this.pet.celebrateTimer, duration);
+    this.pet.dir = 'front';
+    this.pet.flipX = false;
+    for (let i = 0; i < 6; i++) {
+      this.spawnPetFx(
+        this.pet.x + (Math.random() - 0.5) * 26,
+        this.pet.y - 18 + (Math.random() - 0.5) * 10,
+        i % 2 === 0 ? 'spark' : 'heart'
+      );
+    }
+  }
+
+  petInteract() {
+    const activeId = this.state.pets?.activeId;
+    if (!activeId || !PETS_BY_ID[activeId] || !this.pet) return false;
+    this.pet.heartTimer = 1.6;
+    this.pet.dir = 'front';
+    this.pet.flipX = false;
+    for (let i = 0; i < 4; i++) {
+      this.spawnPetFx(
+        this.pet.x + (Math.random() - 0.5) * 20,
+        this.pet.y - 20 + (Math.random() - 0.5) * 8,
+        i === 2 ? 'spark' : 'heart'
+      );
+    }
+    sound.playCoin();
+    return true;
+  }
+
+  updatePetAI(dt) {
+    // Update floating heart/sparkle FX even if pet is unequipped mid-fade
+    for (let i = this.petFx.length - 1; i >= 0; i--) {
+      const fx = this.petFx[i];
+      fx.life -= dt;
+      fx.x += fx.vx * dt;
+      fx.y += fx.vy * dt;
+      fx.vx *= 0.96;
+      if (fx.life <= 0) this.petFx.splice(i, 1);
+    }
+
+    const petsState = this.state.pets;
+    const activeId = petsState?.activeId;
+    if (!activeId || !PETS_BY_ID[activeId] || !petsState?.owned?.[activeId]) return;
+
+    const p = this.pet;
+    p.bobPhase += dt * 4.5;
+
+    const homeX = this.commander.x + 30;
+    const homeY = this.commander.y + 4;
+
+    if (p.celebrateTimer > 0) p.celebrateTimer = Math.max(0, p.celebrateTimer - dt);
+    if (p.heartTimer > 0) p.heartTimer = Math.max(0, p.heartTimer - dt);
+
+    const isHappy = p.celebrateTimer > 0 || p.heartTimer > 0;
+    if (isHappy) {
+      p.vx = 0;
+      p.vy = 0;
+      p.dir = 'front';
+      p.flipX = false;
+      p.joyHop = Math.abs(Math.sin(p.bobPhase * 2.3)) * (p.celebrateTimer > 0 ? 12 : 9);
+      p.fxTimer -= dt;
+      if (p.fxTimer <= 0) {
+        p.fxTimer = p.celebrateTimer > 0 ? 0.36 : 0.45;
+        this.spawnPetFx(
+          p.x + (Math.random() - 0.5) * 20,
+          p.y - 22,
+          p.celebrateTimer > 0 && Math.random() < 0.55 ? 'spark' : 'heart'
+        );
+      }
+      return;
+    }
+
+    p.joyHop = Math.max(0, p.joyHop - dt * 45);
+    const mode = petsState.moveMode === 'roam' ? 'roam' : 'companion';
+
+    if (mode === 'companion') {
+      const dx = homeX - p.x;
+      const dy = homeY - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 3.5) {
+        const speed = 78;
+        const step = Math.min(dist, speed * dt);
+        p.vx = (dx / dist) * speed;
+        p.vy = (dy / dist) * speed;
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+        p.walkPhase += dt * 11.5;
+        if (Math.abs(dx) >= Math.abs(dy) * 0.65) {
+          p.dir = 'side';
+          p.flipX = dx < 0;
+        } else {
+          p.dir = dy < 0 ? 'back' : 'front';
+          p.flipX = false;
+        }
+      } else {
+        p.x = homeX;
+        p.y = homeY;
+        p.vx = 0;
+        p.vy = 0;
+        p.dir = 'back';
+        p.flipX = false;
+      }
+      return;
+    }
+
+    // Roam mode: freely patrol the open road & barricade zone (immune to enemies)
+    const minX = ROAD_LEFT + 18;
+    const maxX = ROAD_RIGHT - 18;
+    const minY = 140;
+    const maxY = BASE_Y - 26;
+
+    if (p.idlePause > 0) {
+      p.idlePause -= dt;
+      p.vx = 0;
+      p.vy = 0;
+      if (p.idlePause <= 0) {
+        p.waypointsVisited += 1;
+        if (p.waypointsVisited % 3 === 0) {
+          p.targetX = homeX + (Math.random() - 0.5) * 14;
+          p.targetY = Math.min(maxY, Math.max(minY, homeY + (Math.random() - 0.5) * 10));
+        } else {
+          p.targetX = minX + Math.random() * (maxX - minX);
+          p.targetY = minY + Math.random() * (maxY - minY);
+        }
+      }
+      return;
+    }
+
+    const dx = p.targetX - p.x;
+    const dy = p.targetY - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      const speed = 58;
+      const step = Math.min(dist, speed * dt);
+      p.vx = (dx / dist) * speed;
+      p.vy = (dy / dist) * speed;
+      p.x = Math.max(minX, Math.min(maxX, p.x + (dx / dist) * step));
+      p.y = Math.max(minY, Math.min(maxY, p.y + (dy / dist) * step));
+      p.walkPhase += dt * 11;
+      if (Math.abs(dx) >= Math.abs(dy) * 0.65) {
+        p.dir = 'side';
+        p.flipX = dx < 0;
+      } else {
+        p.dir = dy < 0 ? 'back' : 'front';
+        p.flipX = false;
+      }
+    } else {
+      p.vx = 0;
+      p.vy = 0;
+      p.idlePause = 1.2 + Math.random() * 1.8;
+      p.dir = Math.random() < 0.45 ? 'front' : 'back';
+      p.flipX = false;
+    }
+  }
+
+  hitTestPet(wx, wy) {
+    const activeId = this.state.pets?.activeId;
+    if (!activeId || !PETS_BY_ID[activeId] || !this.pet) return false;
+    return Math.hypot(wx - this.pet.x, wy - (this.pet.y - 12)) <= 24;
   }
 
   hitTestSlot(wx, wy) {

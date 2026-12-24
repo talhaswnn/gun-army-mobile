@@ -80,5 +80,5 @@ if __name__ == "__main__":
     except OSError:
         httpd = ReusableTCPServerV4(("", PORT), NoCacheHandler)
     with httpd:
-        print(f"Serving Gun Army Defense (HTTP/1.1) on http://localhost:{PORT}")
+        print(f"Serving Gun Army (HTTP/1.1) on http://localhost:{PORT}")
         httpd.serve_forever()

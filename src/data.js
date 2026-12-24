@@ -389,6 +389,39 @@ export const WEAPON_SLOT_LAYOUT = [
   { index: 13, weaponId: 'starbreaker',   side: 'right', row: 0 },
 ];
 
+export const TARGET_PRIORITY_MODES = [
+  { id: 'first', label: 'Öndeki', short: 'Ön' },
+  { id: 'strongest', label: 'En Canlı', short: 'Canlı' },
+  { id: 'armored', label: 'Zırhlı', short: 'Zırhlı' },
+  { id: 'weakest', label: 'En Zayıf', short: 'Zayıf' },
+];
+
+export const TARGET_PRIORITY_BY_ID = Object.fromEntries(
+  TARGET_PRIORITY_MODES.map((m) => [m.id, m])
+);
+
+export const DEFAULT_TARGET_PRIORITY = 'first';
+export const MAX_FORMATION_PRESETS = 5;
+
+export function getActiveFormationPreset(state) {
+  const f = state?.formations;
+  if (!f || !Array.isArray(f.presets) || f.presets.length === 0) return null;
+  const idx = Math.max(0, Math.min(f.presets.length - 1, Math.floor(f.activeIndex || 0)));
+  return f.presets[idx] || f.presets[0] || null;
+}
+
+export function getWeaponTargetPriority(state, weaponId) {
+  const preset = getActiveFormationPreset(state);
+  const mode = preset?.priorities?.[weaponId];
+  return TARGET_PRIORITY_BY_ID[mode] ? mode : DEFAULT_TARGET_PRIORITY;
+}
+
+export function getCommanderTargetPriority(state) {
+  const preset = getActiveFormationPreset(state);
+  const mode = preset?.commanderPriority;
+  return TARGET_PRIORITY_BY_ID[mode] ? mode : DEFAULT_TARGET_PRIORITY;
+}
+
 // Handcrafted Mini Skill Trees (Sv. 10 / Sv. 20 / Sv. 25) per weapon
 export const WEAPON_SPEC_TIERS = [10, 20, 25];
 
@@ -2129,6 +2162,300 @@ export function formatGearStatSummary(item, level = 1) {
   return parts.join(' • ');
 }
 
+// ============================================================================
+// COMMANDER PETS / YOLDAŞ SİSTEMİ (Passive Aura + Live Animated Companion)
+// ============================================================================
+export const MAX_PET_LEVEL = 10;
+export const PET_COLLECTION_BONUS_RATIO = 0.15;
+
+export const PET_MOVE_MODES = [
+  { id: 'companion', label: 'Komutanın Yanında' },
+  { id: 'roam', label: 'Serbest Gezgin' },
+];
+
+export const PET_STAT_KEYS = [
+  'armyDmgPct',
+  'armyFireRatePct',
+  'critChance',
+  'critDmgPct',
+  'goldPct',
+  'bossDmgPct',
+  'barricadeHpPct',
+  'barricadeArmorPct',
+];
+
+export const PET_DEFS = [
+  {
+    id: 'k9_dog',
+    name: 'K9 Taktik Köpek',
+    rarity: 'common',
+    roleLabel: 'Ordu Hasarı',
+    desc: 'Barikatın sadık K9 yoldaşı; tüm taretlerin hasarını güçlendirir.',
+    baseStats: { armyDmgPct: 6 },
+    perLevel: { armyDmgPct: 2 },
+    renderScale: 1.0,
+  },
+  {
+    id: 'sentry_cat',
+    name: 'Nöbetçi Kedi',
+    rarity: 'common',
+    roleLabel: 'Altın Kazancı',
+    desc: 'Keskin gözlü gözcü; düşen altın ödüllerini artırır.',
+    baseStats: { goldPct: 8 },
+    perLevel: { goldPct: 3 },
+    renderScale: 0.96,
+  },
+  {
+    id: 'cargo_fox',
+    name: 'Kargo Tilki',
+    rarity: 'uncommon',
+    roleLabel: 'Altın & Kritik',
+    desc: 'Altın kesesiyle dolaşan çevik tilki; ganimet ve kritik vuruş kazandırır.',
+    baseStats: { goldPct: 10, critChance: 2 },
+    perLevel: { goldPct: 3, critChance: 1 },
+    renderScale: 0.98,
+  },
+  {
+    id: 'armor_turtle',
+    name: 'Zırhlı Kaplumbağa',
+    rarity: 'rare',
+    roleLabel: 'Barikat & Zırh',
+    desc: 'Çelik kabuklu savunmacı; barikat canını ve zırhını tahkim eder.',
+    baseStats: { barricadeHpPct: 15, barricadeArmorPct: 4 },
+    perLevel: { barricadeHpPct: 5, barricadeArmorPct: 1 },
+    renderScale: 0.95,
+  },
+  {
+    id: 'steel_bear',
+    name: 'Çelik Ayı',
+    rarity: 'epic',
+    roleLabel: 'Hasar & Barikat',
+    desc: 'Zırhlı yavru ayı; hem ordu ateş gücünü hem barikat direncini artırır.',
+    baseStats: { armyDmgPct: 12, barricadeHpPct: 12, barricadeArmorPct: 4 },
+    perLevel: { armyDmgPct: 3, barricadeHpPct: 4, barricadeArmorPct: 1 },
+    renderScale: 1.08,
+  },
+  {
+    id: 'cosmic_dragon',
+    name: 'Kozmik Ejder',
+    rarity: 'mythic',
+    roleLabel: 'Mitik Çoklu Aura',
+    desc: 'Yıldız tozuyla parlayan mitik yoldaş; hasar, boss hasarı, kritik ve altını birlikte coşturur.',
+    baseStats: { armyDmgPct: 20, bossDmgPct: 18, critChance: 6, goldPct: 15 },
+    perLevel: { armyDmgPct: 5, bossDmgPct: 5, critChance: 1, goldPct: 5 },
+    renderScale: 1.12,
+  },
+];
+
+export const PETS_BY_ID = Object.fromEntries(PET_DEFS.map((p) => [p.id, p]));
+
+export const PET_EGG_TIERS = {
+  standard: {
+    id: 'standard',
+    name: 'Standart Yumurta',
+    reqWave: 50,
+    goldCost: 50000,
+    pityEpicEvery: 10,
+    pityMythicEvery: 0,
+    weights: { common: 44, uncommon: 26, rare: 17, epic: 10, mythic: 3 },
+  },
+  elite: {
+    id: 'elite',
+    name: 'Elit Yumurta',
+    reqWave: 100,
+    goldCost: 400000,
+    pityEpicEvery: 10,
+    pityMythicEvery: 20,
+    weights: { uncommon: 20, rare: 34, epic: 32, mythic: 14 },
+  },
+};
+
+const PET_UPGRADE_BASE_GOLD = {
+  common: 15000,
+  uncommon: 25000,
+  rare: 40000,
+  epic: 65000,
+  legendary: 100000,
+  mythic: 160000,
+};
+
+function createEmptyPetStats() {
+  return {
+    armyDmgPct: 0,
+    armyFireRatePct: 0,
+    critChance: 0,
+    critDmgPct: 0,
+    goldPct: 0,
+    bossDmgPct: 0,
+    barricadeHpPct: 0,
+    barricadeArmorPct: 0,
+  };
+}
+
+export function getPetStatsAtLevel(petDef, level = 1) {
+  const out = createEmptyPetStats();
+  if (!petDef) return out;
+  const lv = Math.max(1, Math.min(MAX_PET_LEVEL, Math.floor(level || 1)));
+  const extra = lv - 1;
+  for (const k of PET_STAT_KEYS) {
+    const base = petDef.baseStats?.[k] || 0;
+    const perLv = petDef.perLevel?.[k] || 0;
+    const val = base + perLv * extra;
+    if (val > 0) out[k] = val;
+  }
+  return out;
+}
+
+export function getPetCollectionStats(petDef, level = 1) {
+  const base = getPetStatsAtLevel(petDef, level);
+  const out = createEmptyPetStats();
+  for (const k of PET_STAT_KEYS) {
+    if (base[k] > 0) {
+      out[k] = Math.max(1, Math.round(base[k] * PET_COLLECTION_BONUS_RATIO));
+    }
+  }
+  return out;
+}
+
+export function getPetUpgradeRequirement(petDef, currentLevel = 1) {
+  if (!petDef) return null;
+  const lv = Math.max(1, Math.floor(currentLevel || 1));
+  if (lv >= MAX_PET_LEVEL) return null;
+  const baseGold = PET_UPGRADE_BASE_GOLD[petDef.rarity] || 25000;
+  return {
+    copies: Math.min(12, 1 + lv),
+    goldCost: roundNiceCost(baseGold * Math.pow(1.49, lv - 1)),
+    nextLevel: lv + 1,
+  };
+}
+
+export function formatPetStatChips(stats) {
+  if (!stats) return [];
+  const chips = [];
+  if (stats.armyDmgPct > 0) chips.push(`+%${stats.armyDmgPct} Ordu Hasarı`);
+  if (stats.armyFireRatePct > 0) chips.push(`+%${stats.armyFireRatePct} Atış Hızı`);
+  if (stats.bossDmgPct > 0) chips.push(`+%${stats.bossDmgPct} Boss Hasarı`);
+  if (stats.critChance > 0) chips.push(`+%${stats.critChance} Kritik`);
+  if (stats.critDmgPct > 0) chips.push(`+%${stats.critDmgPct} Kritik Hasar`);
+  if (stats.goldPct > 0) chips.push(`+%${stats.goldPct} Altın`);
+  if (stats.barricadeHpPct > 0) chips.push(`+%${stats.barricadeHpPct} Barikat HP`);
+  if (stats.barricadeArmorPct > 0) chips.push(`+%${stats.barricadeArmorPct} Barikat Zırhı`);
+  return chips;
+}
+
+export function rollPetFromEgg(eggId, pityState = null, rng = Math.random) {
+  const egg = PET_EGG_TIERS[eggId] || PET_EGG_TIERS.standard;
+  const prevStd = Math.max(0, Math.floor(pityState?.standard || 0));
+  const prevElite = Math.max(0, Math.floor(pityState?.elite || 0));
+  const prevMythic = Math.max(0, Math.floor(pityState?.mythic || 0));
+
+  const nextPity = {
+    standard: prevStd,
+    elite: prevElite,
+    mythic: prevMythic,
+  };
+
+  let curEpicCount = egg.id === 'elite' ? prevElite + 1 : prevStd + 1;
+  let curMythicCount = egg.id === 'elite' ? prevMythic + 1 : prevMythic;
+  let pityTriggered = null;
+
+  const pickByRarities = (allowedRarities, useWeights = false) => {
+    const valid = allowedRarities.filter((r) => PET_DEFS.some((p) => p.rarity === r));
+    if (valid.length === 0) return PET_DEFS[0];
+    let chosenRarity = valid[0];
+    if (useWeights) {
+      let totalW = 0;
+      for (const r of valid) totalW += Math.max(0, egg.weights[r] || 0);
+      if (totalW > 0) {
+        let roll = rng() * totalW;
+        for (const r of valid) {
+          roll -= Math.max(0, egg.weights[r] || 0);
+          if (roll <= 0) {
+            chosenRarity = r;
+            break;
+          }
+        }
+      }
+    } else {
+      chosenRarity = valid[Math.min(valid.length - 1, Math.floor(rng() * valid.length))];
+    }
+    const pool = PET_DEFS.filter((p) => p.rarity === chosenRarity);
+    return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+  };
+
+  let petDef;
+  if (egg.pityMythicEvery > 0 && curMythicCount >= egg.pityMythicEvery) {
+    petDef = pickByRarities(['mythic'], false);
+    pityTriggered = 'mythic';
+  } else if (egg.pityEpicEvery > 0 && curEpicCount >= egg.pityEpicEvery) {
+    petDef = pickByRarities(['epic', 'legendary', 'mythic'], true);
+    pityTriggered = 'epic';
+  } else {
+    petDef = pickByRarities(Object.keys(egg.weights), true);
+  }
+
+  const rarTier = RARITIES[petDef.rarity]?.tier || 1;
+  const isEpicPlus = rarTier >= (RARITIES.epic?.tier || 4);
+  const isMythicPlus = rarTier >= (RARITIES.mythic?.tier || 6);
+
+  if (egg.id === 'elite') {
+    nextPity.elite = isEpicPlus ? 0 : curEpicCount;
+    nextPity.mythic = isMythicPlus ? 0 : curMythicCount;
+  } else {
+    nextPity.standard = isEpicPlus ? 0 : curEpicCount;
+  }
+
+  return { petDef, nextPity, pityTriggered };
+}
+
+export function computePetBonuses(state) {
+  const pets = state?.pets;
+  const owned = pets?.owned && typeof pets.owned === 'object' ? pets.owned : {};
+  const activeId = pets?.activeId && PETS_BY_ID[pets.activeId] && owned[pets.activeId]
+    ? pets.activeId
+    : null;
+
+  const totals = createEmptyPetStats();
+  const activeStats = createEmptyPetStats();
+  const collectionStats = createEmptyPetStats();
+  let ownedCount = 0;
+
+  for (const petDef of PET_DEFS) {
+    const entry = owned[petDef.id];
+    if (!entry) continue;
+    ownedCount += 1;
+    const lv = Math.max(1, Math.min(MAX_PET_LEVEL, Math.floor(entry.level || 1)));
+    if (petDef.id === activeId) {
+      const s = getPetStatsAtLevel(petDef, lv);
+      for (const k of PET_STAT_KEYS) {
+        activeStats[k] += s[k];
+        totals[k] += s[k];
+      }
+    } else {
+      const s = getPetCollectionStats(petDef, lv);
+      for (const k of PET_STAT_KEYS) {
+        collectionStats[k] += s[k];
+        totals[k] += s[k];
+      }
+    }
+  }
+
+  const activePet = activeId ? PETS_BY_ID[activeId] : null;
+  const activeLevel = activeId
+    ? Math.max(1, Math.min(MAX_PET_LEVEL, Math.floor(owned[activeId]?.level || 1)))
+    : 0;
+
+  return {
+    activePet,
+    activeLevel,
+    ownedCount,
+    totalCount: PET_DEFS.length,
+    totals,
+    activeStats,
+    collectionStats,
+  };
+}
+
 export function computeCommanderBonuses(state) {
   const cmd = state?.commander || { rank: 0, equipped: {}, owned: {} };
   const rankInfo = getCommanderRankInfo(cmd.rank || 0);
@@ -2196,6 +2523,18 @@ export function computeCommanderBonuses(state) {
   const weaponItem = equipped.weapon ? COMMANDER_GEAR_BY_ID[equipped.weapon] : null;
   const visualSetId = armorItem?.setId || helmetItem?.setId || weaponItem?.setId || 'default';
 
+  // Fold Commander Pet / Yoldaş passive aura (active 100% + owned collection 15%)
+  const petBonuses = computePetBonuses(state);
+  const pt = petBonuses.totals;
+  armyDmgPct += pt.armyDmgPct;
+  armyFireRatePct += pt.armyFireRatePct;
+  critChance += pt.critChance;
+  critDmgPct += pt.critDmgPct;
+  goldPct += pt.goldPct;
+  bossDmgPct += pt.bossDmgPct;
+  barricadeHpPct += pt.barricadeHpPct;
+  gearBarricadeArmor += pt.barricadeArmorPct;
+
   const rankNum = Math.max(0, cmd.rank || 0);
   const rankBarricadeHp = rankNum * 20;
   const rankBarricadeArmor = Math.floor(rankNum * 1.5);
@@ -2228,6 +2567,7 @@ export function computeCommanderBonuses(state) {
     helmetSetId: helmetItem?.setId || 'default',
     armorSetId: armorItem?.setId || 'default',
     weaponSetId: weaponItem?.setId || 'default',
+    petBonuses,
   };
 }
 

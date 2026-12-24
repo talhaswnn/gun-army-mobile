@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#18202c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Gun Army Defense</title>
+  <title>Gun Army</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=128" />
+  <link rel="stylesheet" href="./styles.css?v=135" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <div id="boot-splash" class="boot-splash" aria-hidden="true">
       <div class="boot-emblem">
-        <div class="boot-title">GUN ARMY DEFENSE</div>
+        <div class="boot-title">GUN ARMY</div>
         <div class="boot-sub">CEPHANE VE SİSTEMLER HAZIRLANIYOR</div>
         <div class="boot-bar"><span class="boot-bar-fill"></span></div>
       </div>
@@ -168,6 +168,11 @@
         </svg>
         <span id="farm-btn-wave" class="arena-farm-wave">D.1</span>
         <span id="badge-farm-loop" class="arena-fab-badge arena-farm-badge hidden" aria-hidden="true">↻</span>
+      </button>
+
+      <button id="btn-open-formation" class="arena-formation-btn" type="button" aria-label="Dizilim ve Taktik">
+        <img class="arena-formation-ico" src="./assets/ui/icon_formation.png?v=1" alt="" aria-hidden="true" draggable="false" />
+        <span id="badge-formation-preset" class="arena-formation-badge">1</span>
       </button>
 
       <button id="btn-open-missions" class="arena-missions-btn" type="button" aria-label="Görevler">
@@ -809,9 +814,10 @@
         <div id="cmd-stats-strip" class="cmd-stats-strip"></div>
         <div id="cmd-set-banner" class="cmd-set-banner hidden"></div>
         <div id="cmd-rank-card" class="cmd-rank-card"></div>
-        <div id="cmd-gear-tabs" class="cmd-gear-tabs" role="tablist" aria-label="Komutan Ekipman Sekmeleri">
+        <div id="cmd-gear-tabs" class="cmd-gear-tabs" role="tablist" aria-label="Komutan Ekipman ve Yoldaş Sekmeleri">
           <button class="cmd-gear-tab is-active" type="button" data-cmd-tab="bag" role="tab" aria-selected="true">Çantam (0)</button>
           <button class="cmd-gear-tab" type="button" data-cmd-tab="sets" role="tab" aria-selected="false">Set Kataloğu (2)</button>
+          <button class="cmd-gear-tab" type="button" data-cmd-tab="pets" role="tab" aria-selected="false">🐾 Yoldaşlar (0/6)</button>
         </div>
         <div id="cmd-gear-content" class="cmd-gear-content"></div>
       </div>
@@ -1137,6 +1143,53 @@
         <button id="btn-reset-save" class="danger-btn full-width" type="button">Kaydı Sıfırla</button>
       </div>
     </section>
+    <!-- Modal: Formation & Target Priority (5 Presets, Free Placement, 4-Mode Targeting) -->
+    <section id="modal-formation" class="sheet-modal formation-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-formation">
+      <div class="sheet-header">
+        <div class="sheet-title-wrap">
+          <svg class="header-arcade-svg ico-arcade" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect x="6" y="6" width="15" height="15" rx="3.2" fill="#f7c844" stroke="#0d0f14" stroke-width="3.2" />
+            <rect x="27" y="6" width="15" height="15" rx="3.2" fill="#67e8f9" stroke="#0d0f14" stroke-width="3.2" />
+            <rect x="6" y="27" width="15" height="15" rx="3.2" fill="#67e8f9" stroke="#0d0f14" stroke-width="3.2" />
+            <rect x="27" y="27" width="15" height="15" rx="3.2" fill="#4ade80" stroke="#0d0f14" stroke-width="3.2" />
+            <path d="M21 13.5h6M34.5 21v6M21 34.5h6M13.5 21v6" stroke="#0d0f14" stroke-width="2.6" />
+          </svg>
+          <h2 id="title-formation">Dizilim &amp; Taktik</h2>
+        </div>
+        <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="formation-top-bar">
+        <div id="formation-preset-tabs" class="formation-preset-tabs" role="tablist" aria-label="Kayıtlı Dizilimler">
+          <button class="formation-preset-btn active" type="button" data-preset-idx="0" role="tab" aria-selected="true">1</button>
+          <button class="formation-preset-btn" type="button" data-preset-idx="1" role="tab" aria-selected="false">2</button>
+          <button class="formation-preset-btn" type="button" data-preset-idx="2" role="tab" aria-selected="false">3</button>
+          <button class="formation-preset-btn" type="button" data-preset-idx="3" role="tab" aria-selected="false">4</button>
+          <button class="formation-preset-btn" type="button" data-preset-idx="4" role="tab" aria-selected="false">5</button>
+        </div>
+        <div class="formation-name-row">
+          <input id="input-formation-name" class="formation-name-input" type="text" maxlength="18" placeholder="Dizilim adı..." aria-label="Dizilim adı" />
+          <button id="btn-formation-reset" class="formation-reset-btn" type="button" aria-label="Dizilimi varsayılana sıfırla">Sıfırla</button>
+        </div>
+      </div>
+
+      <div class="sheet-body formation-scroll-body">
+        <div class="formation-hint">Açık tareti <strong>sürükle</strong> veya <strong>2 dokunuşla</strong> istediğin boş/dolu yuvaya taşı.</div>
+        <div id="formation-grid" class="formation-grid" aria-label="Taktik Taret Izgarası"></div>
+      </div>
+
+      <div id="formation-inspector" class="formation-inspector">
+        <div class="formation-prio-block">
+          <div id="formation-sel-label" class="formation-prio-label">Bir taret seç (Hedef Önceliği)</div>
+          <div id="formation-turret-priority" class="formation-prio-pills"></div>
+        </div>
+        <div class="formation-prio-block is-cmd">
+          <div class="formation-prio-label">Komutan Hedef Önceliği</div>
+          <div id="formation-cmd-priority" class="formation-prio-pills"></div>
+        </div>
+        <button id="btn-formation-save" class="formation-save-btn" type="button">Kaydet &amp; Uygula</button>
+      </div>
+    </section>
   </div>
 
   <!-- Floating Popover: Quick Weapon Card (Outside .app-shell so desktop side-wing placement is never clipped) -->
@@ -1163,6 +1216,7 @@
         </div>
       </div>
       <div id="qw-specs-row" class="qw-specs-row hidden"></div>
+      <div id="qw-priority-row" class="qw-priority-row hidden" role="group" aria-label="Hedef Önceliği"></div>
       <div id="qw-copy-row" class="arsenal-copy-row qw-copy-row">
         <div class="arsenal-copy-track">
           <div id="qw-copy-fill" class="arsenal-copy-fill"></div>
@@ -1179,6 +1233,6 @@
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=151"></script>
+  <script type="module" src="./src/main.js?v=156"></script>
 </body>
 </html>

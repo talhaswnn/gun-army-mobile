@@ -1,8 +1,8 @@
-import { CAMPAIGN_REGIONS_BY_ID, MAX_CRATE_LEVEL } from './data.js?v=151';
-import { GameEngine, getSlotPosition } from './engine.js?v=151';
-import { GameRenderer } from './renderer.js?v=151';
-import { loadState, saveState } from './state.js?v=151';
-import { UIController } from './ui.js?v=151';
+import { CAMPAIGN_REGIONS_BY_ID, MAX_CRATE_LEVEL } from './data.js?v=156';
+import { GameEngine, getSlotPosition } from './engine.js?v=156';
+import { GameRenderer } from './renderer.js?v=156';
+import { loadState, saveState } from './state.js?v=156';
+import { UIController } from './ui.js?v=156';
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new GameRenderer(canvas);
@@ -183,10 +183,14 @@ if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
   ro.observe(canvas.parentElement);
 }
 
-// Tap any slot on the live arena to open/switch the quick weapon card, or tap empty space to dismiss
-canvas.addEventListener('pointerup', (e) => {
+// Tap any slot (or the active pet!) on the live arena
+canvas.addEventListener('click', (e) => {
   if (!ui || !engine) return;
   const w = renderer.clientToWorld(e.clientX, e.clientY);
+  if (!ui.activeModalId && engine.hitTestPet(w.x, w.y)) {
+    engine.petInteract();
+    return;
+  }
   const hitSlot = engine.hitTestSlot(w.x, w.y);
   if (hitSlot !== -1) {
     ui.openQuickWeaponCard(hitSlot);
@@ -202,7 +206,8 @@ canvas.addEventListener('pointermove', (e) => {
   }
   const w = renderer.clientToWorld(e.clientX, e.clientY);
   const hitSlot = engine.hitTestSlot(w.x, w.y);
-  const nextCursor = hitSlot !== -1 ? 'pointer' : '';
+  const hitPet = engine.hitTestPet(w.x, w.y);
+  const nextCursor = (hitSlot !== -1 || hitPet) ? 'pointer' : '';
   if (canvas.style.cursor !== nextCursor) canvas.style.cursor = nextCursor;
 });
 

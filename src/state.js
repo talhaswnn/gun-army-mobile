@@ -7,14 +7,19 @@ import {
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
   MAX_GEAR_LEVEL,
+  MAX_PET_LEVEL,
   MAX_WEAPON_LEVEL,
+  PETS_BY_ID,
   RARITY_ORDER,
   sanitizeAutoCrateMulti,
   WEAPON_SLOT_LAYOUT,
+  DEFAULT_TARGET_PRIORITY,
+  MAX_FORMATION_PRESETS,
+  TARGET_PRIORITY_BY_ID,
   WEAPON_SPEC_TIERS,
   WEAPON_SPECIALIZATIONS,
   WEAPONS_BY_ID,
-} from './data.js?v=151';
+} from './data.js?v=156';
 
 const SAVE_KEY = 'gun_army_mobile_save_v2';
 
@@ -28,10 +33,98 @@ export function createDedicatedSlots() {
     weaponId: cfg.weaponId,
     side: cfg.side,
     row: cfg.row,
+    padIndex: cfg.index,
     unlocked: false,
     level: 0,
     copies: 0,
   }));
+}
+
+export function createDefaultFormationPreset(idx = 0) {
+  return {
+    name: `Dizilim ${idx + 1}`,
+    pads: WEAPON_SLOT_LAYOUT.map((cfg) => cfg.weaponId),
+    priorities: {},
+    commanderPriority: DEFAULT_TARGET_PRIORITY,
+  };
+}
+
+export function createDefaultFormations() {
+  return {
+    activeIndex: 0,
+    presets: Array.from({ length: MAX_FORMATION_PRESETS }, (_, idx) => createDefaultFormationPreset(idx)),
+  };
+}
+
+function sanitizeFormationPreset(raw, idx) {
+  const def = createDefaultFormationPreset(idx);
+  if (!raw || typeof raw !== 'object') return def;
+
+  const validIds = new Set(WEAPON_SLOT_LAYOUT.map((cfg) => cfg.weaponId));
+  const used = new Set();
+  const cleanPads = new Array(WEAPON_SLOT_LAYOUT.length).fill(null);
+
+  if (Array.isArray(raw.pads) && raw.pads.length === WEAPON_SLOT_LAYOUT.length) {
+    for (let i = 0; i < WEAPON_SLOT_LAYOUT.length; i++) {
+      const wid = raw.pads[i];
+      if (typeof wid === 'string' && validIds.has(wid) && !used.has(wid)) {
+        cleanPads[i] = wid;
+        used.add(wid);
+      }
+    }
+  }
+  // Guarantee a strict 14-element bijection so unlocking any new weapon never overlaps an existing turret
+  const missing = WEAPON_SLOT_LAYOUT.map((c) => c.weaponId).filter((wid) => !used.has(wid));
+  let mIdx = 0;
+  for (let i = 0; i < cleanPads.length; i++) {
+    if (!cleanPads[i]) {
+      cleanPads[i] = missing[mIdx++];
+    }
+  }
+
+  const priorities = {};
+  if (raw.priorities && typeof raw.priorities === 'object') {
+    for (const [wid, mode] of Object.entries(raw.priorities)) {
+      if (validIds.has(wid) && TARGET_PRIORITY_BY_ID[mode] && mode !== DEFAULT_TARGET_PRIORITY) {
+        priorities[wid] = mode;
+      }
+    }
+  }
+
+  const nameRaw = typeof raw.name === 'string' ? raw.name.trim() : '';
+  const commanderPriority = TARGET_PRIORITY_BY_ID[raw.commanderPriority]
+    ? raw.commanderPriority
+    : DEFAULT_TARGET_PRIORITY;
+
+  return {
+    name: nameRaw ? nameRaw.slice(0, 18) : def.name,
+    pads: cleanPads,
+    priorities,
+    commanderPriority,
+  };
+}
+
+export function applyActiveFormation(state) {
+  if (!state || !Array.isArray(state.slots)) return;
+  if (!state.formations || !Array.isArray(state.formations.presets) || state.formations.presets.length === 0) {
+    state.formations = createDefaultFormations();
+  }
+  const activeIdx = Math.max(0, Math.min(state.formations.presets.length - 1, Math.floor(state.formations.activeIndex || 0)));
+  state.formations.activeIndex = activeIdx;
+  const preset = sanitizeFormationPreset(state.formations.presets[activeIdx], activeIdx);
+  state.formations.presets[activeIdx] = preset;
+
+  const slotByWId = new Map(state.slots.map((s) => [s.weaponId, s]));
+  for (let padIdx = 0; padIdx < WEAPON_SLOT_LAYOUT.length; padIdx++) {
+    const wid = preset.pads[padIdx];
+    const slot = slotByWId.get(wid);
+    const padCfg = WEAPON_SLOT_LAYOUT[padIdx];
+    if (slot && padCfg) {
+      slot.side = padCfg.side;
+      slot.row = padCfg.row;
+      slot.padIndex = padIdx;
+    }
+  }
 }
 
 export function createDefaultMissionState() {
@@ -72,6 +165,20 @@ export function createDefaultCommanderState() {
   };
 }
 
+export function createDefaultPetsState() {
+  return {
+    activeId: null,
+    moveMode: 'companion',
+    owned: {},
+    pity: {
+      standard: 0,
+      elite: 0,
+      mythic: 0,
+    },
+    totalHatches: 0,
+  };
+}
+
 export function createDefaultState() {
   const slots = createDedicatedSlots();
   // Starter weapon: Taktik Tabanca unlocked at Lv. 1 in its dedicated bay
@@ -79,7 +186,7 @@ export function createDefaultState() {
   slots[0].level = 1;
 
   return {
-    schemaVersion: 12,
+    schemaVersion: 14,
     gold: 50,
     bones: 3,
     keys: 0,
@@ -108,12 +215,14 @@ export function createDefaultState() {
     claimedRegionLords: [],
     bestiary: createDefaultBestiaryState(),
     commander: createDefaultCommanderState(),
+    pets: createDefaultPetsState(),
     upgrades: {
       speed: 0,
       drone: 0,
     },
     workshop: createDefaultWorkshop(),
     weaponSpecs: {},
+    formations: createDefaultFormations(),
     slots,
   };
 }
@@ -334,9 +443,55 @@ export function loadState() {
       }
     }
 
+    const formations = createDefaultFormations();
+    if (parsed.formations && typeof parsed.formations === 'object') {
+      const rawPresets = Array.isArray(parsed.formations.presets) ? parsed.formations.presets : [];
+      formations.presets = Array.from(
+        { length: MAX_FORMATION_PRESETS },
+        (_, idx) => sanitizeFormationPreset(rawPresets[idx], idx)
+      );
+      formations.activeIndex = Number.isFinite(parsed.formations.activeIndex)
+        ? Math.max(0, Math.min(MAX_FORMATION_PRESETS - 1, Math.floor(parsed.formations.activeIndex)))
+        : 0;
+    }
+
+    const pets = createDefaultPetsState();
+    if (parsed.pets && typeof parsed.pets === 'object') {
+      pets.moveMode = parsed.pets.moveMode === 'roam' ? 'roam' : 'companion';
+      pets.totalHatches = Number.isFinite(parsed.pets.totalHatches)
+        ? Math.max(0, Math.floor(parsed.pets.totalHatches))
+        : 0;
+      if (parsed.pets.pity && typeof parsed.pets.pity === 'object') {
+        pets.pity.standard = Number.isFinite(parsed.pets.pity.standard)
+          ? Math.max(0, Math.floor(parsed.pets.pity.standard))
+          : 0;
+        pets.pity.elite = Number.isFinite(parsed.pets.pity.elite)
+          ? Math.max(0, Math.floor(parsed.pets.pity.elite))
+          : 0;
+        pets.pity.mythic = Number.isFinite(parsed.pets.pity.mythic)
+          ? Math.max(0, Math.floor(parsed.pets.pity.mythic))
+          : 0;
+      }
+      if (parsed.pets.owned && typeof parsed.pets.owned === 'object') {
+        for (const [petId, entry] of Object.entries(parsed.pets.owned)) {
+          if (!PETS_BY_ID[petId] || !entry || typeof entry !== 'object') continue;
+          const lv = Number.isFinite(entry.level)
+            ? Math.max(1, Math.min(MAX_PET_LEVEL, Math.floor(entry.level)))
+            : 1;
+          const copies = Number.isFinite(entry.copies)
+            ? Math.max(0, Math.floor(entry.copies))
+            : 0;
+          pets.owned[petId] = { level: lv, copies };
+        }
+      }
+      if (typeof parsed.pets.activeId === 'string' && pets.owned[parsed.pets.activeId]) {
+        pets.activeId = parsed.pets.activeId;
+      }
+    }
+
     const migrated = {
       ...base,
-      schemaVersion: 12,
+      schemaVersion: 14,
       gold: baseGold + migratedRefund + workshopGoldRefund,
       bones: Number.isFinite(parsed.bones) ? Math.max(0, Math.floor(parsed.bones)) : base.bones,
       keys: Number.isFinite(parsed.keys) ? Math.max(0, Math.floor(parsed.keys)) : base.keys,
@@ -375,12 +530,15 @@ export function loadState() {
       claimedRegionLords,
       bestiary,
       commander,
+      pets,
       upgrades,
       workshop,
       weaponSpecs,
+      formations,
       slots: freshSlots,
     };
-    if ((parsed.schemaVersion || 0) < 12) {
+    applyActiveFormation(migrated);
+    if ((parsed.schemaVersion || 0) < 14) {
       saveState(migrated);
     }
     return migrated;

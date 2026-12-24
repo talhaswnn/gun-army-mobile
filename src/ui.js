@@ -10,18 +10,22 @@ import {
   COMMANDER_GEAR_SLOTS,
   COMMANDER_RANKS,
   computeCommanderBonuses,
+  computePetBonuses,
   computeTeamDefenseWindowMult,
   CRATE_MULTI_UNLOCKS,
   ENEMY_TYPES,
   formatDuration,
   formatGearStatSummary,
   formatMissionRewardLabel,
+  formatPetStatChips,
+  getActiveFormationPreset,
   getActiveMissionState,
   getActiveWeaponSpecs,
   getBossHuntCoreDropCount,
   getCommanderBarricadeShotDamage,
   getCommanderRankCost,
   getCommanderRankInfo,
+  getCommanderTargetPriority,
   getCratePercentages,
   getCrateUpgradeStep,
   getCrateWeightsForLevel,
@@ -29,6 +33,9 @@ import {
   getGearUpgradeRequirement,
   getMaxCrateMultiForLevel,
   getNextCrateMultiUnlock,
+  getPetCollectionStats,
+  getPetStatsAtLevel,
+  getPetUpgradeRequirement,
   getPowerReadinessState,
   getRecommendedWaveDps,
   getRegionProgressForWave,
@@ -42,33 +49,46 @@ import {
   getWeaponEffectiveWaveDps,
   getWeaponMilestoneMultiplier,
   getWeaponSalvageValue,
+  getWeaponTargetPriority,
   getWeaponUpgradeRequirement,
   isAutoCrateUnlocked,
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
+  MAX_FORMATION_PRESETS,
   MAX_GEAR_LEVEL,
+  MAX_PET_LEVEL,
   MAX_WEAPON_LEVEL,
   ONBOARDING_MISSIONS,
+  PET_DEFS,
+  PET_EGG_TIERS,
+  PET_MOVE_MODES,
+  PETS_BY_ID,
   RARITIES,
   RARITY_ORDER,
   RARITY_UNLOCK_CRATE_LEVEL,
+  rollPetFromEgg,
   rollWeaponByWeights,
   sanitizeAutoCrateMulti,
+  TARGET_PRIORITY_MODES,
   WEAPON_SHORT_LABELS,
+  WEAPON_SLOT_LAYOUT,
   WEAPON_SPEC_TIER_META,
   WEAPON_SPEC_TIERS,
   WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-} from './data.js?v=151';
+} from './data.js?v=156';
 import { sound } from './sound.js?v=136';
 import {
+  applyActiveFormation,
   clearSave,
+  createDefaultFormationPreset,
+  createDefaultPetsState,
   createDefaultState,
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=151';
+} from './state.js?v=156';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=132';
 import {
   createArcadeAttachmentSvg,
@@ -110,6 +130,61 @@ const TOAST_ICONS = {
 function buildToastIconSvg(iconKey) {
   const body = TOAST_ICONS[iconKey] || TOAST_ICONS.info;
   return `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">${body}</svg>`;
+}
+
+const SPEC_MEDALLION_ART = {
+  fire: '<path d="M12.5 2.4c1.6 3.1 5.6 5.2 5.6 10.2a6.1 6.1 0 1 1-12.2 0c0-2.6 1.2-4.8 3-6.4.1 1.7.9 2.8 1.9 3.1-.3-2.6.5-5 1.7-6.9z" fill="#ff7324" stroke="#0d0f14" stroke-width="1.9" stroke-linejoin="round"/><path d="M12.1 10.2c1.2 1.5 2.6 2.8 2.6 5a2.7 2.7 0 1 1-5.4 0c0-1.4.8-2.6 2.8-5z" fill="#ffe164"/>',
+  cryo: '<path d="M12 2.6v18.8M3.9 7.3l16.2 9.4M20.1 7.3L3.9 16.7" stroke="#0d0f14" stroke-width="3.6" stroke-linecap="round"/><path d="M12 2.6v18.8M3.9 7.3l16.2 9.4M20.1 7.3L3.9 16.7" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.7" fill="#e0f2fe" stroke="#0d0f14" stroke-width="1.6"/>',
+  blast: '<path d="M12 2.4l2.4 4.8 5.2-1.8-2.1 4.9 4.5 2.8-4.9 1.9 1.2 5.2-4.7-2.6L9 21.6l-.5-5.3-5.2-.9 3.8-3.8-2.5-4.7 5.2 1.1L12 2.4z" fill="#fb923c" stroke="#0d0f14" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fef08a" stroke="#0d0f14" stroke-width="1.4"/>',
+  crit: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="#0d0f14" stroke-width="3.2"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#fda4af" stroke-width="1.8"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke="#ffe164" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="#f43f5e" stroke="#0d0f14" stroke-width="1.5"/>',
+  boss: '<path d="M3.5 17.5L5.2 7.5l4.4 4.1L12 5.2l2.4 6.4 4.4-4.1 1.7 10H3.5z" fill="#f7c844" stroke="#0d0f14" stroke-width="1.9" stroke-linejoin="round"/><rect x="4.2" y="17.5" width="15.6" height="2.8" rx="1.2" fill="#d97706" stroke="#0d0f14" stroke-width="1.7"/>',
+  exec: '<path d="M12 3.2c-4.3 0-7.2 2.9-7.2 6.6 0 2.3 1.1 4.1 2.7 5.2v2.7h9V15c1.6-1.1 2.7-2.9 2.7-5.2 0-3.7-2.9-6.6-7.2-6.6z" fill="#f5ecd4" stroke="#0d0f14" stroke-width="1.9" stroke-linejoin="round"/><circle cx="9.3" cy="10.2" r="1.6" fill="#0d0f14"/><circle cx="14.7" cy="10.2" r="1.6" fill="#0d0f14"/><path d="M10 15.6v2.1M14 15.6v2.1" stroke="#0d0f14" stroke-width="1.6" stroke-linecap="round"/>',
+  pierce: '<path d="M4 20L18.5 5.5M18.5 5.5H11.5M18.5 5.5v7" stroke="#0d0f14" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 20L18.5 5.5M18.5 5.5H11.5M18.5 5.5v7" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  armor: '<path d="M12 2.8l7.5 3v6.1c0 4.6-3.2 8.1-7.5 9.6-4.3-1.5-7.5-5-7.5-9.6V5.8L12 2.8z" fill="#93c5fd" stroke="#0d0f14" stroke-width="1.9" stroke-linejoin="round"/><path d="M13 6.2l-3.2 5.4h3.5l-2.3 6.2" stroke="#0d0f14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6.2l-3.2 5.4h3.5l-2.3 6.2" stroke="#fde047" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  double: '<g transform="rotate(-30 12 12)"><rect x="5.6" y="5.5" width="4.4" height="12.5" rx="2" fill="#f7c844" stroke="#0d0f14" stroke-width="1.8"/><rect x="13.8" y="4.5" width="4.4" height="12.5" rx="2" fill="#fb923c" stroke="#0d0f14" stroke-width="1.8"/></g>',
+  rapid: '<path d="M13.6 2.4L5.2 13h5.9l-1.4 8.6L18.8 10.6h-5.8l.6-8.2z" fill="#ffe164" stroke="#0d0f14" stroke-width="1.9" stroke-linejoin="round"/>',
+};
+
+function createSpecMedallionArt(opt) {
+  const fx = opt?.effects || {};
+  let key = 'rapid';
+  if (fx.burnPct) key = 'fire';
+  else if (fx.slowPct) key = 'cryo';
+  else if (fx.splashPct || fx.knockback) key = 'blast';
+  else if (fx.executePct) key = 'exec';
+  else if (fx.bossDmgPct) key = 'boss';
+  else if (fx.critChance || fx.critDmgPct) key = 'crit';
+  else if (fx.armorIgnore) key = 'armor';
+  else if (fx.extraPierce) key = 'pierce';
+  else if (fx.doubleShotChance || fx.extraPellets) key = 'double';
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('spec-medallion-svg');
+  svg.innerHTML = SPEC_MEDALLION_ART[key] || SPEC_MEDALLION_ART.rapid;
+  return { svg, theme: `theme-${key}` };
+}
+
+function createVectorCrownSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 18');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('spec-tier-crown-svg');
+  svg.innerHTML = '<path d="M2.2 14.8L3.8 5.2l4.4 3.9L12 2.4l3.8 6.7 4.4-3.9 1.6 9.6H2.2z" fill="#f7c844" stroke="#0d0f14" stroke-width="2.1" stroke-linejoin="round"/><rect x="3" y="14.5" width="18" height="2.4" rx="1" fill="#d97706" stroke="#0d0f14" stroke-width="1.6"/>';
+  return svg;
+}
+
+function createVectorPadlockSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('spec-lock-svg');
+  svg.innerHTML = '<path d="M6.2 8.8V6.5a3.8 3.8 0 0 1 7.6 0v2.3" stroke="#0d0f14" stroke-width="3.2" stroke-linecap="round"/><path d="M6.2 8.8V6.5a3.8 3.8 0 0 1 7.6 0v2.3" stroke="#f6c43c" stroke-width="1.6" stroke-linecap="round"/><rect x="4" y="8.5" width="12" height="9" rx="2" fill="#f6c43c" stroke="#0d0f14" stroke-width="1.8"/><circle cx="10" cy="13" r="1.4" fill="#0d0f14"/>';
+  return svg;
 }
 
 function stripLeadingEmoji(str) {
@@ -407,6 +482,7 @@ export class UIController {
     this.activeSlotIndex = null;
     this.quickWeaponSlotIndex = null;
     this._quickWeaponPrevKey = '';
+    this._quickWeaponOpenedAt = 0;
     this._arsenalSpotlightTimer = null;
     this.selectedWorkshopWeaponId = 'pistol';
     this.pendingRoll = null;
@@ -493,6 +569,20 @@ export class UIController {
     this.elFarmIcoReturn = document.getElementById('farm-ico-return');
     this.elFarmBtnWave = document.getElementById('farm-btn-wave');
     this.elBadgeFarmLoop = document.getElementById('badge-farm-loop');
+    this.elBtnOpenFormation = document.getElementById('btn-open-formation');
+    this.elBadgeFormationPreset = document.getElementById('badge-formation-preset');
+    this.elFormationPresetBtns = Array.from(document.querySelectorAll('[data-preset-idx]'));
+    this.elInputFormationName = document.getElementById('input-formation-name');
+    this.elBtnFormationReset = document.getElementById('btn-formation-reset');
+    this.elBtnFormationSave = document.getElementById('btn-formation-save');
+    this.elFormationGrid = document.getElementById('formation-grid');
+    this.elFormationSelLabel = document.getElementById('formation-sel-label');
+    this.elFormationTurretPriority = document.getElementById('formation-turret-priority');
+    this.elFormationCmdPriority = document.getElementById('formation-cmd-priority');
+    this.elQwPriorityRow = document.getElementById('qw-priority-row');
+    this.selectedFormationPad = null;
+    this._formDragState = null;
+    this._formDraft = null;
     this.elBtnOpenMissions = document.getElementById('btn-open-missions');
     this.elBadgeMissions = document.getElementById('badge-missions');
     this.elBtnOpenStats = document.getElementById('btn-open-stats');
@@ -624,6 +714,7 @@ export class UIController {
     this.elCmdGearContent = document.getElementById('cmd-gear-content');
     this.commanderTab = 'bag';
     this._cmdPrevKey = '';
+    this._lastPetHatchResult = null;
     this.elDungeonKeyOwned = document.getElementById('dungeon-key-owned');
     this.elBtnSummonBoss = document.getElementById('btn-summon-boss');
     this.elBtnSummonBossText = document.getElementById('btn-summon-boss-text');
@@ -808,6 +899,34 @@ export class UIController {
       }
     });
     this.elBtnOpenMissions?.addEventListener('click', () => this.openModal('modal-missions'));
+    this.elBtnOpenFormation?.addEventListener('click', () => this.openModal('modal-formation'));
+    this.elFormationPresetBtns?.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-preset-idx'));
+        this.switchFormationPreset(idx);
+      });
+    });
+    this.elInputFormationName?.addEventListener('input', () => {
+      const draft = this._formDraft;
+      if (!draft) return;
+      const preset = draft.presets[draft.activeIndex];
+      if (!preset) return;
+      const val = String(this.elInputFormationName.value || '').slice(0, 18);
+      preset.name = val || `Dizilim ${draft.activeIndex + 1}`;
+      this._updateFormationSaveButton();
+    });
+    this.elInputFormationName?.addEventListener('blur', () => {
+      const draft = this._formDraft;
+      if (!draft) return;
+      const preset = draft.presets[draft.activeIndex];
+      if (!preset) return;
+      const trimmed = String(this.elInputFormationName.value || '').trim().slice(0, 18);
+      preset.name = trimmed || `Dizilim ${draft.activeIndex + 1}`;
+      this.elInputFormationName.value = preset.name;
+      this._updateFormationSaveButton();
+    });
+    this.elBtnFormationReset?.addEventListener('click', () => this.resetActiveFormation());
+    this.elBtnFormationSave?.addEventListener('click', () => this.saveAndApplyFormationDraft());
     this.elBtnOpenStats?.addEventListener('click', () => this.openModal('modal-combat-stats'));
     this.elBtnOpenBestiary?.addEventListener('click', () => this.openModal('modal-bestiary'));
     this.elBestiaryTabBtns?.forEach((btn) => {
@@ -842,6 +961,10 @@ export class UIController {
     this.elLblAutoWave?.classList.toggle('is-on', Boolean(this.state.autoWave));
     this.elChkAutoWave.addEventListener('change', () => {
       this.state.autoWave = this.elChkAutoWave.checked;
+      if (!this.state.autoWave && this.engine) {
+        this.engine.autoWaveTimer = 0;
+        this.engine.restartDelay = 0;
+      }
       this.elLblAutoWave?.classList.toggle('is-on', Boolean(this.state.autoWave));
       sound.playSwitch(this.state.autoWave);
       saveState(this.state);
@@ -872,6 +995,12 @@ export class UIController {
       });
     });
 
+    this.elQuickWeaponPopover?.addEventListener('click', (e) => {
+      if (performance.now() - this._quickWeaponOpenedAt < 250) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
     this.elBtnCloseQuickWeapon?.addEventListener('click', () => {
       sound.playLatchClick();
       this.closeQuickWeaponCard();
@@ -1030,6 +1159,7 @@ export class UIController {
     this.quickWeaponSlotIndex = slotIndex;
     this.engine.selectedSlotIndex = slotIndex;
     this._quickWeaponPrevKey = '';
+    this._quickWeaponOpenedAt = performance.now();
     this.elQuickWeaponPopover?.classList.remove('hidden');
     this.renderQuickWeaponCard(true);
     this.positionQuickWeaponCard();
@@ -1045,6 +1175,7 @@ export class UIController {
     }
     this.quickWeaponSlotIndex = null;
     this._quickWeaponPrevKey = '';
+    this._quickWeaponOpenedAt = 0;
     if (this.elQuickWeaponPopover) {
       this.elQuickWeaponPopover.classList.add('hidden');
       this.elQuickWeaponPopover.classList.remove('is-side-dock', 'is-dock-left', 'is-dock-right', 'is-compact-wing');
@@ -1138,6 +1269,7 @@ export class UIController {
     const unpickedSpecs = isUnlocked ? getUnpickedWeaponSpecCount(def.id, slot.level, this.state.weaponSpecs) : 0;
     const specSig = activeSpecs.map((s) => `${s.tier}:${s.opt.id}`).join(',');
 
+    const curPriority = isUnlocked ? getWeaponTargetPriority(this.state, def.id) : 'first';
     const key = [
       slot.index,
       def.id,
@@ -1151,6 +1283,7 @@ export class UIController {
       dpsGain,
       specSig,
       unpickedSpecs,
+      curPriority,
     ].join('|');
 
     if (!force && this._quickWeaponPrevKey === key) return;
@@ -1192,6 +1325,7 @@ export class UIController {
     if (!isUnlocked) {
       this.elQwStatsRow?.classList.add('hidden');
       this.elQwSpecsRow?.classList.add('hidden');
+      this.elQwPriorityRow?.classList.add('hidden');
       this.elQwCopyRow?.classList.add('hidden');
       this.elBtnQwUpgrade?.classList.add('hidden');
       this.elBtnQwOpenWorkshop?.classList.add('hidden');
@@ -1203,6 +1337,25 @@ export class UIController {
       return;
     }
 
+    const curMode = getWeaponTargetPriority(this.state, def.id);
+    if (this.elQwPriorityRow) {
+      const pFrag = document.createDocumentFragment();
+      for (const mode of TARGET_PRIORITY_MODES) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = `qw-prio-pill${curMode === mode.id ? ' is-active' : ''}`;
+        pb.textContent = mode.short;
+        pb.title = `Hedef Önceliği: ${mode.label}`;
+        pb.setAttribute('aria-pressed', String(curMode === mode.id));
+        pb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.setWeaponTargetPriority(def.id, mode.id);
+        });
+        pFrag.appendChild(pb);
+      }
+      this.elQwPriorityRow.replaceChildren(pFrag);
+      this.elQwPriorityRow.classList.remove('hidden');
+    }
     this.elQwStatsRow?.classList.remove('hidden');
     this.elQwLockedNote?.classList.add('hidden');
     if (this.elBtnQwOpenWorkshop) {
@@ -1444,9 +1597,25 @@ export class UIController {
     if (modalId === 'modal-bestiary') this.renderBestiaryModal();
     if (modalId === 'modal-missions') this.renderMissionsModal();
     if (modalId === 'modal-settings') this.renderSettingsModal();
+    if (modalId === 'modal-formation') {
+      this._clearFormDrag();
+      this._formDraft = this._cloneFormations(this.state.formations);
+      const activePreset = this._formDraft.presets[this._formDraft.activeIndex];
+      const slotByWId = new Map(this.state.slots.map((s) => [s.weaponId, s]));
+      const firstPad = activePreset?.pads?.findIndex((wid) => {
+        const sl = slotByWId.get(wid);
+        return sl && sl.unlocked && sl.level >= 1;
+      });
+      this.selectedFormationPad = (firstPad !== undefined && firstPad >= 0) ? firstPad : 0;
+      this.renderFormationModal();
+    }
   }
 
   closeModal(clearSlot = true) {
+    if (this.activeModalId === 'modal-formation') {
+      this._clearFormDrag();
+      this._formDraft = null;
+    }
     if (this.activeModalId) {
       const prev = document.getElementById(this.activeModalId);
       if (prev) prev.classList.add('hidden');
@@ -2331,6 +2500,433 @@ export class UIController {
     }
     this._setWidth(this.elWaveBtnProgFill, 'waveBtnProgWidth', `${progPct.toFixed(1)}%`);
     this.refreshFarmButton();
+    this._setText(this.elBadgeFormationPreset, 'formPresetBadge', String((this.state.formations?.activeIndex || 0) + 1));
+    if (this.activeModalId === 'modal-formation' && this._hudCache.formWaveLocked !== busy) {
+      this._hudCache.formWaveLocked = busy;
+      this._updateFormationSaveButton();
+    }
+  }
+
+  _cloneFormations(raw) {
+    const src = raw && Array.isArray(raw.presets) ? raw : { activeIndex: 0, presets: [] };
+    const presets = Array.from({ length: MAX_FORMATION_PRESETS }, (_, idx) => {
+      const p = src.presets[idx];
+      if (!p || typeof p !== 'object') return createDefaultFormationPreset(idx);
+      return {
+        name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 18) : `Dizilim ${idx + 1}`,
+        pads: Array.isArray(p.pads) && p.pads.length === WEAPON_SLOT_LAYOUT.length
+          ? [...p.pads]
+          : WEAPON_SLOT_LAYOUT.map((c) => c.weaponId),
+        priorities: p.priorities && typeof p.priorities === 'object' ? { ...p.priorities } : {},
+        commanderPriority: typeof p.commanderPriority === 'string' ? p.commanderPriority : 'first',
+      };
+    });
+    const activeIndex = Math.max(0, Math.min(presets.length - 1, Math.floor(src.activeIndex || 0)));
+    return { activeIndex, presets };
+  }
+
+  _getFormationDraftDiff() {
+    const draft = this._formDraft;
+    const live = this.state.formations;
+    if (!draft || !live) return { hasChanges: false, layoutChanged: false };
+
+    const curLivePreset = live.presets?.[live.activeIndex];
+    const curDraftPreset = draft.presets?.[draft.activeIndex];
+    let layoutChanged = draft.activeIndex !== live.activeIndex;
+    if (!layoutChanged && curLivePreset && curDraftPreset) {
+      for (let i = 0; i < WEAPON_SLOT_LAYOUT.length; i++) {
+        if (curLivePreset.pads?.[i] !== curDraftPreset.pads?.[i]) {
+          layoutChanged = true;
+          break;
+        }
+      }
+    }
+
+    const hasChanges = JSON.stringify(draft) !== JSON.stringify(live);
+    return { hasChanges, layoutChanged };
+  }
+
+  _updateFormationSaveButton() {
+    if (!this.elBtnFormationSave) return;
+    const { hasChanges, layoutChanged } = this._getFormationDraftDiff();
+    const willResetWave = Boolean(this.engine.waveActive && layoutChanged);
+    this.elBtnFormationSave.classList.toggle('is-dirty', hasChanges);
+    this.elBtnFormationSave.classList.toggle('is-wave-reset', willResetWave);
+    this.elBtnFormationSave.textContent = willResetWave
+      ? 'Kaydet & Dalgayı Yenile'
+      : 'Kaydet & Uygula';
+  }
+
+  switchFormationPreset(idx) {
+    const draft = this._formDraft;
+    if (!draft) return;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= draft.presets.length) return;
+    if (draft.activeIndex === idx) return;
+
+    draft.activeIndex = idx;
+    const slotByWId = new Map(this.state.slots.map((s) => [s.weaponId, s]));
+    const firstPad = draft.presets[idx]?.pads?.findIndex((wid) => {
+      const sl = slotByWId.get(wid);
+      return sl && sl.unlocked && sl.level >= 1;
+    });
+    this.selectedFormationPad = (firstPad !== undefined && firstPad >= 0) ? firstPad : 0;
+    sound.playLatchClick();
+    this.renderFormationModal();
+  }
+
+  swapFormationPads(padA, padB) {
+    const draft = this._formDraft;
+    if (!draft || padA === padB) return;
+    const preset = draft.presets[draft.activeIndex];
+    if (!preset || padA < 0 || padB < 0 || padA >= preset.pads.length || padB >= preset.pads.length) return;
+
+    const tmp = preset.pads[padA];
+    preset.pads[padA] = preset.pads[padB];
+    preset.pads[padB] = tmp;
+
+    this.selectedFormationPad = padB;
+    sound.playEquip();
+    this.renderFormationModal();
+  }
+
+  resetActiveFormation() {
+    const draft = this._formDraft;
+    if (!draft) return;
+    const idx = draft.activeIndex || 0;
+    const fresh = createDefaultFormationPreset(idx);
+    const cur = draft.presets[idx];
+    if (cur) fresh.name = cur.name;
+    draft.presets[idx] = fresh;
+    this.selectedFormationPad = 0;
+    sound.playLatchClick();
+    this.renderFormationModal();
+    this.showToast('Taslak varsayılana sıfırlandı (Kaydet ile uygula)');
+  }
+
+  saveAndApplyFormationDraft() {
+    if (!this._formDraft) {
+      this.closeModal();
+      return;
+    }
+    const { hasChanges, layoutChanged } = this._getFormationDraftDiff();
+    if (!hasChanges) {
+      this.closeModal();
+      return;
+    }
+
+    this.state.formations = this._cloneFormations(this._formDraft);
+    applyActiveFormation(this.state);
+    const waveReset = this.engine.applyFormationWithCleanWaveReset(layoutChanged);
+
+    this._formDraft = null;
+    this._quickWeaponPrevKey = '';
+    if (this.quickWeaponSlotIndex !== null) {
+      this.renderQuickWeaponCard(true);
+      this.positionQuickWeaponCard();
+    }
+    sound.playMerge();
+    saveState(this.state);
+    this.closeModal();
+    this.refreshAll();
+
+    const presetName = getActiveFormationPreset(this.state)?.name || `Dizilim ${(this.state.formations.activeIndex || 0) + 1}`;
+    this.showToast(
+      waveReset
+        ? `✅ ${presetName} kaydedildi — dalga yeni düzenle yenilendi!`
+        : `✅ ${presetName} kaydedildi ve uygulandı!`
+    );
+  }
+
+  setWeaponTargetPriority(weaponId, mode) {
+    const preset = getActiveFormationPreset(this.state);
+    if (!preset || !WEAPONS_BY_ID[weaponId]) return;
+    if (!preset.priorities || typeof preset.priorities !== 'object') {
+      preset.priorities = {};
+    }
+    if (mode === 'first') {
+      delete preset.priorities[weaponId];
+    } else {
+      preset.priorities[weaponId] = mode;
+    }
+    sound.playLatchClick();
+    saveState(this.state);
+    this._quickWeaponPrevKey = '';
+    if (this.quickWeaponSlotIndex !== null) {
+      this.renderQuickWeaponCard(true);
+    }
+    if (this.activeModalId === 'modal-formation') {
+      this.renderFormationModal();
+    }
+  }
+
+  setDraftWeaponPriority(weaponId, mode) {
+    const draft = this._formDraft;
+    if (!draft || !WEAPONS_BY_ID[weaponId]) return;
+    const preset = draft.presets[draft.activeIndex];
+    if (!preset) return;
+    if (!preset.priorities || typeof preset.priorities !== 'object') {
+      preset.priorities = {};
+    }
+    if (mode === 'first') {
+      delete preset.priorities[weaponId];
+    } else {
+      preset.priorities[weaponId] = mode;
+    }
+    sound.playLatchClick();
+    this.renderFormationModal();
+  }
+
+  setDraftCommanderPriority(mode) {
+    const draft = this._formDraft;
+    if (!draft) return;
+    const preset = draft.presets[draft.activeIndex];
+    if (!preset) return;
+    preset.commanderPriority = mode;
+    sound.playLatchClick();
+    this.renderFormationModal();
+  }
+
+  _clearFormDrag() {
+    if (this._formDragState?.ghost) {
+      this._formDragState.ghost.remove();
+    }
+    this._formDragState = null;
+    this.elFormationGrid?.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+  }
+
+  renderFormationModal() {
+    if (!this.elFormationGrid) return;
+    const draft = this._formDraft || this.state.formations;
+    const activeIdx = draft?.activeIndex || 0;
+    const preset = draft?.presets?.[activeIdx] || createDefaultFormationPreset(activeIdx);
+    this._hudCache.formWaveLocked = Boolean(this.engine.waveActive);
+
+    this._setText(this.elBadgeFormationPreset, 'formPresetBadge', String((this.state.formations?.activeIndex || 0) + 1));
+
+    for (const btn of this.elFormationPresetBtns || []) {
+      const idx = Number(btn.getAttribute('data-preset-idx'));
+      const isActive = idx === activeIdx;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
+      btn.disabled = false;
+      const pName = draft?.presets?.[idx]?.name;
+      if (pName) btn.title = pName;
+    }
+
+    if (this.elInputFormationName) {
+      if (document.activeElement !== this.elInputFormationName) {
+        this.elInputFormationName.value = preset?.name || `Dizilim ${activeIdx + 1}`;
+      }
+      this.elInputFormationName.disabled = false;
+    }
+    if (this.elBtnFormationReset) {
+      this.elBtnFormationReset.disabled = false;
+    }
+
+    const slotByWId = new Map(this.state.slots.map((s) => [s.weaponId, s]));
+    const pads = preset?.pads || WEAPON_SLOT_LAYOUT.map((c) => c.weaponId);
+
+    const gridFrag = document.createDocumentFragment();
+    for (let row = 0; row <= 6; row++) {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'formation-row';
+
+      const buildPad = (side) => {
+        const padIdx = WEAPON_SLOT_LAYOUT.findIndex((c) => c.row === row && c.side === side);
+        const wid = pads[padIdx];
+        const slot = slotByWId.get(wid);
+        const def = slot ? WEAPONS_BY_ID[slot.weaponId] : null;
+        const isUnlocked = Boolean(slot && slot.unlocked && slot.level >= 1);
+        const isSelected = this.selectedFormationPad === padIdx;
+        const prioMode = (isUnlocked && def && preset?.priorities?.[def.id]) ? preset.priorities[def.id] : 'first';
+        const prioObj = TARGET_PRIORITY_MODES.find((m) => m.id === prioMode) || TARGET_PRIORITY_MODES[0];
+
+        const padBtn = document.createElement('button');
+        padBtn.type = 'button';
+        padBtn.className = `form-pad${isUnlocked ? ' is-unlocked' : ' is-empty'}${isSelected ? ' is-selected' : ''}`;
+        padBtn.setAttribute('data-pad-idx', String(padIdx));
+        padBtn.setAttribute('aria-pressed', String(isSelected));
+        if (isUnlocked && def) {
+          padBtn.style.setProperty('--pad-color', (RARITIES[def.rarity] || RARITIES.common).color);
+          const img = document.createElement('img');
+          img.className = 'form-pad-img';
+          img.src = this.getWeaponUiSrc(def);
+          img.alt = def.name;
+          img.draggable = false;
+          const info = document.createElement('div');
+          info.className = 'form-pad-meta';
+          const nm = document.createElement('span');
+          nm.className = 'form-pad-name';
+          nm.textContent = WEAPON_SHORT_LABELS[def.id] || def.name;
+          const badges = document.createElement('div');
+          badges.className = 'form-pad-badges';
+          const lv = document.createElement('span');
+          lv.className = 'form-pad-lv';
+          lv.textContent = `Sv.${slot.level}`;
+          badges.appendChild(lv);
+          if (prioMode !== 'first') {
+            const pTag = document.createElement('span');
+            pTag.className = `form-pad-prio is-${prioMode}`;
+            pTag.textContent = prioObj.short;
+            badges.appendChild(pTag);
+          }
+          info.append(nm, badges);
+          padBtn.append(img, info);
+        } else {
+          const emptyTxt = document.createElement('span');
+          emptyTxt.className = 'form-pad-empty-txt';
+          emptyTxt.textContent = 'BOŞ YUVA';
+          padBtn.appendChild(emptyTxt);
+        }
+
+        padBtn.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          if (!isUnlocked && this.selectedFormationPad === null) {
+            return;
+          }
+          const startX = e.clientX;
+          const startY = e.clientY;
+          let dragging = false;
+          let ghost = null;
+
+          const onMove = (mv) => {
+            if (!isUnlocked) return;
+            const dx = mv.clientX - startX;
+            const dy = mv.clientY - startY;
+            if (!dragging && Math.hypot(dx, dy) >= 7) {
+              dragging = true;
+              ghost = document.createElement('div');
+              ghost.className = 'form-drag-ghost';
+              if (def) {
+                const gImg = document.createElement('img');
+                gImg.src = this.getWeaponUiSrc(def);
+                gImg.alt = '';
+                ghost.appendChild(gImg);
+              }
+              document.body.appendChild(ghost);
+              this._formDragState = { fromIdx: padIdx, ghost };
+            }
+            if (dragging && ghost) {
+              ghost.style.left = `${mv.clientX}px`;
+              ghost.style.top = `${mv.clientY}px`;
+              this.elFormationGrid?.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+              const hits = document.elementsFromPoint(mv.clientX, mv.clientY);
+              const targetPad = hits.find((el) => el.classList?.contains('form-pad'));
+              if (targetPad && Number(targetPad.getAttribute('data-pad-idx')) !== padIdx) {
+                targetPad.classList.add('is-drop-target');
+              }
+            }
+          };
+
+          const onUp = (up) => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            if (dragging) {
+              const hits = document.elementsFromPoint(up.clientX, up.clientY);
+              const targetPad = hits.find((el) => el.classList?.contains('form-pad'));
+              this._clearFormDrag();
+              if (targetPad) {
+                const toIdx = Number(targetPad.getAttribute('data-pad-idx'));
+                if (Number.isInteger(toIdx) && toIdx !== padIdx) {
+                  this.swapFormationPads(padIdx, toIdx);
+                }
+              }
+              return;
+            }
+            if (this.selectedFormationPad === null) {
+              if (isUnlocked) {
+                this.selectedFormationPad = padIdx;
+                sound.playLatchClick();
+                this.renderFormationModal();
+              }
+            } else if (this.selectedFormationPad === padIdx) {
+              this.selectedFormationPad = null;
+              sound.playLatchClick();
+              this.renderFormationModal();
+            } else {
+              const selWid = pads[this.selectedFormationPad];
+              const selSlot = slotByWId.get(selWid);
+              const selUnlocked = Boolean(selSlot && selSlot.unlocked && selSlot.level >= 1);
+              if (selUnlocked) {
+                this.swapFormationPads(this.selectedFormationPad, padIdx);
+              } else if (isUnlocked) {
+                this.selectedFormationPad = padIdx;
+                sound.playLatchClick();
+                this.renderFormationModal();
+              }
+            }
+          };
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
+        });
+
+        return padBtn;
+      };
+
+      const roadStrip = document.createElement('div');
+      roadStrip.className = 'formation-road-strip';
+      if (row === 0) {
+        const lbl = document.createElement('span');
+        lbl.className = 'formation-lane-tag';
+        lbl.textContent = '↓';
+        roadStrip.appendChild(lbl);
+      } else if (row === 6) {
+        const lbl = document.createElement('span');
+        lbl.className = 'formation-lane-tag is-base';
+        lbl.textContent = '🛡';
+        roadStrip.appendChild(lbl);
+      }
+
+      rowEl.append(buildPad('left'), roadStrip, buildPad('right'));
+      gridFrag.appendChild(rowEl);
+    }
+    this.elFormationGrid.replaceChildren(gridFrag);
+
+    const selWid = this.selectedFormationPad !== null ? pads[this.selectedFormationPad] : null;
+    const selSlot = selWid ? slotByWId.get(selWid) : null;
+    const selDef = selSlot && selSlot.unlocked && selSlot.level >= 1 ? WEAPONS_BY_ID[selSlot.weaponId] : null;
+    if (this.elFormationSelLabel) {
+      this.elFormationSelLabel.textContent = selDef
+        ? `${selDef.name} • Hedef Önceliği`
+        : 'Bir taret seç (Hedef Önceliği)';
+    }
+    if (this.elFormationTurretPriority) {
+      const curMode = selDef ? (preset?.priorities?.[selDef.id] || 'first') : null;
+      const tFrag = document.createDocumentFragment();
+      for (const mode of TARGET_PRIORITY_MODES) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = `form-prio-btn${curMode === mode.id ? ' is-active' : ''}`;
+        pb.textContent = mode.label;
+        pb.disabled = !selDef;
+        pb.setAttribute('aria-pressed', String(curMode === mode.id));
+        if (selDef) {
+          pb.addEventListener('click', () => this.setDraftWeaponPriority(selDef.id, mode.id));
+        }
+        tFrag.appendChild(pb);
+      }
+      this.elFormationTurretPriority.replaceChildren(tFrag);
+    }
+
+    if (this.elFormationCmdPriority) {
+      const cmdMode = preset?.commanderPriority || 'first';
+      const cFrag = document.createDocumentFragment();
+      for (const mode of TARGET_PRIORITY_MODES) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = `form-prio-btn${cmdMode === mode.id ? ' is-active' : ''}`;
+        pb.textContent = mode.label;
+        pb.setAttribute('aria-pressed', String(cmdMode === mode.id));
+        pb.addEventListener('click', () => this.setDraftCommanderPriority(mode.id));
+        cFrag.appendChild(pb);
+      }
+      this.elFormationCmdPriority.replaceChildren(cFrag);
+    }
+
+    this._updateFormationSaveButton();
   }
 
   tickCrateTimer() {
@@ -3556,9 +4152,12 @@ export class UIController {
       slot.unlocked = true;
       slot.level = 1;
       slot.copies = 0;
+      applyActiveFormation(this.state);
+      this.engine.syncFormationAngles();
       this.engine.sendCommanderToSlot(slot.index, rar.color);
       sound.playEquip();
-      this.showToast(`🆕 ${r.weaponDef.name} özel yuvasına kuruldu!`);
+      const bayTxt = `${slot.side === 'left' ? 'Sol' : 'Sağ'} Hat #${7 - slot.row}`;
+      this.showToast(`🆕 ${r.weaponDef.name} (${bayTxt}) boş yuvaya kuruldu!`);
     } else if (r.actionType === 'copy_and_upgrade' && slot) {
       const req = getWeaponUpgradeRequirement(r.weaponDef, slot.level);
       const afterCopies = (slot.copies || 0) + 1;
@@ -4305,23 +4904,32 @@ export class UIController {
       const needsPick = tierUnlocked && !pickedId;
 
       const block = document.createElement('div');
-      block.className = `spec-tier-block${tierUnlocked ? '' : ' is-locked'}${needsPick ? ' needs-pick' : ''}`;
+      block.className = `spec-tier-block tier-${tier}${tierUnlocked ? '' : ' is-locked'}${needsPick ? ' needs-pick' : ''}`;
 
       const head = document.createElement('div');
-      head.className = 'spec-tier-head';
+      head.className = 'spec-tier-ribbon-wrap';
+      const lineL = document.createElement('span');
+      lineL.className = 'spec-tier-line';
+      lineL.setAttribute('aria-hidden', 'true');
+      const ribbon = document.createElement('div');
+      ribbon.className = 'spec-tier-ribbon';
+      if (tier === 25) {
+        ribbon.appendChild(createVectorCrownSvg());
+      }
       const title = document.createElement('span');
       title.className = 'spec-tier-title';
       title.textContent = `${meta.short} • ${meta.label}`;
-      const status = document.createElement('span');
-      status.className = `spec-tier-status${needsPick ? ' is-warn' : tierUnlocked ? ' is-open' : ''}`;
-      if (!tierUnlocked) {
-        status.textContent = `🔒 Sv. ${tier}`;
-      } else if (needsPick) {
-        status.textContent = '★ Seçim Bekliyor';
-      } else {
-        status.textContent = '✓ Aktif';
+      ribbon.appendChild(title);
+      if (needsPick) {
+        const needPill = document.createElement('span');
+        needPill.className = 'spec-tier-need-pill';
+        needPill.textContent = '★ SEÇ';
+        ribbon.appendChild(needPill);
       }
-      head.append(title, status);
+      const lineR = document.createElement('span');
+      lineR.className = 'spec-tier-line';
+      lineR.setAttribute('aria-hidden', 'true');
+      head.append(lineL, ribbon, lineR);
 
       const grid = document.createElement('div');
       grid.className = 'spec-options-grid';
@@ -4334,24 +4942,34 @@ export class UIController {
         btn.disabled = !tierUnlocked;
         btn.setAttribute('aria-pressed', String(isSelected));
 
-        const top = document.createElement('div');
-        top.className = 'spec-opt-top';
-        const ico = document.createElement('span');
-        ico.className = 'spec-opt-ico';
-        ico.textContent = opt.icon;
+        if (isSelected) {
+          const activeRibbon = document.createElement('span');
+          activeRibbon.className = 'spec-active-ribbon';
+          activeRibbon.textContent = 'AKTİF';
+          btn.appendChild(activeRibbon);
+        } else if (!tierUnlocked) {
+          const lockPill = document.createElement('span');
+          lockPill.className = 'spec-lock-pill';
+          lockPill.append(createVectorPadlockSvg(), document.createTextNode(` Sv.${tier}`));
+          btn.appendChild(lockPill);
+        }
+
+        const medArt = createSpecMedallionArt(opt);
+        const medallion = document.createElement('div');
+        medallion.className = `spec-opt-medallion ${medArt.theme}`;
+        medallion.appendChild(medArt.svg);
+
+        const content = document.createElement('div');
+        content.className = 'spec-opt-content';
         const name = document.createElement('strong');
         name.className = 'spec-opt-name';
         name.textContent = opt.name;
-        const badge = document.createElement('span');
-        badge.className = 'spec-opt-badge';
-        badge.textContent = isSelected ? '✓ AKTİF' : tierUnlocked ? 'SEÇ' : 'KİLİTLİ';
-        top.append(ico, name, badge);
-
         const desc = document.createElement('div');
         desc.className = 'spec-opt-desc';
         desc.textContent = opt.desc;
+        content.append(name, desc);
 
-        btn.append(top, desc);
+        btn.append(medallion, content);
         if (tierUnlocked) {
           btn.addEventListener('click', () => this.selectWeaponSpec(selDef.id, tier, opt.id));
         }
@@ -4362,6 +4980,406 @@ export class UIController {
       frag.appendChild(block);
     }
     this.elWorkshopList.replaceChildren(frag);
+  }
+
+  _ensurePetsState() {
+    if (!this.state.pets || typeof this.state.pets !== 'object') {
+      this.state.pets = createDefaultPetsState();
+    }
+    if (!this.state.pets.owned || typeof this.state.pets.owned !== 'object') {
+      this.state.pets.owned = {};
+    }
+    if (!this.state.pets.pity || typeof this.state.pets.pity !== 'object') {
+      this.state.pets.pity = { standard: 0, elite: 0, mythic: 0 };
+    }
+    if (this.state.pets.moveMode !== 'roam') {
+      this.state.pets.moveMode = 'companion';
+    }
+    if (this.state.pets.activeId && !this.state.pets.owned[this.state.pets.activeId]) {
+      this.state.pets.activeId = null;
+    }
+    return this.state.pets;
+  }
+
+  setPetMoveMode(mode) {
+    const pets = this._ensurePetsState();
+    const next = mode === 'roam' ? 'roam' : 'companion';
+    if (pets.moveMode === next) return;
+    pets.moveMode = next;
+    sound.playSwitch(next === 'roam');
+    this.showToast(
+      next === 'roam'
+        ? '🐾 Yoldaşın artık savaş alanında özgürce gezecek!'
+        : '🛡️ Yoldaşın Komutanın yanında nöbet tutacak!'
+    );
+    this._cmdPrevKey = '';
+    saveState(this.state);
+    this.renderCommanderUpgrades();
+  }
+
+  hatchPetEgg(eggId) {
+    const egg = PET_EGG_TIERS[eggId];
+    if (!egg) return;
+    const pets = this._ensurePetsState();
+    const peakWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+    if (peakWave < egg.reqWave) {
+      this.showToast(`🔒 ${egg.name} Dalga ${egg.reqWave}'de açılır!`);
+      return;
+    }
+    if (this.state.gold < egg.goldCost) {
+      this.showToast(`Yetersiz altın (${egg.goldCost.toLocaleString('tr-TR')} Altın gerekli)`);
+      return;
+    }
+
+    this.state.gold -= egg.goldCost;
+    const { petDef, nextPity, pityTriggered } = rollPetFromEgg(egg.id, pets.pity);
+    pets.pity = nextPity;
+    pets.totalHatches = (pets.totalHatches || 0) + 1;
+
+    const existing = pets.owned[petDef.id];
+    const isNew = !existing;
+    if (isNew) {
+      pets.owned[petDef.id] = { level: 1, copies: 0 };
+      if (!pets.activeId) {
+        pets.activeId = petDef.id;
+        this.engine?.triggerPetCelebration(2.6);
+      }
+    } else {
+      existing.copies = (existing.copies || 0) + 1;
+    }
+
+    this._lastPetHatchResult = {
+      petId: petDef.id,
+      eggId: egg.id,
+      isNew,
+      copiesAfter: pets.owned[petDef.id].copies || 0,
+      pityTriggered,
+      ts: Date.now(),
+    };
+
+    const rarLabel = RARITIES[petDef.rarity]?.label || petDef.rarity;
+    if (isNew) {
+      sound.playMerge();
+      this.showToast(`🎉 YENİ YOLDAŞ: ${petDef.name} (${rarLabel})!`);
+    } else {
+      sound.playCoin();
+      this.showToast(`🥚 ${petDef.name} +1 kopya! (Toplam: ${pets.owned[petDef.id].copies})`);
+    }
+
+    this._cmdPrevKey = '';
+    this.engine?.syncBarricadeStats(false);
+    saveState(this.state);
+    this.refreshAll();
+  }
+
+  toggleEquipPet(petId) {
+    const pets = this._ensurePetsState();
+    const def = PETS_BY_ID[petId];
+    if (!def || !pets.owned[petId]) return;
+
+    if (pets.activeId === petId) {
+      pets.activeId = null;
+      sound.playSwitch(false);
+      this.showToast(`📤 ${def.name} dinlenmeye çekildi.`);
+    } else {
+      pets.activeId = petId;
+      sound.playSwitch(true);
+      this.engine?.triggerPetCelebration(2.0);
+      this.showToast(`🐾 ${def.name} artık Komutanın yanında!`);
+    }
+
+    this._cmdPrevKey = '';
+    this.engine?.syncBarricadeStats(false);
+    saveState(this.state);
+    this.refreshAll();
+  }
+
+  upgradePet(petId) {
+    const pets = this._ensurePetsState();
+    const def = PETS_BY_ID[petId];
+    const entry = pets.owned[petId];
+    if (!def || !entry) return;
+    const req = getPetUpgradeRequirement(def, entry.level || 1);
+    if (!req) return;
+    if ((entry.copies || 0) < req.copies || this.state.gold < req.goldCost) return;
+
+    entry.copies -= req.copies;
+    this.state.gold -= req.goldCost;
+    entry.level = req.nextLevel;
+    sound.playMerge();
+    this.showToast(`⬆️ ${def.name} Sv.${entry.level} oldu!`);
+
+    this._cmdPrevKey = '';
+    this.engine?.syncBarricadeStats(false);
+    saveState(this.state);
+    this.refreshAll();
+  }
+
+  renderCommanderPetsTab(container, petBonuses) {
+    const pets = this._ensurePetsState();
+    const peakWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+    const wrap = document.createElement('div');
+    wrap.className = 'pet-tab-wrap';
+
+    // 1. Movement Mode Switch (Companion / Roam)
+    const modeCard = document.createElement('div');
+    modeCard.className = 'pet-mode-card';
+    const modeTitle = document.createElement('span');
+    modeTitle.className = 'pet-mode-title';
+    modeTitle.textContent = 'Hareket Modu';
+    const modeRow = document.createElement('div');
+    modeRow.className = 'pet-mode-row';
+    for (const m of PET_MOVE_MODES) {
+      const mb = document.createElement('button');
+      mb.type = 'button';
+      const active = pets.moveMode === m.id;
+      mb.className = `pet-mode-btn${active ? ' is-active' : ''}`;
+      mb.setAttribute('aria-pressed', String(active));
+      mb.textContent = m.id === 'companion' ? `🛡️ ${m.label}` : `🐾 ${m.label}`;
+      mb.addEventListener('click', () => this.setPetMoveMode(m.id));
+      modeRow.appendChild(mb);
+    }
+    const modeNote = document.createElement('span');
+    modeNote.className = 'pet-mode-note';
+    modeNote.textContent = '10’lu dalga / Boss zaferinde sevinir • Sahada dokununca ❤️ tepki verir';
+    modeCard.append(modeTitle, modeRow, modeNote);
+    wrap.appendChild(modeCard);
+
+    // 2. Active & Collection Bonus Summary
+    const totalChips = formatPetStatChips(petBonuses.totals);
+    const sumBox = document.createElement('div');
+    sumBox.className = 'pet-summary-strip';
+    const sumHead = document.createElement('div');
+    sumHead.className = 'pet-summary-head';
+    sumHead.textContent = petBonuses.activePet
+      ? `Aktif: ${petBonuses.activePet.name} (%100) • Koleksiyon: +${Math.max(0, petBonuses.ownedCount - 1)} yoldaş (%15)`
+      : `Koleksiyon Bonusu: ${petBonuses.ownedCount}/${petBonuses.totalCount} Yoldaş Açık`;
+    sumBox.appendChild(sumHead);
+    if (totalChips.length > 0) {
+      const chipsRow = document.createElement('div');
+      chipsRow.className = 'pet-summary-chips';
+      for (const txt of totalChips) {
+        const ch = document.createElement('span');
+        ch.className = 'pet-aura-chip is-total';
+        ch.textContent = txt;
+        chipsRow.appendChild(ch);
+      }
+      sumBox.appendChild(chipsRow);
+    } else {
+      const emptyAura = document.createElement('span');
+      emptyAura.className = 'pet-summary-empty';
+      emptyAura.textContent = 'Yumurta kırıp ilk yoldaşını açtığında pasif bonusların burada toplanır.';
+      sumBox.appendChild(emptyAura);
+    }
+    wrap.appendChild(sumBox);
+
+    // 3. Two Egg Hatch Cards (Standard W50 / 50k & Elite W100 / 400k)
+    const eggsGrid = document.createElement('div');
+    eggsGrid.className = 'pet-eggs-grid';
+    for (const eggId of ['standard', 'elite']) {
+      const egg = PET_EGG_TIERS[eggId];
+      const unlocked = peakWave >= egg.reqWave;
+      const canAfford = unlocked && this.state.gold >= egg.goldCost;
+      const card = document.createElement('div');
+      card.className = `pet-egg-card is-${egg.id}${unlocked ? '' : ' is-locked'}`;
+
+      const top = document.createElement('div');
+      top.className = 'pet-egg-top';
+      const icon = document.createElement('span');
+      icon.className = 'pet-egg-ico';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = egg.id === 'elite' ? '✨🥚' : '🥚';
+      const titleCol = document.createElement('div');
+      titleCol.className = 'pet-egg-title-col';
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = egg.name;
+      const oddsEl = document.createElement('span');
+      oddsEl.className = 'pet-egg-odds';
+      oddsEl.textContent = egg.id === 'elite'
+        ? 'Sıradan yok • %14 Mitik şans'
+        : 'Sıradan → Mitik (%3)';
+      titleCol.append(nameEl, oddsEl);
+      top.append(icon, titleCol);
+
+      const pityLine = document.createElement('div');
+      pityLine.className = 'pet-egg-pity';
+      if (egg.id === 'elite') {
+        pityLine.textContent = `Epik+: ${pets.pity?.elite || 0}/${egg.pityEpicEvery} • Mitik: ${pets.pity?.mythic || 0}/${egg.pityMythicEvery}`;
+      } else {
+        pityLine.textContent = `Epik+ Garanti: ${pets.pity?.standard || 0}/${egg.pityEpicEvery}`;
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `pet-egg-btn${canAfford ? ' is-ready' : ''}`;
+      btn.disabled = !canAfford;
+      if (!unlocked) {
+        btn.textContent = `🔒 Dalga ${egg.reqWave}`;
+      } else {
+        btn.textContent = `Kır • ${egg.goldCost.toLocaleString('tr-TR')} Altın`;
+      }
+      btn.addEventListener('click', () => this.hatchPetEgg(egg.id));
+
+      card.append(top, pityLine, btn);
+      eggsGrid.appendChild(card);
+    }
+    wrap.appendChild(eggsGrid);
+
+    // 4. Recent Hatch Reveal Banner
+    if (this._lastPetHatchResult && PETS_BY_ID[this._lastPetHatchResult.petId]) {
+      const hr = this._lastPetHatchResult;
+      const pDef = PETS_BY_ID[hr.petId];
+      const rar = RARITIES[pDef.rarity] || RARITIES.common;
+      const reveal = document.createElement('div');
+      reveal.className = 'pet-hatch-reveal';
+      reveal.style.setProperty('--pet-rar-color', rar.color);
+
+      const rImg = document.createElement('img');
+      rImg.className = 'pet-hatch-img';
+      rImg.src = `./assets/pets/${pDef.id}_portrait.png?v=1`;
+      rImg.alt = pDef.name;
+
+      const rMeta = document.createElement('div');
+      rMeta.className = 'pet-hatch-meta';
+      const rBadge = document.createElement('strong');
+      rBadge.textContent = hr.isNew
+        ? `🎉 YENİ: ${pDef.name}`
+        : `🥚 +1 Kopya: ${pDef.name}`;
+      const rSub = document.createElement('span');
+      const pityTxt = hr.pityTriggered === 'mythic'
+        ? ' • Mitik Garanti!'
+        : hr.pityTriggered === 'epic'
+          ? ' • Epik+ Garanti!'
+          : '';
+      rSub.textContent = `${rar.label}${hr.isNew ? '' : ` • Kopya: ${hr.copiesAfter}`}${pityTxt}`;
+      rMeta.append(rBadge, rSub);
+
+      reveal.append(rImg, rMeta);
+      if (pets.activeId !== pDef.id) {
+        const eqNow = document.createElement('button');
+        eqNow.type = 'button';
+        eqNow.className = 'pet-hatch-equip-btn';
+        eqNow.textContent = 'Kuşan';
+        eqNow.addEventListener('click', () => this.toggleEquipPet(pDef.id));
+        reveal.appendChild(eqNow);
+      }
+      wrap.appendChild(reveal);
+    }
+
+    // 5. Pet Collection Grid (6 approved high-craft pets)
+    const grid = document.createElement('div');
+    grid.className = 'pet-cards-grid';
+    for (const def of PET_DEFS) {
+      const entry = pets.owned[def.id];
+      const owned = Boolean(entry);
+      const isActive = pets.activeId === def.id;
+      const lv = owned ? Math.max(1, Math.min(MAX_PET_LEVEL, entry.level || 1)) : 1;
+      const copies = owned ? (entry.copies || 0) : 0;
+      const rar = RARITIES[def.rarity] || RARITIES.common;
+      const req = owned ? getPetUpgradeRequirement(def, lv) : null;
+      const canUp = Boolean(req && copies >= req.copies && this.state.gold >= req.goldCost);
+
+      const card = document.createElement('article');
+      card.className = `pet-card${owned ? ' is-owned' : ' is-locked'}${isActive ? ' is-active' : ''}`;
+      card.style.setProperty('--pet-rar-color', rar.color);
+
+      const head = document.createElement('div');
+      head.className = 'pet-card-head';
+      const rarTag = document.createElement('span');
+      rarTag.className = 'pet-rar-pill';
+      rarTag.style.background = rar.color;
+      rarTag.textContent = rar.label;
+      const lvTag = document.createElement('span');
+      lvTag.className = 'pet-lv-pill';
+      lvTag.textContent = owned ? (lv >= MAX_PET_LEVEL ? '★ MAX' : `Sv.${lv}`) : '🔒';
+      head.append(rarTag, lvTag);
+
+      const stage = document.createElement('div');
+      stage.className = 'pet-card-stage';
+      const img = document.createElement('img');
+      img.className = 'pet-card-portrait';
+      img.src = `./assets/pets/${def.id}_portrait.png?v=1`;
+      img.alt = def.name;
+      img.loading = 'lazy';
+      stage.appendChild(img);
+
+      const nameEl = document.createElement('h4');
+      nameEl.className = 'pet-card-name';
+      nameEl.textContent = def.name;
+
+      const statChips = formatPetStatChips(getPetStatsAtLevel(def, lv));
+      const auraBox = document.createElement('div');
+      auraBox.className = 'pet-card-auras';
+      for (const st of statChips) {
+        const sp = document.createElement('span');
+        sp.className = 'pet-aura-chip';
+        sp.textContent = st;
+        auraBox.appendChild(sp);
+      }
+
+      if (owned && !isActive) {
+        const colChips = formatPetStatChips(getPetCollectionStats(def, lv));
+        const colNote = document.createElement('span');
+        colNote.className = 'pet-col-note';
+        colNote.textContent = `Koleksiyon (%15): ${colChips.join(' · ')}`;
+        auraBox.appendChild(colNote);
+      }
+
+      card.append(head, stage, nameEl, auraBox);
+
+      if (owned) {
+        if (req) {
+          const prog = document.createElement('div');
+          prog.className = 'pet-copy-row';
+          const track = document.createElement('div');
+          track.className = 'pet-copy-track';
+          const fill = document.createElement('div');
+          fill.className = `pet-copy-fill${copies >= req.copies ? ' is-full' : ''}`;
+          fill.style.width = `${Math.min(100, Math.round((copies / Math.max(1, req.copies)) * 100))}%`;
+          track.appendChild(fill);
+          const cTxt = document.createElement('span');
+          cTxt.className = 'pet-copy-txt';
+          cTxt.textContent = `${copies}/${req.copies}`;
+          prog.append(track, cTxt);
+          card.appendChild(prog);
+        }
+
+        const acts = document.createElement('div');
+        acts.className = 'pet-card-actions';
+
+        const eqBtn = document.createElement('button');
+        eqBtn.type = 'button';
+        eqBtn.className = `pet-eq-btn${isActive ? ' is-equipped' : ''}`;
+        eqBtn.textContent = isActive ? 'Aktif ✓' : 'Kuşan';
+        eqBtn.addEventListener('click', () => this.toggleEquipPet(def.id));
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = `pet-up-btn${canUp ? ' is-ready' : ''}`;
+        upBtn.disabled = !req || !canUp;
+        upBtn.textContent = req ? `↑ ${req.goldCost.toLocaleString('tr-TR')}` : 'MAX';
+        upBtn.title = req ? `Sv.${req.nextLevel} için ${req.copies} kopya + ${req.goldCost.toLocaleString('tr-TR')} Altın` : 'Maksimum Seviye';
+        upBtn.addEventListener('click', () => this.upgradePet(def.id));
+
+        acts.append(eqBtn, upBtn);
+        card.appendChild(acts);
+      } else {
+        const lockedNote = document.createElement('div');
+        lockedNote.className = 'pet-locked-lbl';
+        lockedNote.textContent = def.rarity === 'common' ? 'Standart Yumurta' : 'Standart / Elit Yumurta';
+        card.appendChild(lockedNote);
+      }
+
+      grid.appendChild(card);
+    }
+    wrap.appendChild(grid);
+
+    const soonNote = document.createElement('div');
+    soonNote.className = 'cmd-future-note';
+    soonNote.textContent = 'Yakında: Savaş Şahini ve Siber Kurt da yoldaş koleksiyonuna eklenecek!';
+    wrap.appendChild(soonNote);
+
+    container.replaceChildren(wrap);
   }
 
   _ensureCommanderState() {
@@ -4405,7 +5423,13 @@ export class UIController {
 
     const ownedSig = ownedEntries.map(([id, o]) => `${id}:${o.level}:${o.copies}`).sort().join(',');
     const eqSig = COMMANDER_GEAR_SLOTS.map((s) => cmd.equipped[s.id] || '').join('|');
-    const renderKey = `${this.isArcadeTheme() ? 1 : 0}|${curRank}|${canAffordRank ? 1 : 0}|${cmdDps}|${eqSig}|${ownedSig}|${this.commanderTab}`;
+    const petsState = this._ensurePetsState();
+    const petBonuses = bonuses.petBonuses || computePetBonuses(this.state);
+    const petOwnedSig = Object.entries(petsState.owned || {}).map(([id, o]) => `${id}:${o.level}:${o.copies}`).sort().join(',');
+    const peakWaveNow = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+    const eggAffordSig = `${this.state.gold >= PET_EGG_TIERS.standard.goldCost ? 1 : 0}${this.state.gold >= PET_EGG_TIERS.elite.goldCost ? 1 : 0}`;
+    const petSig = `${petsState.activeId || ''}|${petsState.moveMode}|${petOwnedSig}|${petsState.pity?.standard || 0}:${petsState.pity?.elite || 0}:${petsState.pity?.mythic || 0}|${peakWaveNow}|${eggAffordSig}|${this._lastPetHatchResult?.ts || 0}`;
+    const renderKey = `${this.isArcadeTheme() ? 1 : 0}|${curRank}|${canAffordRank ? 1 : 0}|${cmdDps}|${eqSig}|${ownedSig}|${this.commanderTab}|${petSig}`;
     if (this._cmdPrevKey === renderKey) return;
     this._cmdPrevKey = renderKey;
 
@@ -4456,6 +5480,8 @@ export class UIController {
 
     const centerCol = document.createElement('div');
     centerCol.className = 'cmd-hero-center';
+    const pedestalWrap = document.createElement('div');
+    pedestalWrap.className = 'cmd-hero-pedestal-wrap';
     const pedestal = document.createElement('div');
     pedestal.className = `cmd-hero-pedestal theme-${bonuses.visualSetId}`;
     const portraitImg = document.createElement('img');
@@ -4463,6 +5489,41 @@ export class UIController {
     portraitImg.src = getArcadeCommanderPortraitUrl(bonuses.helmetSetId, bonuses.armorSetId);
     portraitImg.alt = `Komutan (${rankInfo.title})`;
     pedestal.appendChild(portraitImg);
+
+    const petChip = document.createElement('button');
+    petChip.type = 'button';
+    petChip.className = `cmd-pet-pedestal-chip${petBonuses.activePet ? ` is-filled rarity-${petBonuses.activePet.rarity}` : ' is-empty'}`;
+    petChip.setAttribute(
+      'aria-label',
+      petBonuses.activePet
+        ? `Aktif Yoldaş: ${petBonuses.activePet.name} Sv.${petBonuses.activeLevel}`
+        : 'Yoldaş yuvası boş — Yoldaşlar sekmesini aç'
+    );
+    petChip.title = petBonuses.activePet
+      ? `${petBonuses.activePet.name} (Sv.${petBonuses.activeLevel}) — Yoldaşlar sekmesini aç`
+      : 'Yoldaşlar sekmesini aç';
+    if (petBonuses.activePet) {
+      const pImg = document.createElement('img');
+      pImg.className = 'cmd-pet-pedestal-img';
+      pImg.src = `./assets/pets/${petBonuses.activePet.id}_portrait.png?v=1`;
+      pImg.alt = petBonuses.activePet.name;
+      const pLv = document.createElement('span');
+      pLv.className = 'cmd-pet-pedestal-lv';
+      pLv.textContent = `Sv.${petBonuses.activeLevel}`;
+      petChip.append(pImg, pLv);
+    } else {
+      const pIco = document.createElement('span');
+      pIco.className = 'cmd-pet-pedestal-paw';
+      pIco.textContent = '🐾';
+      petChip.appendChild(pIco);
+    }
+    petChip.addEventListener('click', () => {
+      sound.playLatchClick();
+      this.commanderTab = 'pets';
+      this._cmdPrevKey = '';
+      this.renderCommanderUpgrades();
+    });
+    pedestalWrap.append(pedestal, petChip);
 
     const rolePill = document.createElement('span');
     rolePill.className = 'cmd-role-pill';
@@ -4472,7 +5533,7 @@ export class UIController {
     heroTitle.className = 'cmd-hero-name';
     heroTitle.textContent = `${rankInfo.title} Komutan`;
 
-    centerCol.append(pedestal, heroTitle, rolePill);
+    centerCol.append(pedestalWrap, heroTitle, rolePill);
 
     const rightCol = document.createElement('div');
     rightCol.className = 'cmd-slots-col';
@@ -4616,7 +5677,7 @@ export class UIController {
 
     this.elCmdRankCard.replaceChildren(rankIconBox, rankMeta, rankBtn);
 
-    // 5. Gear Tabs (Çantam / Set Kataloğu)
+    // 5. Gear Tabs (Çantam / Set Kataloğu / Yoldaşlar)
     const totalSets = Object.keys(COMMANDER_GEAR_SETS).length;
     this.elCmdGearTabs.forEach((btn) => {
       const tab = btn.getAttribute('data-cmd-tab') || 'bag';
@@ -4624,11 +5685,14 @@ export class UIController {
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', String(active));
       if (tab === 'bag') btn.textContent = `Çantam (${ownedEntries.length})`;
-      else btn.textContent = `Set Kataloğu (${totalSets})`;
+      else if (tab === 'sets') btn.textContent = `Setler (${totalSets})`;
+      else btn.textContent = `🐾 Yoldaşlar (${petBonuses.ownedCount}/${petBonuses.totalCount})`;
     });
 
-    // 6. Tab Content: Owned Bag OR Set Catalog
-    if (this.commanderTab === 'bag') {
+    // 6. Tab Content: Owned Bag OR Set Catalog OR Pets (Yoldaşlar)
+    if (this.commanderTab === 'pets') {
+      this.renderCommanderPetsTab(this.elCmdGearContent, petBonuses);
+    } else if (this.commanderTab === 'bag') {
       if (ownedEntries.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'cmd-empty-box';

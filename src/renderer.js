@@ -1,5 +1,5 @@
-import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, RARITIES, WEAPONS_BY_ID } from './data.js?v=151';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=151';
+import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=156';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=156';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=132';
 import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=138';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=134';
@@ -232,6 +232,18 @@ export class GameRenderer {
     this.coreSprite.src = './assets/ui/icon_core.png?v=67';
     this.arcadeCoreSprite = new Image();
     this.arcadeCoreSprite.src = getArcadeCoreDataUrl();
+
+    // Preload multi-angle Commander Pet sprites (portrait / front / side / back)
+    this.petSprites = {};
+    for (const pet of PET_DEFS) {
+      const bucket = {};
+      for (const angle of ['portrait', 'front', 'side', 'back']) {
+        const img = new Image();
+        img.src = `./assets/pets/${pet.id}_${angle}.png?v=1`;
+        bucket[angle] = img;
+      }
+      this.petSprites[pet.id] = bucket;
+    }
 
     // Preload high-detail illustrated biome maps
     this.biomeSprites = {};
@@ -768,11 +780,18 @@ export class GameRenderer {
     this.drawDrops(ctx, engine);
     this.drawEnemies(ctx, engine);
     this.drawWeapons(ctx, engine);
-    this.drawCommander(ctx, engine);
+    if (engine.pet && engine.pet.y < engine.commander.y) {
+      this.drawPet(ctx, engine);
+      this.drawCommander(ctx, engine);
+    } else {
+      this.drawCommander(ctx, engine);
+      this.drawPet(ctx, engine);
+    }
     this.drawDrones(ctx, engine);
     this.drawProjectiles(ctx, engine);
     this.drawLightningArcs(ctx, engine);
     this.drawParticles(ctx, engine);
+    this.drawPetFx(ctx, engine);
     this.drawFloatingTexts(ctx, engine);
     this.drawComboBanner(ctx, engine);
     this.drawBossEntranceOverlay(ctx, engine);
@@ -2635,6 +2654,100 @@ export class GameRenderer {
         ctx.restore();
       }
     }
+  }
+
+  drawPet(ctx, engine) {
+    const activeId = engine?.state?.pets?.activeId;
+    if (!activeId || !engine.state.pets?.owned?.[activeId]) return;
+    const def = PETS_BY_ID[activeId];
+    const bucket = this.petSprites?.[activeId];
+    if (!def || !bucket) return;
+
+    const p = engine.pet;
+    const sprite = bucket[p.dir] || bucket.front || bucket.portrait;
+    if (!sprite || !sprite.complete || sprite.naturalWidth <= 0) return;
+
+    const moving = Math.hypot(p.vx || 0, p.vy || 0) > 4;
+    const isHappy = p.celebrateTimer > 0 || p.heartTimer > 0;
+    const walkBounce = moving ? Math.abs(Math.sin(p.walkPhase)) * 5.2 : 0;
+    const hopY = walkBounce + (p.joyHop || 0);
+    const breath = isHappy
+      ? Math.sin(p.bobPhase * 2.3) * 0.08
+      : moving
+        ? Math.sin(p.walkPhase * 2) * 0.05
+        : Math.sin(p.bobPhase) * 0.025;
+    const tilt = moving && p.dir === 'side' ? Math.sin(p.walkPhase) * 0.07 : 0;
+
+    const baseSize = 38 * (def.renderScale || 1.0);
+    const aspect = sprite.naturalWidth / Math.max(1, sprite.naturalHeight);
+    let drawW = baseSize;
+    let drawH = baseSize;
+    if (aspect >= 1) {
+      drawH = baseSize / aspect;
+    } else {
+      drawW = baseSize * aspect;
+    }
+
+    // Soft grounded shadow scaled subtly by jump height
+    const shadowScale = Math.max(0.55, 1 - hopY * 0.028);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 12, 16, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 4, (drawW * 0.38) * shadowScale, 4.6 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(p.x, p.y + 4 - hopY);
+    if (tilt) ctx.rotate(tilt);
+    if (p.dir === 'side' && p.flipX) ctx.scale(-1, 1);
+    ctx.scale(1 - breath * 0.55, 1 + breath);
+    ctx.drawImage(sprite, -drawW / 2, -drawH + 2, drawW, drawH);
+    ctx.restore();
+  }
+
+  drawPetFx(ctx, engine) {
+    const list = engine?.petFx;
+    if (!list || list.length === 0) return;
+    ctx.save();
+    for (let i = 0; i < list.length; i++) {
+      const fx = list[i];
+      const alpha = Math.max(0, Math.min(1, fx.life / fx.maxLife));
+      ctx.globalAlpha = alpha;
+      ctx.save();
+      ctx.translate(fx.x, fx.y);
+      ctx.scale(fx.scale, fx.scale);
+      if (fx.kind === 'heart') {
+        ctx.fillStyle = '#fb7185';
+        ctx.strokeStyle = '#0d0f14';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 4.5);
+        ctx.bezierCurveTo(-7, -0.5, -7, -6.5, -3.2, -6.5);
+        ctx.bezierCurveTo(-1.1, -6.5, 0, -4.5, 0, -4.2);
+        ctx.bezierCurveTo(0, -4.5, 1.1, -6.5, 3.2, -6.5);
+        ctx.bezierCurveTo(7, -6.5, 7, -0.5, 0, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#0d0f14';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0, -5.5);
+        ctx.lineTo(1.6, -1.6);
+        ctx.lineTo(5.5, 0);
+        ctx.lineTo(1.6, 1.6);
+        ctx.lineTo(0, 5.5);
+        ctx.lineTo(-1.6, 1.6);
+        ctx.lineTo(-5.5, 0);
+        ctx.lineTo(-1.6, -1.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   drawCommander(ctx, engine) {
