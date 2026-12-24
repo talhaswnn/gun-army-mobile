@@ -1,8 +1,8 @@
 import { CAMPAIGN_REGIONS_BY_ID, MAX_CRATE_LEVEL } from './data.js?v=156';
-import { GameEngine, getSlotPosition } from './engine.js?v=156';
-import { GameRenderer } from './renderer.js?v=156';
-import { loadState, saveState } from './state.js?v=156';
-import { UIController } from './ui.js?v=156';
+import { GameEngine, getSlotPosition } from './engine.js?v=157';
+import { GameRenderer } from './renderer.js?v=159';
+import { loadState, saveState } from './state.js?v=157';
+import { UIController } from './ui.js?v=157';
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new GameRenderer(canvas);

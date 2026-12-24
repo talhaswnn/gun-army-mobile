@@ -7150,6 +7150,9 @@ input:focus-visible {
 
 /* --- COMMAND BENCH PARITY (ARCADE #1) --- */
 :root[data-theme="arcade"] .crate-station {
+  position: relative;
+  z-index: 6;
+  margin-top: -14px;
   background: linear-gradient(180deg, #9c8c71 0%, #85765d 100%);
   border-top: 2.5px solid #111317;
   border-left: 2.5px solid #111317;

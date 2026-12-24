@@ -88,7 +88,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=156';
+} from './state.js?v=157';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=132';
 import {
   createArcadeAttachmentSvg,
@@ -556,6 +556,8 @@ export class UIController {
     this.elRowSettingCompactNums = document.getElementById('row-setting-compact-nums');
     this.elChkSettingCompactNums = document.getElementById('chk-setting-compact-nums');
     this.elChkSettingShake = document.getElementById('chk-setting-shake');
+    this.elRowSettingFireShake = document.getElementById('row-setting-fire-shake');
+    this.elChkSettingFireShake = document.getElementById('chk-setting-fire-shake');
     this.elChkSettingLowFx = document.getElementById('chk-setting-low-fx');
     this.elToastContainer = document.getElementById('toast-container');
     this.elBadgeArsenal = document.getElementById('badge-arsenal');
@@ -846,6 +848,15 @@ export class UIController {
     this.elChkSettingShake?.addEventListener('change', () => {
       const on = Boolean(this.elChkSettingShake.checked);
       this.state.screenShakeEnabled = on;
+      if (!on && this.engine) this.engine.screenShake = 0;
+      sound.playSwitch(on);
+      saveState(this.state);
+      this.renderSettingsModal();
+    });
+
+    this.elChkSettingFireShake?.addEventListener('change', () => {
+      const on = Boolean(this.elChkSettingFireShake.checked);
+      this.state.weaponFireShakeEnabled = on;
       if (!on && this.engine) this.engine.screenShake = 0;
       sound.playSwitch(on);
       saveState(this.state);
@@ -1691,8 +1702,16 @@ export class UIController {
     if (this.elRowSettingCompactNums) {
       this.elRowSettingCompactNums.classList.toggle('is-dimmed', !showDmg);
     }
+    const shakeOn = this.state.screenShakeEnabled !== false;
     if (this.elChkSettingShake) {
-      this.elChkSettingShake.checked = this.state.screenShakeEnabled !== false;
+      this.elChkSettingShake.checked = shakeOn;
+    }
+    if (this.elChkSettingFireShake) {
+      this.elChkSettingFireShake.checked = this.state.weaponFireShakeEnabled !== false;
+      this.elChkSettingFireShake.disabled = !shakeOn;
+    }
+    if (this.elRowSettingFireShake) {
+      this.elRowSettingFireShake.classList.toggle('is-dimmed', !shakeOn);
     }
     if (this.elChkSettingLowFx) {
       this.elChkSettingLowFx.checked = Boolean(this.state.lowFxMode);

@@ -489,6 +489,12 @@ export class GameEngine {
     return true;
   }
 
+  addScreenShake(amount, isWeaponFire = false) {
+    if (this.state?.screenShakeEnabled === false) return;
+    if (isWeaponFire && this.state?.weaponFireShakeEnabled === false) return;
+    this.screenShake = Math.max(this.screenShake, amount);
+  }
+
   triggerHitstop(duration, minCooldown = 0.24) {
     if (this.hitstopCooldown > 0) return;
     this.hitstopTimer = Math.max(this.hitstopTimer, duration);
@@ -1509,7 +1515,7 @@ export class GameEngine {
 
     // Subtle micro screen-shake & muzzle shock/backblast for heavy ordnance
     if (ammoType === 'rocket' || ammoType === 'thermobaric') {
-      this.screenShake = Math.max(this.screenShake, ammoType === 'thermobaric' ? 2.6 : 2.1);
+      this.addScreenShake(ammoType === 'thermobaric' ? 2.6 : 2.1, true);
       if (!this.isLowFx() && this.particles.length < 155) {
         const backX = pos.x - Math.cos(baseAngle) * 12;
         const backY = pos.y - Math.sin(baseAngle) * 12;
@@ -1530,7 +1536,7 @@ export class GameEngine {
         }
       }
     } else if (ammoType === 'sniper' || ammoType === 'railgun') {
-      this.screenShake = Math.max(this.screenShake, ammoType === 'railgun' ? 1.9 : 1.5);
+      this.addScreenShake(ammoType === 'railgun' ? 1.9 : 1.5, true);
       this.shockwaves.push({
         x: muzzleX,
         y: muzzleY,
@@ -1540,7 +1546,7 @@ export class GameEngine {
         maxLife: 0.14,
       });
     } else if (ammoType === 'slug_buck') {
-      this.screenShake = Math.max(this.screenShake, 1.3);
+      this.addScreenShake(1.3, true);
     }
 
     // Eject physics-bouncing shell casing for conventional firearms
@@ -1713,7 +1719,7 @@ export class GameEngine {
   }
 
   applySplashDamage(cx, cy, radius, damage, att = null, sourceId = null, spec = null) {
-    this.screenShake = Math.max(this.screenShake, 5.8);
+    this.addScreenShake(5.8, true);
     sound.playExplosion();
     this.shockwaves.push({ x: cx, y: cy, radius, color: '#fb923c', life: 0.28, maxLife: 0.28 });
     this.burstParticles(cx, cy, '#fb923c', 16);
@@ -1987,7 +1993,7 @@ export class GameEngine {
     }
     if (isCrit) {
       this.triggerHitstop(0.025, 0.26);
-      this.screenShake = Math.max(this.screenShake, 2.4);
+      this.addScreenShake(2.4, true);
     }
     if (this.state?.showDamageNumbers !== false) {
       const isHeavy = !isCrit && e.maxHp > 0 && effAmount >= e.maxHp * 0.45;

@@ -1,5 +1,5 @@
 import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=156';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=156';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=157';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=132';
 import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=138';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=134';
@@ -14,6 +14,9 @@ const ENEMY_ASPECT = {
   boss_magma: 0.9802,
   boss_cosmic: 0.811,
 };
+
+const TERRAIN_SHAKE_BLEED = 18;
+const BENCH_CORNER_OVERLAP = 14;
 
 // Precomputed deterministic desert pebbles & asphalt cracks for crisp zero-flicker texture
 const DESERT_ROCKS = [
@@ -259,6 +262,7 @@ export class GameRenderer {
     // Offscreen cache for locked weapon silhouettes & static terrain
     this.lockedWeaponSilhouettes = {};
     this.terrainCache = null;
+    this.terrainCacheBleed = TERRAIN_SHAKE_BLEED;
     this.terrainCacheDirty = true;
     this._sortedEnemies = [];
     this._glowSprites = new Map();
@@ -657,12 +661,13 @@ export class GameRenderer {
     this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
     this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
 
+    const usableH = Math.max(120, rect.height - BENCH_CORNER_OVERLAP);
     const sx = rect.width / WORLD_W;
-    const sy = rect.height / WORLD_H;
+    const sy = usableH / WORLD_H;
     this.scale = Math.min(sx, sy);
     this.offsetX = (rect.width - WORLD_W * this.scale) / 2;
-    // Anchor bottom barricade flush to the lower edge of the arena (zero dead dark gap!)
-    this.offsetY = rect.height - WORLD_H * this.scale;
+    // Anchor bottom barricade flush above .crate-station's 14px rounded top corners
+    this.offsetY = usableH - WORLD_H * this.scale;
     this.dpr = dpr;
     this.viewW = rect.width;
     this.viewH = rect.height;
@@ -711,27 +716,31 @@ export class GameRenderer {
     if (!this.terrainCache) {
       this.terrainCache = document.createElement('canvas');
     }
-    if (this.terrainCache.width !== this.canvas.width || this.terrainCache.height !== this.canvas.height) {
-      this.terrainCache.width = this.canvas.width;
-      this.terrainCache.height = this.canvas.height;
+    const bleed = TERRAIN_SHAKE_BLEED;
+    const cacheW = Math.max(1, Math.ceil((this.viewW + bleed * 2) * this.dpr));
+    const cacheH = Math.max(1, Math.ceil((this.viewH + bleed * 2) * this.dpr));
+    if (this.terrainCache.width !== cacheW || this.terrainCache.height !== cacheH) {
+      this.terrainCache.width = cacheW;
+      this.terrainCache.height = cacheH;
     }
     const cctx = this.terrainCache.getContext('2d');
     if (!cctx) return;
 
     cctx.save();
     cctx.setTransform(1, 0, 0, 1, 0, 0);
-    cctx.clearRect(0, 0, this.terrainCache.width, this.terrainCache.height);
+    cctx.clearRect(0, 0, cacheW, cacheH);
     cctx.scale(this.dpr, this.dpr);
 
     const pal = BIOME_ARCADE_PALETTES[this.biomeId] || BIOME_ARCADE_PALETTES.desert;
     cctx.fillStyle = pal.fallbackBg;
-    cctx.fillRect(0, 0, this.viewW, this.viewH);
+    cctx.fillRect(0, 0, this.viewW + bleed * 2, this.viewH + bleed * 2);
 
-    cctx.translate(this.offsetX, this.offsetY);
+    cctx.translate(this.offsetX + bleed, this.offsetY + bleed);
     cctx.scale(this.scale, this.scale);
-    this.drawTerrain(cctx);
+    this.drawTerrain(cctx, bleed);
     cctx.restore();
 
+    this.terrainCacheBleed = bleed;
     this.terrainCacheDirty = false;
   }
 
@@ -748,17 +757,17 @@ export class GameRenderer {
 
     const allowShake = engine.state?.screenShakeEnabled !== false;
     const activeShake = allowShake ? engine.screenShake : 0;
-    const shakeX = activeShake > 0 ? (Math.random() - 0.5) * activeShake : 0;
-    const shakeY = activeShake > 0 ? (Math.random() - 0.5) * activeShake : 0;
+    const bleed = this.terrainCacheBleed || TERRAIN_SHAKE_BLEED;
+    const shakeX = activeShake > 0
+      ? Math.max(-bleed, Math.min(bleed, (Math.random() - 0.5) * activeShake))
+      : 0;
+    const shakeY = activeShake > 0
+      ? Math.max(-bleed, Math.min(bleed, (Math.random() - 0.5) * activeShake))
+      : 0;
     const fallbackBg = (BIOME_ARCADE_PALETTES[this.biomeId] || BIOME_ARCADE_PALETTES.desert).fallbackBg;
 
-    if (activeShake > 0) {
-      ctx.fillStyle = fallbackBg;
-      ctx.fillRect(0, 0, this.viewW, this.viewH);
-    }
-
     if (this.terrainCache && !this.terrainCacheDirty) {
-      ctx.drawImage(this.terrainCache, shakeX, shakeY, this.viewW, this.viewH);
+      ctx.drawImage(this.terrainCache, shakeX - bleed, shakeY - bleed, this.viewW + bleed * 2, this.viewH + bleed * 2);
       ctx.translate(this.offsetX + shakeX, this.offsetY + shakeY);
       ctx.scale(this.scale, this.scale);
       this.drawBarricadeShield(ctx, engine);
@@ -767,7 +776,7 @@ export class GameRenderer {
       ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.translate(this.offsetX + shakeX, this.offsetY + shakeY);
       ctx.scale(this.scale, this.scale);
-      this.drawTerrain(ctx);
+      this.drawTerrain(ctx, TERRAIN_SHAKE_BLEED);
       this.drawBarricadeShield(ctx, engine);
     }
 
@@ -885,8 +894,8 @@ export class GameRenderer {
     }
   }
 
-  drawTerrain(ctx) {
-    this.drawTerrainArcade(ctx);
+  drawTerrain(ctx, bleedPx = 0) {
+    this.drawTerrainArcade(ctx, bleedPx);
   }
 
   drawOrganicCrack(ctx, x0, y0, baseAngle, segs, len, startW, color, seed = 1) {
@@ -1151,7 +1160,7 @@ export class GameRenderer {
     }
   }
 
-  drawTerrainArcade(ctx) {
+  drawTerrainArcade(ctx, bleedPx = 0) {
     const biome = BIOME_ARCADE_PALETTES[this.biomeId] ? this.biomeId : 'desert';
     const pal = BIOME_ARCADE_PALETTES[biome];
     const biomeImg = this.biomeSprites?.[biome];
@@ -1159,15 +1168,18 @@ export class GameRenderer {
 
     if (hasBiomeArt) {
       const sc = this.scale || 1;
-      const viewLeft = Math.min(0, -this.offsetX / sc);
-      const viewRight = Math.max(WORLD_W, (this.viewW - this.offsetX) / sc);
-      const viewTop = Math.min(0, -this.offsetY / sc);
+      const worldBleed = bleedPx / sc;
+      const viewLeft = Math.min(0, -this.offsetX / sc) - worldBleed;
+      const viewRight = Math.max(WORLD_W, (this.viewW - this.offsetX) / sc) + worldBleed;
+      const viewTop = Math.min(0, -this.offsetY / sc) - worldBleed;
+      const viewBottom = Math.max(WORLD_H, (this.viewH - this.offsetY) / sc) + worldBleed;
       const artLeft = Math.max(-72, viewLeft);
       const artRight = Math.min(WORLD_W + 72, viewRight);
       const artTop = Math.max(-80, viewTop);
       const sy = Math.max(0, 160 + artTop * 2);
-      const sh = 1272 - sy;
+      const sh = Math.max(1, biomeImg.naturalHeight - sy);
       const drawH = WORLD_H - artTop;
+      const totalSpanH = Math.max(drawH, viewBottom - artTop);
 
       const prevSmooth = ctx.imageSmoothingEnabled;
       const prevQual = ctx.imageSmoothingQuality;
@@ -1181,8 +1193,8 @@ export class GameRenderer {
         ctx.fillRect(-520, -500, WORLD_W + 1040, WORLD_H + 960);
 
         const spanW = (viewRight - viewLeft) + 4;
-        const coverH = Math.max(drawH, spanW * (1112 / 780));
-        const coverY = artTop + (drawH - coverH) * 0.5;
+        const coverH = Math.max(totalSpanH + 4, spanW * (1112 / 780));
+        const coverY = viewTop + (totalSpanH - coverH) * 0.5;
         ctx.save();
         ctx.globalAlpha = 0.55;
         ctx.drawImage(biomeImg, 120, 160, 780, 1112, viewLeft - 2, coverY, spanW, coverH);
@@ -1193,27 +1205,57 @@ export class GameRenderer {
         fadeL.addColorStop(0, 'rgba(9, 13, 20, 0.72)');
         fadeL.addColorStop(1, 'rgba(9, 13, 20, 0.36)');
         ctx.fillStyle = fadeL;
-        ctx.fillRect(viewLeft - 2, artTop - 2, artLeft - viewLeft + 2, drawH + 4);
+        ctx.fillRect(viewLeft - 2, viewTop - 2, artLeft - viewLeft + 2, viewBottom - viewTop + 4);
 
         const fadeR = ctx.createLinearGradient(artRight, 0, artRight + 42, 0);
         fadeR.addColorStop(0, 'rgba(9, 13, 20, 0.36)');
         fadeR.addColorStop(1, 'rgba(9, 13, 20, 0.72)');
         ctx.fillStyle = fadeR;
-        ctx.fillRect(artRight, artTop - 2, viewRight - artRight + 2, drawH + 4);
+        ctx.fillRect(artRight, viewTop - 2, viewRight - artRight + 2, viewBottom - viewTop + 4);
       } else {
         ctx.fillStyle = pal.fallbackBg;
         ctx.fillRect(-520, -500, WORLD_W + 1040, WORLD_H + 960);
       }
 
       // Expand left & right shoulders cleanly to frame edge (zero mirror artifacts!), keeping road fixed to lane
-      ctx.drawImage(biomeImg, 120, sy, 232, sh, artLeft, artTop, ROAD_LEFT - artLeft + 0.6, drawH);
-      ctx.drawImage(biomeImg, 668, sy, 232, sh, ROAD_RIGHT - 0.6, artTop, artRight - ROAD_RIGHT + 0.6, drawH);
-      ctx.drawImage(biomeImg, 352, sy, 316, sh, ROAD_LEFT, artTop, ROAD_RIGHT - ROAD_LEFT, drawH);
+      const leftW = ROAD_LEFT - artLeft + 0.6;
+      const rightW = artRight - ROAD_RIGHT + 0.6;
+      const roadW = ROAD_RIGHT - ROAD_LEFT;
+      ctx.drawImage(biomeImg, 120, sy, 232, sh, artLeft, artTop, leftW, drawH);
+      ctx.drawImage(biomeImg, 668, sy, 232, sh, ROAD_RIGHT - 0.6, artTop, rightW, drawH);
+      ctx.drawImage(biomeImg, 352, sy, 316, sh, ROAD_LEFT, artTop, roadW, drawH);
+
+      // Seamless vertically-mirrored top bleed if viewport overscan extends above artTop
+      if (viewTop < artTop) {
+        const topExtraH = artTop - viewTop + 1;
+        const srcTopH = Math.min(48, Math.max(8, Math.round(topExtraH * 2)));
+        ctx.save();
+        ctx.translate(0, artTop);
+        ctx.scale(1, -1);
+        ctx.drawImage(biomeImg, 120, sy, 232, srcTopH, artLeft, -0.5, leftW, topExtraH);
+        ctx.drawImage(biomeImg, 668, sy, 232, srcTopH, ROAD_RIGHT - 0.6, -0.5, rightW, topExtraH);
+        ctx.drawImage(biomeImg, 352, sy, 316, srcTopH, ROAD_LEFT, -0.5, roadW, topExtraH);
+        ctx.restore();
+      }
+
+      // Seamless vertically-mirrored bottom bleed so screen shake NEVER exposes flat fallback color at bottom edge
+      if (viewBottom > WORLD_H) {
+        const botExtraH = viewBottom - WORLD_H + 1;
+        const srcBotH = Math.min(48, Math.max(8, Math.round(botExtraH * 2)));
+        const srcBotY = Math.max(0, biomeImg.naturalHeight - srcBotH);
+        ctx.save();
+        ctx.translate(0, WORLD_H + botExtraH);
+        ctx.scale(1, -1);
+        ctx.drawImage(biomeImg, 120, srcBotY, 232, srcBotH, artLeft, 0, leftW, botExtraH + 0.6);
+        ctx.drawImage(biomeImg, 668, srcBotY, 232, srcBotH, ROAD_RIGHT - 0.6, 0, rightW, botExtraH + 0.6);
+        ctx.drawImage(biomeImg, 352, srcBotY, 316, srcBotH, ROAD_LEFT, 0, roadW, botExtraH + 0.6);
+        ctx.restore();
+      }
 
       if (viewLeft < artLeft || viewRight > artRight) {
         ctx.fillStyle = '#0e1116';
-        ctx.fillRect(artLeft - 1.5, artTop - 2, 2.5, drawH + 4);
-        ctx.fillRect(artRight - 1, artTop - 2, 2.5, drawH + 4);
+        ctx.fillRect(artLeft - 1.5, viewTop - 2, 2.5, viewBottom - viewTop + 4);
+        ctx.fillRect(artRight - 1, viewTop - 2, 2.5, viewBottom - viewTop + 4);
       }
       ctx.imageSmoothingEnabled = prevSmooth;
       if (prevQual) ctx.imageSmoothingQuality = prevQual;

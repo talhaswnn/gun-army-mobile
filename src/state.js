@@ -209,6 +209,7 @@ export function createDefaultState() {
     showDamageNumbers: true,
     compactDamageNumbers: false,
     screenShakeEnabled: true,
+    weaponFireShakeEnabled: true,
     lowFxMode: false,
     theme: 'arcade',
     commanderSkin: 'default',
@@ -522,6 +523,9 @@ export function loadState() {
       screenShakeEnabled: typeof parsed.screenShakeEnabled === 'boolean'
         ? parsed.screenShakeEnabled
         : base.screenShakeEnabled,
+      weaponFireShakeEnabled: typeof parsed.weaponFireShakeEnabled === 'boolean'
+        ? parsed.weaponFireShakeEnabled
+        : base.weaponFireShakeEnabled,
       lowFxMode: typeof parsed.lowFxMode === 'boolean'
         ? parsed.lowFxMode
         : base.lowFxMode,
