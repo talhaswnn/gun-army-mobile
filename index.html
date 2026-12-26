@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Gun Army</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=143" />
+  <link rel="stylesheet" href="./styles.css?v=155" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -116,6 +116,40 @@
           </span>
           <span id="hud-next-boss" class="region-next-boss">Bölge Lordu: D.10</span>
         </div>
+        <div id="bench-wave-side" class="bench-side hud-wave-bar is-ready">
+          <div class="side-top">
+            <span id="wave-side-header" class="side-label">DALGA 1</span>
+          </div>
+          <button id="btn-start-wave" class="wave-console-btn is-ready" type="button" aria-label="Dalgayı Başlat">
+            <span class="wave-radar-bg" aria-hidden="true">
+              <span class="radar-ring r1"></span>
+              <span class="radar-ring r2"></span>
+              <span class="radar-cross"></span>
+              <span class="radar-sweep"></span>
+              <span class="radar-blip b1"></span>
+              <span class="radar-blip b2"></span>
+            </span>
+            <span class="wave-console-rivets" aria-hidden="true"></span>
+            <span class="wave-console-content">
+              <span class="wave-status-row">
+                <span class="wave-led" aria-hidden="true"></span>
+                <span id="wave-btn-kicker" class="wave-kicker">DALGA 1</span>
+              </span>
+              <span id="wave-btn-main" class="wave-main-label">BAŞLAT</span>
+              <span id="wave-btn-sub" class="wave-sub-label"></span>
+            </span>
+            <span class="wave-console-prog" aria-hidden="true">
+              <span id="wave-btn-prog-fill" class="wave-console-prog-fill" style="width: 0%"></span>
+            </span>
+          </button>
+          <label id="lbl-auto-wave" class="auto-switch-pill is-on" for="chk-auto-wave">
+            <input id="chk-auto-wave" class="sr-only-input" type="checkbox" checked />
+            <span class="auto-switch-text">OTO DALGA</span>
+            <span class="auto-switch-track" aria-hidden="true">
+              <span class="auto-switch-thumb"></span>
+            </span>
+          </label>
+        </div>
         <div class="progress-track">
           <div id="hud-wave-fill" class="progress-fill base-fill" style="width: 0%"></div>
         </div>
@@ -189,190 +223,40 @@
       <div id="toast-container" class="toast-container" aria-live="polite"></div>
     </main>
 
-    <!-- Lower-Middle: Exact Reference Command Bench -->
+    <!-- Lower-Middle: Open 2.5D Procedural Canvas2D Wooden Workbench + Riveted Steel Apron -->
     <section class="crate-station" aria-label="Ana Kasa Tezgahı">
-      <div id="bench-default" class="bench-grid">
-        <button id="btn-open-crate-level" class="crate-lv-module" type="button" aria-label="Cephane Seviyesi ve Yükseltme">
-          <div class="crate-lv-top">
-            <span class="crate-lv-kicker">CEPHANE</span>
+      <canvas id="bench-art-canvas" class="bench-art-canvas" aria-hidden="true"></canvas>
+      <div id="bench-default" class="bench-grid bench-wood-grid">
+        <button id="btn-open-crate-level" class="crate-lv-module bench-prop-btn bench-prop-armory" type="button" aria-label="Cephane Seviyesi ve Yükseltme">
+          <div class="bench-prop-deck">
+            <div id="bench-armory-stage" class="armory-stage" aria-hidden="true"></div>
+            <div id="crate-timer-bar" class="crate-timer-bar hidden">
+              <div id="crate-timer-fill" class="crate-timer-fill" style="width: 0%"></div>
+            </div>
           </div>
-          <div id="bench-armory-stage" class="armory-stage" aria-hidden="true">
-            <!-- Arcade (#1) Detailed Bevelled Olive-Khaki Metal Ammo Box with Brass Bullet -->
-            <svg class="armory-svg ico-arcade" viewBox="0 0 84 68" fill="none">
-              <defs>
-                <linearGradient id="arcadeAmmoBody" x1="0" y1="29" x2="0" y2="60" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#8b8c6b" />
-                  <stop offset="35%" stop-color="#9e9f7d" />
-                  <stop offset="100%" stop-color="#888967" />
-                </linearGradient>
-                <linearGradient id="arcadeBulletBrass" x1="0" y1="40.5" x2="0" y2="51.5" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#eee58d" />
-                  <stop offset="38%" stop-color="#b8b055" />
-                  <stop offset="78%" stop-color="#857f39" />
-                  <stop offset="100%" stop-color="#615d27" />
-                </linearGradient>
-              </defs>
-              <!-- Soft ground shadow on tan card -->
-              <ellipse cx="42" cy="61.5" rx="30" ry="3.8" fill="rgba(70,48,20,0.24)" />
-              <!-- Lower ammo box body -->
-              <rect x="13" y="29" width="58" height="31" rx="4.5" fill="url(#arcadeAmmoBody)" stroke="#14171c" stroke-width="2.8" />
-              <!-- Drop shadow cast by overhanging lid -->
-              <rect x="14.5" y="30.5" width="55" height="4.2" fill="rgba(32,34,20,0.26)" />
-              <!-- Recessed front emblem plate with 4 corner rivets -->
-              <rect x="19.5" y="36" width="45" height="19.5" rx="1.6" fill="#8b8d6c" stroke="#5b5e45" stroke-width="1.35" />
-              <rect x="20.3" y="36.7" width="43.4" height="2" fill="rgba(30,32,18,0.16)" />
-              <circle cx="22.4" cy="39" r="1.05" fill="#4f523c" />
-              <circle cx="61.6" cy="39" r="1.05" fill="#4f523c" />
-              <circle cx="22.4" cy="52.6" r="1.05" fill="#4f523c" />
-              <circle cx="61.6" cy="52.6" r="1.05" fill="#4f523c" />
-              <!-- Shaded metallic brass bullet cartridge -->
-              <rect x="28.2" y="40.4" width="3.4" height="11.2" rx="1.2" fill="url(#arcadeBulletBrass)" stroke="#242317" stroke-width="1.45" />
-              <path d="M31.6 41.2 H48.6 C53.1 41.2 57.4 43.1 57.4 46 C57.4 48.9 53.1 50.8 48.6 50.8 H31.6 Z" fill="url(#arcadeBulletBrass)" stroke="#242317" stroke-width="1.45" stroke-linejoin="round" />
-              <path d="M48.4 41.9 C52.5 41.9 56.3 43.5 56.3 46 C56.3 48.5 52.5 50.1 48.4 50.1 Z" fill="rgba(68,58,18,0.22)" />
-              <line x1="48.2" y1="41.6" x2="48.2" y2="50.4" stroke="rgba(45,42,18,0.45)" stroke-width="1.1" />
-              <path d="M33.2 43.1 H48.2 C50.8 43.1 52.9 43.7 54.2 44.5" stroke="rgba(255,253,218,0.72)" stroke-width="1.45" stroke-linecap="round" />
-              <!-- Overhanging bevelled lid -->
-              <rect x="10.5" y="13.5" width="63" height="17.5" rx="4.2" fill="#828262" stroke="#14171c" stroke-width="2.8" />
-              <rect x="12" y="14.9" width="60" height="9.8" rx="2.8" fill="#b7b38d" />
-              <rect x="12" y="23.5" width="60" height="2" fill="#dad7b8" />
-              <rect x="12" y="25.5" width="60" height="4.1" rx="1.2" fill="#7c7d5e" />
-              <circle cx="17.5" cy="21.5" r="1.25" fill="#4f513b" />
-              <circle cx="66.5" cy="21.5" r="1.25" fill="#4f513b" />
-              <!-- Raised steel loop handle with mounting feet -->
-              <path d="M27.8 18.8 V15.5 H30.4 V9.3 C30.4 6.9 32 5.4 34.6 5.4 H49.4 C52 5.4 53.6 6.9 53.6 9.3 V15.5 H56.2 V18.8 H49.2 V11.2 H34.8 V18.8 Z" fill="#9ea3a0" stroke="#14171c" stroke-width="2.6" stroke-linejoin="round" />
-              <line x1="34.2" y1="7.5" x2="49.8" y2="7.5" stroke="#cdd2cf" stroke-width="1.4" stroke-linecap="round" />
-              <line x1="29.4" y1="17.2" x2="33.4" y2="17.2" stroke="#6f7471" stroke-width="1.2" />
-              <line x1="50.6" y1="17.2" x2="54.6" y2="17.2" stroke="#6f7471" stroke-width="1.2" />
-            </svg>
+          <div class="bench-apron-slot">
+            <div id="crate-lv-status" class="crate-lv-pill">Sv. 1</div>
           </div>
-          <div id="crate-timer-bar" class="crate-timer-bar hidden">
-            <div id="crate-timer-fill" class="crate-timer-fill" style="width: 0%"></div>
-          </div>
-          <div id="crate-lv-status" class="crate-lv-pill">Sv. 1</div>
         </button>
 
-        <div class="bench-center">
-          <div class="center-top crate-mode-bar">
-            <button id="btn-crate-auto" class="crate-mode-pill auto-pill is-unified" type="button" aria-pressed="false" aria-label="Oto-Kasa">
-              <span id="crate-auto-icon" class="auto-lock-icon hidden" aria-hidden="true"></span>
-              <span id="crate-auto-dot" class="auto-stop-dot" aria-hidden="true"></span>
-              <span id="crate-auto-label" class="auto-pill-label">OTO</span>
-              <span id="crate-auto-badge" class="auto-tier-badge">Sv.3</span>
-            </button>
+        <button id="btn-main-crate" class="big-crate-btn bench-prop-btn bench-prop-hero" type="button" aria-label="Silah Sandığı Aç">
+          <div class="bench-prop-deck">
+            <div id="main-chest-stage" class="main-chest-stage" aria-hidden="true"></div>
           </div>
-          <button id="btn-main-crate" class="big-crate-btn" type="button" aria-label="Silah Sandığı Aç">
-            <!-- Arcade (#1) Detailed Protruding-Post Wooden Plank Crate SVG with Hinged Lid + Comic POP -->
-            <svg class="crate-art-svg ico-arcade" viewBox="0 0 184 80" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="arcadeCratePlank" x1="0" y1="5" x2="0" y2="77" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#c37f44" />
-                  <stop offset="45%" stop-color="#b46f38" />
-                  <stop offset="86%" stop-color="#9e5d2c" />
-                  <stop offset="100%" stop-color="#7c441c" />
-                </linearGradient>
-                <linearGradient id="arcadeCratePost" x1="0" y1="2" x2="0" y2="78" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#cc874b" />
-                  <stop offset="55%" stop-color="#b36e36" />
-                  <stop offset="100%" stop-color="#8b4d21" />
-                </linearGradient>
-              </defs>
-              <!-- 1. Open glowing chest cavity (revealed cleanly behind the lifted wooden lid) -->
-              <g class="crate-svg-cavity">
-                <path d="M16 14 L168 14 L174 26 L10 26 Z" fill="#2c1608" stroke="#14171c" stroke-width="2.4" stroke-linejoin="round" />
-                <ellipse cx="92" cy="20" rx="66" ry="7.5" fill="var(--open-rarity-color, #fbbf24)" opacity="0.88" />
-                <ellipse cx="92" cy="20" rx="42" ry="4" fill="#fffbeb" opacity="0.82" />
-              </g>
-              <!-- 2. Lower wooden crate body (always visible; becomes the open base when lid lifts) -->
-              <g class="crate-svg-body">
-                <rect x="19" y="20.5" width="146" height="56.5" rx="2" fill="url(#arcadeCratePlank)" stroke="#14171c" stroke-width="2.6" />
-                <rect x="21" y="70.5" width="142" height="5" fill="rgba(68,34,12,0.34)" />
-                <line x1="20" y1="22.3" x2="164" y2="22.3" stroke="rgba(255,214,158,0.28)" stroke-width="1.1" />
-                <line x1="20" y1="58.5" x2="164" y2="58.5" stroke="#5b3013" stroke-width="2.2" />
-                <line x1="20" y1="60.3" x2="164" y2="60.3" stroke="rgba(255,214,158,0.24)" stroke-width="1.1" />
-                <path d="M34 31 H74 M118 33 H154 M26 48 H64 M112 49.5 H150 M42 66.5 H108" stroke="#7d451c" stroke-width="1.15" stroke-linecap="round" opacity="0.45" />
-                <rect x="21.5" y="22" width="4.5" height="53.5" fill="rgba(48,24,8,0.22)" />
-                <rect x="158" y="22" width="4.5" height="53.5" fill="rgba(48,24,8,0.22)" />
-                <!-- Lower side post sections -->
-                <rect x="2" y="20.5" width="19.5" height="57.5" rx="3.5" fill="url(#arcadeCratePost)" stroke="#14171c" stroke-width="2.6" />
-                <rect x="162.5" y="20.5" width="19.5" height="57.5" rx="3.5" fill="url(#arcadeCratePost)" stroke="#14171c" stroke-width="2.6" />
-                <circle cx="11.8" cy="66.5" r="3.4" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="11.8" cy="66.2" r="1.7" fill="#a86835" />
-                <circle cx="172.2" cy="66.5" r="3.4" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="172.2" cy="66.2" r="1.7" fill="#a86835" />
-              </g>
-              <!-- 3. Closed seamless full crate overlay (100% reference-identical when idle; hides cleanly on .crate-opened) -->
-              <g class="crate-svg-closed">
-                <rect x="19" y="5.5" width="146" height="71.5" rx="2" fill="url(#arcadeCratePlank)" stroke="#14171c" stroke-width="2.6" />
-                <rect x="21" y="7" width="142" height="2.4" fill="rgba(255,222,172,0.28)" />
-                <rect x="21" y="70.5" width="142" height="5" fill="rgba(68,34,12,0.34)" />
-                <line x1="20" y1="20.5" x2="164" y2="20.5" stroke="#5b3013" stroke-width="2.2" />
-                <line x1="20" y1="22.3" x2="164" y2="22.3" stroke="rgba(255,214,158,0.28)" stroke-width="1.1" />
-                <line x1="20" y1="58.5" x2="164" y2="58.5" stroke="#5b3013" stroke-width="2.2" />
-                <line x1="20" y1="60.3" x2="164" y2="60.3" stroke="rgba(255,214,158,0.24)" stroke-width="1.1" />
-                <path d="M28 13.5 H66 M106 14 H148 M34 31 H74 M118 33 H154 M26 48 H64 M112 49.5 H150 M42 66.5 H108" stroke="#7d451c" stroke-width="1.15" stroke-linecap="round" opacity="0.45" />
-                <rect x="21.5" y="7" width="4.5" height="68.5" fill="rgba(48,24,8,0.22)" />
-                <rect x="158" y="7" width="4.5" height="68.5" fill="rgba(48,24,8,0.22)" />
-                <rect x="2" y="2" width="19.5" height="76" rx="4" fill="url(#arcadeCratePost)" stroke="#14171c" stroke-width="2.6" />
-                <rect x="4" y="4" width="15.5" height="2.4" rx="1" fill="rgba(255,226,180,0.34)" />
-                <rect x="162.5" y="2" width="19.5" height="76" rx="4" fill="url(#arcadeCratePost)" stroke="#14171c" stroke-width="2.6" />
-                <rect x="164.5" y="4" width="15.5" height="2.4" rx="1" fill="rgba(255,226,180,0.34)" />
-                <circle cx="11.8" cy="13.5" r="3.4" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="11.8" cy="13.2" r="1.7" fill="#a86835" />
-                <circle cx="11.8" cy="66.5" r="3.4" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="11.8" cy="66.2" r="1.7" fill="#a86835" />
-                <circle cx="172.2" cy="13.5" r="3.4" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="172.2" cy="13.2" r="1.7" fill="#a86835" />
-                <circle cx="172.2" cy="66.5" r="3.4" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="172.2" cy="66.2" r="1.7" fill="#a86835" />
-              </g>
-              <!-- 4. Glowing anticipation pressure cracks during shake -->
-              <g class="crate-svg-cracks">
-                <line x1="22" y1="20.5" x2="162" y2="20.5" stroke="var(--open-rarity-color, #fde047)" stroke-width="3.2" stroke-linecap="round" />
-                <line x1="26" y1="58.5" x2="158" y2="58.5" stroke="var(--open-rarity-color, #fde047)" stroke-width="2" stroke-linecap="round" opacity="0.65" />
-              </g>
-              <!-- 5. Hinged wooden top lid (flings open & tilts back on .crate-opened!) -->
-              <g class="crate-svg-lid-open">
-                <!-- Underside dark wooden lid thickness -->
-                <rect x="6" y="17" width="172" height="5.5" rx="2" fill="#6b3917" stroke="#14171c" stroke-width="2.2" />
-                <!-- Main top wooden plank + corner end-caps -->
-                <rect x="19" y="4.5" width="146" height="16" rx="2" fill="#c68247" stroke="#14171c" stroke-width="2.6" />
-                <rect x="21" y="6.2" width="142" height="2.6" fill="rgba(255,228,182,0.36)" />
-                <path d="M28 12.5 H68 M104 13 H148" stroke="#7d451c" stroke-width="1.2" stroke-linecap="round" opacity="0.45" />
-                <rect x="2" y="1.5" width="19.5" height="20" rx="3.5" fill="url(#arcadeCratePost)" stroke="#14171c" stroke-width="2.6" />
-                <rect x="162.5" y="1.5" width="19.5" height="20" rx="3.5" fill="url(#arcadeCratePost)" stroke="#14171c" stroke-width="2.6" />
-                <circle cx="11.8" cy="11.5" r="3.2" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="11.8" cy="11.2" r="1.6" fill="#a86835" />
-                <circle cx="172.2" cy="11.5" r="3.2" fill="#6b3d1c" stroke="#3c1f0c" stroke-width="1.1" />
-                <circle cx="172.2" cy="11.2" r="1.6" fill="#a86835" />
-              </g>
-            </svg>
-            <div id="gun-case-stage" class="gun-case-stage" aria-hidden="true">
-              <div id="case-light-beam" class="case-light-beam"></div>
-              <div id="case-comic-burst" class="case-comic-burst">
-                <span class="comic-special-aura"></span>
-                <span class="comic-shock-ring"></span>
-              </div>
-              <div id="case-sparks" class="case-sparks"></div>
-              <div class="case-reveal-wrap">
-                <div class="comic-reveal-badge"></div>
-                <img id="case-reveal-gun" class="case-reveal-gun" src="" alt="" />
-                <span id="case-reveal-tag" class="case-reveal-tag"></span>
-              </div>
-              <div class="gun-case-3d">
-                <div class="case-interior"></div>
-                <div class="case-lid">
-                  <div class="lid-wood-grain"></div>
-                  <div class="lid-bracket left"></div>
-                  <div class="lid-bracket right"></div>
-                </div>
-                <div class="case-base">
-                  <div class="base-wood-grain"></div>
-                  <div class="case-latch">
-                    <span class="latch-pin"></span>
-                  </div>
-                </div>
-              </div>
+          <div id="gun-case-stage" class="gun-case-stage" aria-hidden="true">
+            <div id="case-light-beam" class="case-light-beam"></div>
+            <div id="case-comic-burst" class="case-comic-burst">
+              <span class="comic-special-aura"></span>
+              <span class="comic-shock-ring"></span>
             </div>
+            <div id="case-sparks" class="case-sparks"></div>
+            <div class="case-reveal-wrap">
+              <div class="comic-reveal-badge"></div>
+              <img id="case-reveal-gun" class="case-reveal-gun" src="" alt="" />
+              <span id="case-reveal-tag" class="case-reveal-tag"></span>
+            </div>
+          </div>
+          <div class="bench-apron-slot">
             <div class="crate-btn-footer">
               <span id="main-crate-icon" class="crate-icon" aria-hidden="true">
                 <svg class="crate-bone-svg" viewBox="0 0 28 28" fill="none">
@@ -382,43 +266,22 @@
               </span>
               <span id="main-crate-count" class="crate-count">0</span>
             </div>
-          </button>
-        </div>
-
-        <div id="bench-wave-side" class="bench-side is-ready">
-          <div class="side-top">
-            <span id="wave-side-header" class="side-label">DALGA 1</span>
           </div>
-          <button id="btn-start-wave" class="wave-console-btn is-ready" type="button" aria-label="Dalgayı Başlat">
-            <span class="wave-radar-bg" aria-hidden="true">
-              <span class="radar-ring r1"></span>
-              <span class="radar-ring r2"></span>
-              <span class="radar-cross"></span>
-              <span class="radar-sweep"></span>
-              <span class="radar-blip b1"></span>
-              <span class="radar-blip b2"></span>
+        </button>
+
+        <button id="btn-crate-auto" class="bench-prop-btn bench-prop-auto crate-mode-pill auto-pill is-unified" type="button" aria-pressed="false" aria-label="Oto-Kasa">
+          <span class="bench-prop-deck">
+            <span id="bench-auto-stage" class="auto-console-stage" aria-hidden="true"></span>
+          </span>
+          <span class="bench-apron-slot">
+            <span class="auto-bay-footer">
+              <span id="crate-auto-icon" class="auto-lock-icon hidden" aria-hidden="true"></span>
+              <span id="crate-auto-dot" class="auto-stop-dot" aria-hidden="true"></span>
+              <span id="crate-auto-label" class="auto-pill-label">OTO</span>
+              <span id="crate-auto-badge" class="auto-tier-badge">Sv.3</span>
             </span>
-            <span class="wave-console-rivets" aria-hidden="true"></span>
-            <span class="wave-console-content">
-              <span class="wave-status-row">
-                <span class="wave-led" aria-hidden="true"></span>
-                <span id="wave-btn-kicker" class="wave-kicker">DALGA 1</span>
-              </span>
-              <span id="wave-btn-main" class="wave-main-label">BAŞLAT</span>
-              <span id="wave-btn-sub" class="wave-sub-label"></span>
-            </span>
-            <span class="wave-console-prog" aria-hidden="true">
-              <span id="wave-btn-prog-fill" class="wave-console-prog-fill" style="width: 0%"></span>
-            </span>
-          </button>
-          <label id="lbl-auto-wave" class="auto-switch-pill is-on" for="chk-auto-wave">
-            <input id="chk-auto-wave" class="sr-only-input" type="checkbox" checked />
-            <span class="auto-switch-text">OTO DALGA</span>
-            <span class="auto-switch-track" aria-hidden="true">
-              <span class="auto-switch-thumb"></span>
-            </span>
-          </label>
-        </div>
+          </span>
+        </button>
       </div>
 
       <div id="roll-compare-card" class="roll-compare-card hidden" aria-live="polite">
@@ -936,11 +799,7 @@
     <section id="modal-combat-stats" class="sheet-modal stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-combat-stats">
       <div class="sheet-header">
         <div class="sheet-title-wrap">
-          <svg class="header-arcade-svg ico-arcade" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-            <rect x="3.5" y="14" width="5" height="8" rx="1.6" fill="#60a5fa" stroke="#0d0f14" stroke-width="2.1" />
-            <rect x="10.5" y="9" width="5" height="13" rx="1.6" fill="#fde047" stroke="#0d0f14" stroke-width="2.1" />
-            <rect x="17.5" y="4.5" width="5" height="17.5" rx="1.6" fill="#ef4444" stroke="#0d0f14" stroke-width="2.1" />
-          </svg>
+          <img class="header-arcade-img" src="./assets/ui/icon_stats.png?v=1" alt="" aria-hidden="true" draggable="false" />
           <h2 id="title-combat-stats">Hasar &amp; Güç Raporu</h2>
         </div>
         <div class="sheet-header-right">
@@ -986,14 +845,7 @@
     <section id="modal-bestiary" class="sheet-modal bestiary-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-bestiary">
       <div class="sheet-header">
         <div class="sheet-title-wrap">
-          <svg class="header-arcade-svg ico-arcade" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect x="4" y="3.5" width="20" height="21" rx="3.2" fill="#5e9f43" stroke="#0d0f14" stroke-width="3.2" paint-order="stroke fill" />
-            <path d="M8.8 3.5v21" stroke="#0d0f14" stroke-width="2.2" />
-            <circle cx="16.4" cy="12" r="4.6" fill="#a8e267" stroke="#0d0f14" stroke-width="1.9" />
-            <circle cx="14.9" cy="11.5" r="1.0" fill="#0d0f14" />
-            <circle cx="17.9" cy="11.5" r="1.0" fill="#0d0f14" />
-            <path d="M12.5 19.6h8" stroke="#f7f3e6" stroke-width="2" stroke-linecap="round" />
-          </svg>
+          <img class="header-arcade-img" src="./assets/ui/icon_bestiary.png?v=1" alt="" aria-hidden="true" draggable="false" />
           <h2 id="title-bestiary">Zombi Kataloğu</h2>
         </div>
         <div class="header-actions">
@@ -1124,13 +976,7 @@
     <section id="modal-formation" class="sheet-modal formation-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-formation">
       <div class="sheet-header">
         <div class="sheet-title-wrap">
-          <svg class="header-arcade-svg ico-arcade" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-            <rect x="6" y="6" width="15" height="15" rx="3.2" fill="#f7c844" stroke="#0d0f14" stroke-width="3.2" />
-            <rect x="27" y="6" width="15" height="15" rx="3.2" fill="#67e8f9" stroke="#0d0f14" stroke-width="3.2" />
-            <rect x="6" y="27" width="15" height="15" rx="3.2" fill="#67e8f9" stroke="#0d0f14" stroke-width="3.2" />
-            <rect x="27" y="27" width="15" height="15" rx="3.2" fill="#4ade80" stroke="#0d0f14" stroke-width="3.2" />
-            <path d="M21 13.5h6M34.5 21v6M21 34.5h6M13.5 21v6" stroke="#0d0f14" stroke-width="2.6" />
-          </svg>
+          <img class="header-arcade-img" src="./assets/ui/icon_formation.png?v=1" alt="" aria-hidden="true" draggable="false" />
           <h2 id="title-formation">Dizilim &amp; Taktik</h2>
         </div>
         <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
@@ -1210,6 +1056,6 @@
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=163"></script>
+  <script type="module" src="./src/main.js?v=172"></script>
 </body>
 </html>

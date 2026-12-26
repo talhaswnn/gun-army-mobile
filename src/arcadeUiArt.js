@@ -723,6 +723,34 @@ const CRATE_EVO_PALETTES = {
   },
 };
 
+const READY_CRATE_PNG_TIERS = new Set();
+
+function buildCrateStarPolygonPoints(cx, cy, outerR, innerR) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = (-Math.PI / 2) + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? outerR : innerR;
+    pts.push(`${(cx + Math.cos(angle) * r).toFixed(2)},${(cy + Math.sin(angle) * r).toFixed(2)}`);
+  }
+  return pts.join(' ');
+}
+
+function buildCrateProgressStarsSvg(sub, uid) {
+  const count = Math.max(0, Math.min(4, Math.floor(sub || 0)));
+  if (count <= 0) return '';
+  const layouts = {
+    1: [[0, 0, 7.6]],
+    2: [[-7.2, 0, 6.2], [7.2, 0, 6.2]],
+    3: [[-10.2, 1.0, 5.4], [0, -1.6, 6.0], [10.2, 1.0, 5.4]],
+    4: [[-12.6, 1.2, 4.8], [-4.2, -1.2, 5.2], [4.2, -1.2, 5.2], [12.6, 1.2, 4.8]],
+  };
+  const stars = (layouts[count] || layouts[4]).map(([cx, cy, r]) => `
+    <polygon points="${buildCrateStarPolygonPoints(cx, cy, r, r * 0.44)}" fill="url(#${uid}_star)" stroke="#0d0f14" stroke-width="1.9" stroke-linejoin="round" />
+    <circle cx="${(cx - r * 0.14).toFixed(2)}" cy="${(cy - r * 0.18).toFixed(2)}" r="${Math.max(0.8, r * 0.14).toFixed(2)}" fill="#fffce0" opacity="0.85" />
+  `).join('');
+  return `<g transform="translate(56, 56)">${stars}</g>`;
+}
+
 /** Build a crisp 3/4 isometric Arcade Vektör crate SVG scaled across all 7 tiers & sub-levels (Lv 1–20). */
 export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg') {
   const lv = Math.max(1, Math.min(20, Math.floor(level || 1)));
@@ -730,6 +758,31 @@ export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg')
   const sub = lv - tier.min;
   const p = CRATE_EVO_PALETTES[tier.id] || CRATE_EVO_PALETTES[1];
   const uid = `ce${++_svgUid}`;
+
+  if (READY_CRATE_PNG_TIERS.has(tier.id)) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 112 90');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('class', className);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `
+      <defs>
+        <radialGradient id="${uid}_aura" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="${p.aura}" />
+          <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+        </radialGradient>
+        <linearGradient id="${uid}_star" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fff7b2" />
+          <stop offset="52%" stop-color="#f7be2e" />
+          <stop offset="100%" stop-color="#c47608" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="56" cy="79" rx="40" ry="5.5" fill="rgba(0,0,0,0.36)" />
+      <image href="./assets/ui/crate_tier_${tier.id}.png?v=2" x="6" y="4" width="100" height="82" preserveAspectRatio="xMidYMid meet" />
+      ${buildCrateProgressStarsSvg(sub, uid)}
+    `;
+    return svg;
+  }
 
   const auraSvg = `
     <ellipse cx="56" cy="79" rx="${33 + tier.id * 1.3}" ry="6" fill="rgba(0,0,0,0.40)" />
@@ -935,6 +988,202 @@ export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg')
     ${lidSvg}
     ${lockSvg}
     ${sparklesSvg}
+  `;
+  return svg;
+}
+
+/** Build a procedural Arcade Vektör armored munitions chest SVG for the hero dock bay. */
+export function createArcadeMainChestSvg(className = 'crate-art-svg main-chest-svg') {
+  const uid = `mc${++_svgUid}`;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 132 82');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="${uid}_body" x1="0" y1="30" x2="0" y2="74" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#5d6b42" />
+        <stop offset="56%" stop-color="#434f2e" />
+        <stop offset="100%" stop-color="#2c351e" />
+      </linearGradient>
+      <linearGradient id="${uid}_lidTop" x1="0" y1="14" x2="0" y2="33" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#7c8e58" />
+        <stop offset="100%" stop-color="#56663b" />
+      </linearGradient>
+      <linearGradient id="${uid}_lidFront" x1="0" y1="28" x2="0" y2="41" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#617044" />
+        <stop offset="100%" stop-color="#3a4528" />
+      </linearGradient>
+      <linearGradient id="${uid}_steel" x1="0" y1="14" x2="0" y2="74" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#64748b" />
+        <stop offset="50%" stop-color="#3f4a5c" />
+        <stop offset="100%" stop-color="#252d3b" />
+      </linearGradient>
+      <linearGradient id="${uid}_brass" x1="0" y1="26" x2="0" y2="62" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#ffe77a" />
+        <stop offset="52%" stop-color="#f2b224" />
+        <stop offset="100%" stop-color="#b96d0a" />
+      </linearGradient>
+      <radialGradient id="${uid}_cavity" cx="50%" cy="62%" r="58%">
+        <stop offset="0%" stop-color="#fffce0" />
+        <stop offset="48%" stop-color="var(--open-rarity-color, #fde047)" />
+        <stop offset="100%" stop-color="#1b1408" />
+      </radialGradient>
+    </defs>
+
+    <!-- Two-layer grounded contact shadow (soft cast + tight AO core) -->
+    <ellipse cx="66" cy="75.5" rx="55" ry="5.5" fill="rgba(7, 9, 14, 0.44)" />
+    <ellipse cx="66" cy="73.2" rx="48" ry="3.2" fill="rgba(7, 9, 14, 0.80)" />
+
+    <!-- Open lid (hidden until .crate-opened) -->
+    <g class="crate-svg-lid-open">
+      <path d="M51 11V6.5C51 4.2 52.8 2.5 55.2 2.5H76.8C79.2 2.5 81 4.2 81 6.5V11" stroke="#0d0f14" stroke-width="5.2" stroke-linecap="round" />
+      <path d="M51 11V6.5C51 4.2 52.8 2.5 55.2 2.5H76.8C79.2 2.5 81 4.2 81 6.5V11" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" />
+      <polygon points="21,10 111,10 117,33 15,33" fill="#2c241b" stroke="#0d0f14" stroke-width="3.2" stroke-linejoin="round" />
+      <polygon points="25,14 107,14 111,30 21,30" fill="#181e28" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round" />
+      <rect x="33" y="10" width="9" height="23" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.2" />
+      <rect x="90" y="10" width="9" height="23" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.2" />
+      <rect x="19" y="10" width="12" height="9" rx="1.5" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2" />
+      <rect x="101" y="10" width="12" height="9" rx="1.5" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2" />
+      <path d="M27 14H105" stroke="rgba(255,255,255,0.16)" stroke-width="1.4" stroke-linecap="round" />
+    </g>
+
+    <!-- Glowing vault interior (shown on .crate-opened) -->
+    <g class="crate-svg-cavity">
+      <polygon points="16,35 23,26 109,26 116,35" fill="#181c24" stroke="#0d0f14" stroke-width="3" stroke-linejoin="round" />
+      <polygon points="21,35 27,29 105,29 111,35" fill="url(#${uid}_cavity)" stroke="#0d0f14" stroke-width="1.6" />
+      <path d="M27 31H105" stroke="#fffbe0" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+    </g>
+
+    <!-- Lower armored chest body -->
+    <g class="crate-svg-body">
+      <rect x="16" y="34" width="100" height="39" rx="4.5" fill="url(#${uid}_body)" stroke="#0d0f14" stroke-width="3.2" stroke-linejoin="round" />
+      <!-- Subtle plank & armor panel seams -->
+      <line x1="18" y1="47.5" x2="114" y2="47.5" stroke="rgba(13,15,20,0.42)" stroke-width="1.8" />
+      <line x1="18" y1="60.5" x2="114" y2="60.5" stroke="rgba(13,15,20,0.34)" stroke-width="1.6" />
+      <line x1="18" y1="36.2" x2="114" y2="36.2" stroke="rgba(255,255,255,0.14)" stroke-width="1.5" />
+      <!-- Vertical steel reinforcing straps -->
+      <rect x="31" y="34" width="11" height="39" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.4" />
+      <rect x="90" y="34" width="11" height="39" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.4" />
+      <!-- Brass corner brackets -->
+      <path d="M16 61H24V73H19C17.3 73 16 71.7 16 70Z" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2.3" stroke-linejoin="round" />
+      <path d="M116 61H108V73H113C114.7 73 116 71.7 116 70Z" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2.3" stroke-linejoin="round" />
+      <path d="M16 34H24V44H16Z" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M116 34H108V44H116Z" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
+      <!-- Center tactical stencil emblem -->
+      <rect x="55" y="45" width="22" height="17" rx="3" fill="#252e3c" stroke="#0d0f14" stroke-width="2.2" />
+      <polygon points="66,48.3 68.1,52.4 72.5,53 69.2,56.1 70,60.3 66,58.2 62,60.3 62.8,56.1 59.5,53 63.9,52.4" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="1.3" stroke-linejoin="round" />
+      <!-- Twin front brass latches -->
+      <rect x="30" y="37" width="13" height="15" rx="2.4" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2.4" />
+      <circle cx="36.5" cy="43.5" r="2.1" fill="#181c24" />
+      <rect x="35.6" y="44.2" width="1.8" height="4.2" rx="0.6" fill="#181c24" />
+      <rect x="89" y="37" width="13" height="15" rx="2.4" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2.4" />
+      <circle cx="95.5" cy="43.5" r="2.1" fill="#181c24" />
+      <rect x="94.6" y="44.2" width="1.8" height="4.2" rx="0.6" fill="#181c24" />
+      <!-- Lower strap rivets -->
+      <circle cx="36.5" cy="67" r="1.7" fill="#cbd5e1" stroke="#0d0f14" stroke-width="1" />
+      <circle cx="95.5" cy="67" r="1.7" fill="#cbd5e1" stroke="#0d0f14" stroke-width="1" />
+      <circle cx="20" cy="67" r="1.4" fill="#fff7b2" stroke="#0d0f14" stroke-width="0.9" />
+      <circle cx="112" cy="67" r="1.4" fill="#fff7b2" stroke="#0d0f14" stroke-width="0.9" />
+    </g>
+
+    <!-- Closed lid (hidden on .crate-opened) -->
+    <g class="crate-svg-closed">
+      <g class="crate-svg-lid">
+        <!-- Top carry handle -->
+        <path d="M51 20V13.5C51 10.6 53.3 8.5 56 8.5H76C78.7 8.5 81 10.6 81 13.5V20" stroke="#0d0f14" stroke-width="6.2" stroke-linecap="round" />
+        <path d="M51 20V13.5C51 10.6 53.3 8.5 56 8.5H76C78.7 8.5 81 10.6 81 13.5V20" stroke="#64748b" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M55.5 8.5H76.5" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round" opacity="0.72" />
+        <rect x="46" y="17.5" width="9" height="6" rx="1.6" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2" />
+        <rect x="77" y="17.5" width="9" height="6" rx="1.6" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2" />
+        <!-- Lid top plane & vertical front fascia -->
+        <polygon points="14,31 24,16 108,16 118,31" fill="url(#${uid}_lidTop)" stroke="#0d0f14" stroke-width="3.2" stroke-linejoin="round" />
+        <line x1="25" y1="18.5" x2="107" y2="18.5" stroke="rgba(255,255,235,0.34)" stroke-width="1.8" stroke-linecap="round" />
+        <rect x="14" y="30" width="104" height="10.5" rx="2.5" fill="url(#${uid}_lidFront)" stroke="#0d0f14" stroke-width="3" stroke-linejoin="round" />
+        <line x1="16.5" y1="32.2" x2="115.5" y2="32.2" stroke="rgba(255,255,255,0.20)" stroke-width="1.3" />
+        <!-- Lid steel straps -->
+        <polygon points="33.5,16 42.5,16 42,31 31,31" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
+        <rect x="31" y="30" width="11" height="11" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.2" />
+        <polygon points="89.5,16 98.5,16 101,31 90,31" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
+        <rect x="90" y="30" width="11" height="11" fill="url(#${uid}_steel)" stroke="#0d0f14" stroke-width="2.2" />
+        <!-- Upper brass corner guards & clasp tongues -->
+        <polygon points="14,31 20,16 27,16 23,31" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round" />
+        <polygon points="118,31 112,16 105,16 109,31" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round" />
+        <rect x="30.5" y="35" width="12" height="9" rx="1.8" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2" />
+        <rect x="89.5" y="35" width="12" height="9" rx="1.8" fill="url(#${uid}_brass)" stroke="#0d0f14" stroke-width="2" />
+      </g>
+    </g>
+
+    <!-- Glowing rarity seam cracks (shown on .crate-shaking) -->
+    <g class="crate-svg-cracks">
+      <path d="M16 39.5L42 39.5L46 37L58 40L72 37.5L88 40L116 39.5" stroke="var(--open-rarity-color, #fde047)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M22 39.5H110" stroke="#fffce6" stroke-width="1.4" stroke-linecap="round" />
+    </g>
+
+    <!-- Comic spark chips bursting outward on .crate-opened -->
+    <g class="crate-svg-splinters">
+      <polygon class="splinter-chip c1" points="28,34 36,30 33,38" fill="#ffe26a" stroke="#0d0f14" stroke-width="1.5" stroke-linejoin="round" />
+      <polygon class="splinter-chip c2" points="104,34 96,30 99,38" fill="#ffe26a" stroke="#0d0f14" stroke-width="1.5" stroke-linejoin="round" />
+      <polygon class="splinter-chip c3" points="50,30 56,22 60,31" fill="var(--open-rarity-color, #fde047)" stroke="#0d0f14" stroke-width="1.5" stroke-linejoin="round" />
+      <polygon class="splinter-chip c4" points="82,30 76,22 72,31" fill="var(--open-rarity-color, #fde047)" stroke="#0d0f14" stroke-width="1.5" stroke-linejoin="round" />
+    </g>
+  `;
+  return svg;
+}
+
+/** Build a procedural Arcade Vektör tactical breaker/console SVG for the right OTO KASA bay. */
+export function createArcadeAutoConsoleSvg(className = 'auto-console-svg') {
+  const uid = `ac${++_svgUid}`;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 72 46');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="${uid}_housing" x1="0" y1="4" x2="0" y2="42" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#485366" />
+        <stop offset="100%" stop-color="#252d3b" />
+      </linearGradient>
+    </defs>
+
+    <!-- Contact shadow -->
+    <ellipse cx="36" cy="42.5" rx="28" ry="2.8" fill="rgba(7, 9, 14, 0.72)" />
+
+    <!-- Bolted tactical housing -->
+    <rect x="6" y="4" width="60" height="37" rx="6" fill="url(#${uid}_housing)" stroke="#0d0f14" stroke-width="3" />
+    <line x1="10" y1="6.8" x2="62" y2="6.8" stroke="rgba(255,255,255,0.18)" stroke-width="1.4" stroke-linecap="round" />
+    <circle cx="12" cy="10" r="1.7" fill="#94a3b8" stroke="#0d0f14" stroke-width="1.1" />
+    <circle cx="60" cy="10" r="1.7" fill="#94a3b8" stroke="#0d0f14" stroke-width="1.1" />
+    <circle cx="12" cy="35" r="1.7" fill="#94a3b8" stroke="#0d0f14" stroke-width="1.1" />
+    <circle cx="60" cy="35" r="1.7" fill="#94a3b8" stroke="#0d0f14" stroke-width="1.1" />
+
+    <!-- Status LED lens (top-center) -->
+    <rect x="27" y="9" width="18" height="6" rx="3" fill="#11161f" stroke="#0d0f14" stroke-width="1.8" />
+    <circle class="auto-svg-led" cx="36" cy="12" r="2.2" fill="var(--auto-stop-color, #a855f7)" />
+
+    <!-- Recessed mechanical switch track -->
+    <rect class="auto-svg-track" x="18" y="19" width="36" height="15" rx="4.5" fill="#121721" stroke="#0d0f14" stroke-width="2.4" />
+    <path d="M23 26.5H49" stroke="rgba(255,255,255,0.08)" stroke-width="2" stroke-linecap="round" />
+
+    <!-- Mechanical lever/rocker (animated via CSS transform) -->
+    <g class="auto-svg-lever">
+      <rect x="20" y="20.5" width="16" height="12" rx="3" fill="#7c8f4f" stroke="#0d0f14" stroke-width="2.1" />
+      <line x1="25" y1="23.5" x2="25" y2="29.5" stroke="rgba(13,15,20,0.45)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="28" y1="23.5" x2="28" y2="29.5" stroke="rgba(13,15,20,0.45)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="31" y1="23.5" x2="31" y2="29.5" stroke="rgba(13,15,20,0.45)" stroke-width="1.6" stroke-linecap="round" />
+      <line x1="22.5" y1="22.2" x2="33.5" y2="22.2" stroke="rgba(255,255,230,0.45)" stroke-width="1.2" stroke-linecap="round" />
+    </g>
+
+    <!-- Locked padlock overlay (shown only when .is-locked) -->
+    <g class="auto-svg-lock">
+      <rect x="14" y="15" width="44" height="23" rx="4.5" fill="rgba(15, 20, 30, 0.86)" stroke="#0d0f14" stroke-width="2" />
+      <path d="M31.5 25V22.2C31.5 19.8 33.5 18 36 18C38.5 18 40.5 19.8 40.5 22.2V25" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round" />
+      <rect x="28.5" y="24.2" width="15" height="10.8" rx="2.4" fill="#cbd5e1" stroke="#0d0f14" stroke-width="2" />
+      <circle cx="36" cy="29" r="1.8" fill="#181c24" />
+      <rect x="35.2" y="29.6" width="1.6" height="3" rx="0.5" fill="#181c24" />
+    </g>
   `;
   return svg;
 }

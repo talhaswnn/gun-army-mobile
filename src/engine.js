@@ -20,19 +20,27 @@ import {
   getCommanderTargetPriority,
   getWeaponSpecBonuses,
   getWeaponTargetPriority,
+  LANE_BASE_Y,
+  LANE_ROAD_LEFT,
+  LANE_ROAD_RIGHT,
+  LANE_WALK_SPEED_SCALE,
   MAX_TOTAL_GOLD_BONUS,
   PETS_BY_ID,
   rollCommanderGearDrop,
+  SLOT_LEFT_X,
+  SLOT_RIGHT_X,
+  SLOT_SPACING_Y,
+  SLOT_START_Y,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=161';
+} from './data.js?v=167';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
 export const WORLD_H = 556;
-export const ROAD_LEFT = 116;
-export const ROAD_RIGHT = 274;
-export const BASE_Y = 474;
+export const ROAD_LEFT = LANE_ROAD_LEFT;
+export const ROAD_RIGHT = LANE_ROAD_RIGHT;
+export const BASE_Y = LANE_BASE_Y;
 
 const DROP_MIN_X = ROAD_LEFT + 14;
 const DROP_MAX_X = ROAD_RIGHT - 14;
@@ -60,10 +68,8 @@ function formatCompactCombatNumber(val) {
 }
 
 export function getSlotPosition(slot) {
-  const x = slot.side === 'left' ? 74 : WORLD_W - 74;
-  const startY = 30;
-  const spacingY = 64;
-  const y = startY + slot.row * spacingY;
+  const x = slot.side === 'left' ? SLOT_LEFT_X : SLOT_RIGHT_X;
+  const y = SLOT_START_Y + slot.row * SLOT_SPACING_Y;
   return { x, y };
 }
 
@@ -670,6 +676,36 @@ export class GameEngine {
     return (mode === 'armored' && bestArmored) ? bestArmored : best;
   }
 
+  computeLeadAim(originX, originY, target, projSpeed) {
+    if (!target) {
+      return { angle: -Math.PI / 2, aimX: originX, aimY: originY - 120 };
+    }
+    const stopY = BASE_Y - Math.max(12, (target.radius || 14) * 0.72) - 4;
+    const isImmobile = Boolean(
+      target.atBarricade
+      || target.y >= stopY
+      || (target.landingStun || 0) > 0
+      || (target.shiftTelegraphTimer || 0) > 0
+      || (target.blinkTelegraphTimer || 0) > 0
+    );
+    const enrageMult = target.enraged ? 1.35 : 1;
+    const hasteMult = (target.hasteTimer || 0) > 0 ? 1.35 : 1;
+    const slowMult = (target.slowTimer || 0) > 0 ? (1 - (target.slowPct || 0)) : 1;
+    const vy = isImmobile ? 0 : Math.max(0, (target.speed || 0) * slowMult * enrageMult * hasteMult * LANE_WALK_SPEED_SCALE);
+    const spd = Math.max(120, projSpeed || 560);
+
+    let predY = target.y;
+    for (let k = 0; k < 2; k++) {
+      const tHit = Math.hypot(target.x - originX, predY - originY) / spd;
+      predY = Math.min(stopY, target.y + vy * tHit);
+    }
+    return {
+      angle: Math.atan2(predY - originY, target.x - originX),
+      aimX: target.x,
+      aimY: predY,
+    };
+  }
+
   updateCommanderAI(dt) {
     const c = this.commander;
     // Stay firmly stationed right behind the barricade in the Command Post
@@ -686,9 +722,10 @@ export class GameEngine {
     const cmdMode = getCommanderTargetPriority(this.state);
     const target = this.selectTargetEnemy(c, Infinity, cmdMode);
 
-    const desiredAngle = target
-      ? Math.atan2(target.y - (c.y - 4), target.x - c.x)
-      : -Math.PI / 2;
+    const lead = target
+      ? this.computeLeadAim(c.x, c.y - 3, target, 560)
+      : { angle: -Math.PI / 2, aimX: c.x, aimY: c.y - 160 };
+    const desiredAngle = lead.angle;
     let diff = desiredAngle - (c.aimAngle ?? -Math.PI / 2);
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -711,27 +748,34 @@ export class GameEngine {
       const side = 8.1;
       const muzzleX = c.x + cosA * fwd - sinA * side;
       const muzzleY = (c.y - 3) + sinA * fwd + cosA * side;
+      // Recompute exact firing vector from muzzle to predicted target to eliminate lateral barrel-offset misses
+      const shotLead = this.computeLeadAim(muzzleX, muzzleY, target, 560);
+      const shotCos = Math.cos(shotLead.angle);
+      const shotSin = Math.sin(shotLead.angle);
       const isCrystal = bonuses.weaponSetId === 'crystal' || bonuses.cmdSplash > 0;
       const projColor = isCrystal ? '#5bf0ff' : bonuses.weaponSetId === 'canyon' ? '#fb923c' : '#fde047';
+      const cmdSplash = bonuses.cmdSplash || 0;
 
       sound.playShot(isCrystal ? 'carbine' : 'ak47');
 
       this.projectiles.push({
         x: muzzleX,
         y: muzzleY,
-        vx: cosA * 560,
-        vy: sinA * 560,
-        angle: c.aimAngle,
+        vx: shotCos * 560,
+        vy: shotSin * 560,
+        angle: shotLead.angle,
         damage: dmg,
         color: projColor,
         ammoType: isCrystal ? 'railgun' : 'rifle',
         weaponId: 'commander_rifle',
         sourceId: 'commander',
         att: null,
-        splash: bonuses.cmdSplash || 0,
+        splash: cmdSplash,
         pierceLeft: bonuses.cmdPierce || 0,
         hitIds: (bonuses.cmdPierce || 0) > 0 ? new Set() : null,
-        isRocket: (bonuses.cmdSplash || 0) > 0,
+        isRocket: cmdSplash > 0,
+        detonateDist: cmdSplash > 0 ? Math.max(24, Math.hypot(shotLead.aimX - muzzleX, shotLead.aimY - muzzleY)) : 0,
+        traveled: 0,
         age: 0,
         smokeTimer: 0,
         life: 1.25,
@@ -1248,7 +1292,7 @@ export class GameEngine {
         e.atBarricade = false;
         const enrageMult = e.enraged ? 1.35 : 1;
         const hasteMult = e.hasteTimer > 0 ? 1.35 : 1;
-        const effSpeed = (e.slowTimer > 0 ? e.speed * (1 - e.slowPct) : e.speed) * enrageMult * hasteMult;
+        const effSpeed = (e.slowTimer > 0 ? e.speed * (1 - e.slowPct) : e.speed) * enrageMult * hasteMult * LANE_WALK_SPEED_SCALE;
         const distMoved = effSpeed * dt;
         e.y = Math.min(stopY, e.y + distMoved);
         const isT2 = (e.bossTier || 1) >= 2;
@@ -1478,8 +1522,8 @@ export class GameEngine {
       const target = this.selectTargetEnemy(pos, effRange, mode);
 
       if (target) {
-        const desiredAngle = Math.atan2(target.y - pos.y, target.x - pos.x);
-        rt.angle = desiredAngle;
+        const lead = this.computeLeadAim(pos.x, pos.y, target, def.projectileSpeed);
+        rt.angle = lead.angle;
         if (rt.cooldown <= 0) {
           const cmdBonuses = this.getFrameBonuses();
           const effRate = getWeaponFireRate(def, slot.level, this.state.weaponSpecs) * cmdBonuses.armyFireRateMult;
@@ -1493,7 +1537,7 @@ export class GameEngine {
             : 4.2;
           rt.flash = 1;
           rt.flashSeed = Math.random();
-          this.fireWeapon(pos, desiredAngle, def, slot.level, spec);
+          this.fireWeapon(pos, lead.angle, def, slot.level, spec, { aimX: lead.aimX, aimY: lead.aimY });
         }
       } else {
         rt.angle = slot.side === 'left' ? 0 : Math.PI;
@@ -1505,7 +1549,7 @@ export class GameEngine {
     return this._frameBonuses || computeCommanderBonuses(this.state);
   }
 
-  fireWeapon(pos, baseAngle, def, level, spec = null) {
+  fireWeapon(pos, baseAngle, def, level, spec = null, aimPoint = null) {
     const activeSpec = spec || getWeaponSpecBonuses(def.id, level, this.state.weaponSpecs);
     const cmdBonuses = this.getFrameBonuses();
     const damage = Math.max(1, Math.round(getWeaponDamage(def, level, this.state.workshop, this.state.weaponSpecs) * cmdBonuses.armyDmgMult));
@@ -1607,6 +1651,9 @@ export class GameEngine {
       : basePellets;
     const totalPierce = (def.pierce || 0) + (activeSpec.extraPierce || 0);
     const effSplash = def.splash > 0 ? Math.round(def.splash * (1 + (activeSpec.splashPct || 0))) : 0;
+    const detonateDist = (effSplash > 0 && aimPoint)
+      ? Math.max(24, Math.hypot(aimPoint.aimX - muzzleX, aimPoint.aimY - muzzleY))
+      : 0;
 
     for (let p = 0; p < totalPellets; p++) {
       const spreadJitter = p >= basePellets ? Math.max(def.spread, 0.05) : def.spread;
@@ -1628,6 +1675,8 @@ export class GameEngine {
         pierceLeft: totalPierce,
         hitIds: totalPierce > 0 ? new Set() : null,
         isRocket: effSplash > 0,
+        detonateDist,
+        traveled: 0,
         age: 0,
         smokeTimer: 0,
         life: 1.2,
@@ -1638,8 +1687,11 @@ export class GameEngine {
   updateProjectiles(dt) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      const stepX = p.vx * dt;
+      const stepY = p.vy * dt;
+      p.x += stepX;
+      p.y += stepY;
+      p.traveled = (p.traveled || 0) + Math.hypot(stepX, stepY);
       p.age += dt;
       p.life -= dt;
 
@@ -1712,6 +1764,12 @@ export class GameEngine {
             }
           }
         }
+      }
+
+      if (!consumed && p.splash > 0 && p.detonateDist > 0 && p.traveled >= p.detonateDist) {
+        const srcId = p.sourceId || (p.weaponId === 'commander_rifle' ? 'commander' : p.weaponId) || null;
+        this.applySplashDamage(p.x, p.y, p.splash, p.damage, null, srcId, p.spec || null);
+        consumed = true;
       }
 
       if (consumed) {

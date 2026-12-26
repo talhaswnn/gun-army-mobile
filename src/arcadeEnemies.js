@@ -303,23 +303,13 @@ function drawAtlasPart(ctx, atlasImg, part, dx, dy, w, h, rot = 0, scaleX = 1, s
 }
 
 /**
- * Draw an articulated Arcade Vektör enemy or Boss from its high-res transparent rig atlas.
+ * Compute articulated Arcade Vektör enemy / Boss rigid-body pose shared by
+ * both the PixiJS WebGL renderer and the legacy Canvas2D fallback renderer.
  */
-export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, time, isAirborne = false) {
+export function computeArcadeEnemyPose(e, bw, bh, depthScale, anchorY, time, isAirborne = false) {
   const rigKey = e.rigId || e.typeId;
   const sp = ARCADE_RIG_SPECS[rigKey] || ARCADE_RIG_SPECS.walker;
   const gait = ARCADE_GAIT_PROFILES[rigKey] || ARCADE_GAIT_PROFILES.walker;
-
-  if (!atlasImg || !atlasImg.complete || atlasImg.naturalWidth === 0) {
-    ctx.fillStyle = e.color || '#4ade80';
-    ctx.strokeStyle = '#0e1116';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(e.x, anchorY - bh * 0.45, bw * 0.34, bh * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    return;
-  }
 
   const p = e.walkPhase ?? e.wobble ?? 0;
   const blend = isAirborne ? 0 : (e.walkBlend ?? 1);
@@ -356,7 +346,7 @@ export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, t
   const cosR = Math.cos(torsoRoll);
   const sinR = Math.sin(torsoRoll);
 
-  // Transform a local torso socket point rigidly with torsoRoll + squash/stretch!
+  // Transform a local torso socket point rigidly with torsoRoll + squash/stretch
   const getSocketPos = (part) => {
     const rx = part.ax * bw * bodySx;
     const ry = part.ay * bh * bodySy;
@@ -391,73 +381,164 @@ export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, t
     const soleRelY = part.hFrac * bh * (1 - part.py) * (bodySy * lenScale) * Math.cos(rot);
     const bootCx = lx + (0.5 - part.px) * part.wFrac * bw * bodySx - Math.sin(rot) * soleRelY * 0.48;
     const plantedSoleY = plantedLy + plantedSoleRelY;
-    return { part, lx, ly, rot, lenScale, bootCx, plantedSoleY, strd, liftNorm };
+    return {
+      part,
+      x: lx,
+      y: ly,
+      lx,
+      ly,
+      w: part.wFrac * bw,
+      h: part.hFrac * bh,
+      rot,
+      lenScale,
+      scaleX: bodySx,
+      scaleY: bodySy * lenScale,
+      bootCx,
+      plantedSoleY,
+      strd,
+      liftNorm,
+    };
   };
 
   const legPoseL = computeLegPose(sp.leg_l, strideL, liftL, liftNormL, -1);
   const legPoseR = computeLegPose(sp.leg_r, strideR, liftR, liftNormR, 1);
 
-  // Individual grounded foot contact shadows hugging actual boot soles
-  if (!isAirborne) {
-    const drawFootShadow = (pose) => {
-      const airShrink = Math.max(0.54, 1 - pose.liftNorm * 0.36);
-      const fy = pose.plantedSoleY - 1.2 * depthScale;
-      const rx = (e.isBoss ? 11.4 : 5.1) * depthScale * airShrink;
-      const ry = (e.isBoss ? 4.3 : 2.1) * depthScale * airShrink;
-      ctx.fillStyle = `rgba(6, 8, 12, ${(0.44 * airShrink).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.ellipse(pose.bootCx, fy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+  const buildShadow = (pose) => {
+    const airShrink = Math.max(0.54, 1 - pose.liftNorm * 0.36);
+    return {
+      x: pose.bootCx,
+      y: pose.plantedSoleY - 1.2 * depthScale,
+      rx: (e.isBoss ? 11.4 : 5.1) * depthScale * airShrink,
+      ry: (e.isBoss ? 4.3 : 2.1) * depthScale * airShrink,
+      alpha: 0.44 * airShrink,
     };
-    drawFootShadow(legPoseL);
-    drawFootShadow(legPoseR);
-  }
-
-  const renderSkeleton = () => {
-    // 0. Independent fluttering tattered cape behind Boss T1 torso & right arm
-    if (sp.cape) {
-      const cp = sp.cape;
-      const j = getSocketPos(cp);
-      const waveRot = isAirborne
-        ? -0.22
-        : Math.sin(time * 4.4 + p * 0.65) * 0.095 - Math.cos(p) * 0.03 * blend + torsoRoll * 0.65;
-      const waveScaleX = isAirborne ? 1.06 : 1 + Math.sin(time * 5.2 + 0.7) * 0.055;
-      drawAtlasPart(ctx, atlasImg, cp, j.x, j.y, cp.wFrac * bw, cp.hFrac * bh, waveRot, bodySx * waveScaleX, bodySy);
-    }
-
-    // 1. Legs locked tightly to hip sockets with exact precomputed poses
-    const drawLegPose = (pose) => {
-      drawAtlasPart(ctx, atlasImg, pose.part, pose.lx, pose.ly, pose.part.wFrac * bw, pose.part.hFrac * bh, pose.rot, bodySx, bodySy * pose.lenScale);
-    };
-
-    if (strideL <= strideR) {
-      drawLegPose(legPoseL);
-      drawLegPose(legPoseR);
-    } else {
-      drawLegPose(legPoseR);
-      drawLegPose(legPoseL);
-    }
-
-    // 2. Torso + Head
-    const tr = sp.torso;
-    drawAtlasPart(ctx, atlasImg, tr, bodyCx, bodyCy, tr.wFrac * bw, tr.hFrac * bh, torsoRoll, bodySx, bodySy);
-
-    // 3. Arms strictly welded to rotating torso shoulder sockets in contra-lateral opposition
-    const drawArm = (part, oppStride, sideSign) => {
-      const j = getSocketPos(part);
-      const reach = isAirborne ? -0.02 * bh : oppStride * gait.armReach * bh;
-      const rot = isAirborne
-        ? sideSign * -0.24
-        : sideSign * oppStride * gait.armRot + torsoRoll;
-      const stretchY = isAirborne ? 0.94 : 1 + oppStride * gait.armScale;
-      drawAtlasPart(ctx, atlasImg, part, j.x, j.y + reach, part.wFrac * bw, part.hFrac * bh, rot, bodySx, bodySy * stretchY);
-    };
-
-    drawArm(sp.arm_l, strideR, -1);
-    drawArm(sp.arm_r, strideL, 1);
   };
 
-  renderSkeleton();
+  let capePose = null;
+  if (sp.cape) {
+    const cp = sp.cape;
+    const j = getSocketPos(cp);
+    const waveRot = isAirborne
+      ? -0.22
+      : Math.sin(time * 4.4 + p * 0.65) * 0.095 - Math.cos(p) * 0.03 * blend + torsoRoll * 0.65;
+    const waveScaleX = isAirborne ? 1.06 : 1 + Math.sin(time * 5.2 + 0.7) * 0.055;
+    capePose = {
+      part: cp,
+      x: j.x,
+      y: j.y,
+      w: cp.wFrac * bw,
+      h: cp.hFrac * bh,
+      rot: waveRot,
+      scaleX: bodySx * waveScaleX,
+      scaleY: bodySy,
+    };
+  }
+
+  const buildArmPose = (part, oppStride, sideSign) => {
+    const j = getSocketPos(part);
+    const reach = isAirborne ? -0.02 * bh : oppStride * gait.armReach * bh;
+    const rot = isAirborne
+      ? sideSign * -0.24
+      : sideSign * oppStride * gait.armRot + torsoRoll;
+    const stretchY = isAirborne ? 0.94 : 1 + oppStride * gait.armScale;
+    return {
+      part,
+      x: j.x,
+      y: j.y + reach,
+      w: part.wFrac * bw,
+      h: part.hFrac * bh,
+      rot,
+      scaleX: bodySx,
+      scaleY: bodySy * stretchY,
+    };
+  };
+
+  const torsoPose = {
+    part: sp.torso,
+    x: bodyCx,
+    y: bodyCy,
+    w: sp.torso.wFrac * bw,
+    h: sp.torso.hFrac * bh,
+    rot: torsoRoll,
+    scaleX: bodySx,
+    scaleY: bodySy,
+  };
+
+  return {
+    rigKey,
+    spec: sp,
+    strideL,
+    strideR,
+    legFirst: strideL <= strideR ? 'L' : 'R',
+    bodyCx,
+    bodyCy,
+    torsoRoll,
+    bodySx,
+    bodySy,
+    torsoPose,
+    legPoseL,
+    legPoseR,
+    armPoseL: buildArmPose(sp.arm_l, strideR, -1),
+    armPoseR: buildArmPose(sp.arm_r, strideL, 1),
+    capePose,
+    footShadowL: isAirborne ? null : buildShadow(legPoseL),
+    footShadowR: isAirborne ? null : buildShadow(legPoseR),
+  };
+}
+
+/**
+ * Draw an articulated Arcade Vektör enemy or Boss from its high-res transparent rig atlas.
+ */
+export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, time, isAirborne = false) {
+  if (!atlasImg || !atlasImg.complete || atlasImg.naturalWidth === 0) {
+    ctx.fillStyle = e.color || '#4ade80';
+    ctx.strokeStyle = '#0e1116';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(e.x, anchorY - bh * 0.45, bw * 0.34, bh * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  const pose = computeArcadeEnemyPose(e, bw, bh, depthScale, anchorY, time, isAirborne);
+  const { spec: sp, bodyCx, bodyCy, torsoRoll, bodySx, bodySy } = pose;
+
+  // Individual grounded foot contact shadows hugging actual boot soles
+  if (!isAirborne) {
+    const drawFootShadow = (sh) => {
+      if (!sh) return;
+      ctx.fillStyle = `rgba(6, 8, 12, ${sh.alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(sh.x, sh.y, sh.rx, sh.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawFootShadow(pose.footShadowL);
+    drawFootShadow(pose.footShadowR);
+  }
+
+  const drawPartPose = (pp) => {
+    drawAtlasPart(ctx, atlasImg, pp.part, pp.x, pp.y, pp.w, pp.h, pp.rot, pp.scaleX, pp.scaleY);
+  };
+
+  // 0. Independent fluttering tattered cape behind Boss T1 torso & right arm
+  if (pose.capePose) drawPartPose(pose.capePose);
+
+  // 1. Legs locked tightly to hip sockets with exact precomputed poses
+  if (pose.legFirst === 'L') {
+    drawPartPose(pose.legPoseL);
+    drawPartPose(pose.legPoseR);
+  } else {
+    drawPartPose(pose.legPoseR);
+    drawPartPose(pose.legPoseL);
+  }
+
+  // 2. Torso + Head
+  drawPartPose(pose.torsoPose);
+
+  // 3. Arms strictly welded to rotating torso shoulder sockets in contra-lateral opposition
+  drawPartPose(pose.armPoseL);
+  drawPartPose(pose.armPoseR);
 
   // Boss chest reactor / core energy pulse keyed by boss archetype (cached glow sprite — 0 per-frame gradients)
   if (e.isBoss && (e.bossTier || 1) >= 2) {

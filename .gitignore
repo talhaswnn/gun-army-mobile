@@ -5,3 +5,5 @@ node_modules/
 devlog/
 __pycache__/
 *.pyc
+
+backups/

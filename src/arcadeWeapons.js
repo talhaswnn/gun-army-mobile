@@ -748,6 +748,10 @@ function _getArcadeWeaponSprite(id) {
   return cached;
 }
 
+export function getArcadeWeaponSprite(id) {
+  return _getArcadeWeaponSprite(id);
+}
+
 export function drawArcadeWeapon(ctx, id, time = 0) {
   const cached = _getArcadeWeaponSprite(id);
   if (!cached) {

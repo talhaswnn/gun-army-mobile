@@ -371,6 +371,16 @@ export function getWeaponMilestoneMultiplier(level = 1) {
   return Math.pow(1.45, tiers);
 }
 
+// Single-source lane & turret mount geometry (shared by engine, effective DPS, and wave recommendations)
+export const LANE_BASE_Y = 474;
+export const LANE_WALK_SPEED_SCALE = LANE_BASE_Y / 528; // Compensates -54px shorter lane behind barricade
+export const SLOT_START_Y = 30;
+export const SLOT_SPACING_Y = 64;
+export const SLOT_LEFT_X = 74;
+export const SLOT_RIGHT_X = 316;
+export const LANE_ROAD_LEFT = 116;
+export const LANE_ROAD_RIGHT = 274;
+
 // 14 dedicated turret mounts (7 Left + 7 Right), progressing from base (row 6) up to frontline (row 0)
 export const WEAPON_SLOT_LAYOUT = [
   { index: 0,  weaponId: 'pistol',        side: 'left',  row: 6 },
@@ -809,42 +819,52 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
   const critMult = Math.max(1.8, cmdBonuses?.critDmgMult || 1.8) + (spec.critDmgPct || 0);
   const critFactor = totalCritChance > 0 ? 1 + totalCritChance * (critMult - 1) : 1;
 
-  // 4-stack additive burn scales with final crit dmg; fast weapons cap at 4 stacks over 3s
-  const effBurnStacks = Math.min(4, Math.max(1, rate * pellets * 1.5));
-  const burnFactor = 1 + Math.min(0.55, ((spec.burnPct || 0) * effBurnStacks) / (3.0 * Math.max(0.5, rate * pellets)));
-  const execFactor = (spec.executePct || 0) > 0 ? 1 / (0.65 + 0.35 / (1 + spec.executePct)) : 1;
+  // Realistic pellet hit factor for wide-cone spreads (shotguns / heavy bullet hoses)
+  const spread = weaponDef.spread || 0;
+  const spreadHitFactor = spread > 0.06 ? Math.max(0.58, 1 - (spread - 0.06) * 1.55) : 1;
 
   const w = Math.max(1, Math.floor(wave || 1));
   const stageProf = getStageWaveProfile(w);
   const regMix = stageProf.regInfo.region.enemyMix;
   const pArmoredWave = regMix ? (regMix.armored || 0) : (w >= 4 ? 0.24 : 0);
   const magmaShareWave = stageProf.signatureType === 'magma_brute' ? stageProf.signatureShare : 0;
+  const fireActiveShare = Math.max(0.35, 1 - magmaShareWave * 1.15);
+
+  // 4-stack additive burn discounted for magma fire immunity and ~2.1s average target burn lifetime
+  const effBurnStacks = Math.min(4, Math.max(1, rate * pellets * 1.5));
+  const burnFactor = 1 + Math.min(0.40, ((spec.burnPct || 0) * effBurnStacks * 0.72 * fireActiveShare) / (3.0 * Math.max(0.5, rate * pellets)));
+  const execFactor = (spec.executePct || 0) > 0 ? 1 / (0.65 + 0.35 / (1 + spec.executePct)) : 1;
+
   const weightedArmorShare = pArmoredWave * (1 - stageProf.signatureShare) * 0.20 + magmaShareWave * 0.30;
   const armorFactor = 1 + (spec.armorIgnore || 0) * Math.min(0.35, weightedArmorShare);
 
-  // Road-coverage uptime from turret mount row & effRange (center road at x=195, turret dx=121, lane H=528)
+  // True 3-lane road coverage uptime from single-source turret coordinates & LANE_BASE_Y
   const slotRow = Number.isFinite(opts?.slotRow)
     ? opts.slotRow
     : (WEAPON_SLOT_LAYOUT.find((s) => s.weaponId === weaponDef.id)?.row ?? 3);
-  const slotY = 34 + slotRow * 72;
+  const slotY = SLOT_START_Y + slotRow * SLOT_SPACING_Y;
   const effRange = weaponDef.range * (1 + (spec.rangePct || 0));
-  const dy = effRange > 121 ? Math.sqrt(effRange * effRange - 121 * 121) : 0;
-  const coveredSpan = Math.max(0, Math.min(528, slotY + dy) - Math.max(0, slotY - dy));
-  const roadCoverage = coveredSpan / 528;
-  const uptimeFactor = 0.25 + 0.75 * roadCoverage;
+  let coverageSum = 0;
+  for (const dx of [74, 121, 168]) {
+    const dy = effRange > dx ? Math.sqrt(effRange * effRange - dx * dx) : 0;
+    const span = Math.max(0, Math.min(LANE_BASE_Y, slotY + dy) - Math.max(0, slotY - dy));
+    coverageSum += span / LANE_BASE_Y;
+  }
+  const roadCoverage = coverageSum / 3;
+  const uptimeFactor = 0.08 + 0.84 * roadCoverage;
 
   const count = 6 + Math.min(34, Math.floor(w * 2.3));
   const density = Math.max(0.2, Math.min(1, (count - 4) / 36));
   const effSplash = weaponDef.splash > 0 ? weaponDef.splash * (1 + (spec.splashPct || 0)) : 0;
-  const splashMult = effSplash > 0 ? 1 + Math.min(3.0, (effSplash / 34) * density) : 1;
+  const splashMult = effSplash > 0 ? 1 + Math.min(1.45, (effSplash / 54) * density) : 1;
   const totalPierce = (weaponDef.pierce || 0) + (spec.extraPierce || 0);
-  const pierceMult = totalPierce > 0 ? 1 + Math.min(2.2, Math.sqrt(totalPierce) * 0.65) * density : 1;
+  const pierceMult = totalPierce > 0 ? 1 + Math.min(1.25, Math.sqrt(totalPierce) * 0.38 * density) : 1;
   const multiTargetFactor = effSplash > 0 ? splashMult : pierceMult;
 
   const isBossWave = w % 10 === 0;
   const fullBossMult = (cmdBonuses?.bossDmgMult || 1) * (1 + (spec.bossDmgPct || 0));
   const waveTargetFactor = isBossWave
-    ? (0.55 * multiTargetFactor + 0.45 * fullBossMult)
+    ? (0.35 * multiTargetFactor + 0.65 * fullBossMult)
     : multiTargetFactor;
 
   const ccFactor = opts?.includePersonalCc
@@ -852,23 +872,113 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
     : 1;
 
   return Math.round(
-    dmg * rate * pellets * doubleFactor * critFactor *
+    dmg * rate * pellets * spreadHitFactor * doubleFactor * critFactor *
     burnFactor * execFactor * armorFactor * uptimeFactor * waveTargetFactor * ccFactor
   );
 }
 
-export function computeTeamDefenseWindowMult(state, wave = 1, bonuses = null) {
+function getWaveTravelMetrics(wave = 1) {
+  const w = Math.max(1, Math.floor(wave || 1));
+  const { regInfo, signatureType, signatureShare, stageDifficultyMult } = getStageWaveProfile(w);
+  const mix = regInfo.region.enemyMix;
+
+  let pWalker = 1;
+  let pRunner = 0;
+  let pArmored = 0;
+  if (mix) {
+    pRunner = mix.runner || 0;
+    pArmored = mix.armored || 0;
+    pWalker = Math.max(0, 1 - pRunner - pArmored);
+  } else {
+    pRunner = w >= 3 ? 0.25 : 0;
+    pArmored = w >= 4 ? 0.24 : 0;
+    pWalker = Math.max(0, 1 - pRunner - pArmored);
+  }
+
+  const armoredEffHp = (ENEMY_TYPES.armored?.hp || 60) / (1 - (ENEMY_TYPES.armored?.armorPct || 0) / 100);
+  const baseMixHp =
+    pWalker * (ENEMY_TYPES.walker?.hp || 26) +
+    pRunner * (ENEMY_TYPES.runner?.hp || 18) +
+    pArmored * armoredEffHp;
+
+  const SIG_EFF_MULT = {
+    crystal_shield: 1.52,
+    bio_carrier: 1.36,
+    magma_brute: 1.50,
+    cosmic_shifter: 1.48,
+  };
+  const sigDef = signatureType ? ENEMY_TYPES[signatureType] : null;
+  const sigEffHp = sigDef ? (sigDef.hp || 50) * (SIG_EFF_MULT[signatureType] || 1.25) : 0;
+  const avgBaseHp = baseMixHp * (1 - signatureShare) + sigEffHp * signatureShare;
+
+  const travelSec = (def) => {
+    const r = def?.radius || 14;
+    const spd = Math.max(10, (def?.speed || 30) * LANE_WALK_SPEED_SCALE);
+    const stopY = LANE_BASE_Y - Math.max(12, r * 0.72) - 4;
+    const startY = -r - 10;
+    return (stopY - startY) / spd;
+  };
+  const normWeightSum = Math.max(1, baseMixHp);
+  const baseMixTravel =
+    (pWalker * (ENEMY_TYPES.walker?.hp || 26) * travelSec(ENEMY_TYPES.walker) +
+      pRunner * (ENEMY_TYPES.runner?.hp || 18) * travelSec(ENEMY_TYPES.runner) +
+      pArmored * armoredEffHp * travelSec(ENEMY_TYPES.armored)) /
+    normWeightSum;
+  const sigTravel = sigDef ? travelSec(sigDef) : baseMixTravel;
+  const totalAvgWeight = Math.max(1, avgBaseHp);
+  const avgTravelSec =
+    (baseMixHp * (1 - signatureShare) * baseMixTravel + sigEffHp * signatureShare * sigTravel) /
+    totalAvgWeight;
+
+  let fastTravelSec = avgTravelSec;
+  if (pRunner >= 0.15) {
+    fastTravelSec = travelSec(ENEMY_TYPES.runner) * (signatureType === 'bio_carrier' ? 0.86 : 1.0);
+  } else if (signatureType === 'cosmic_shifter') {
+    const csSpd = Math.max(10, (ENEMY_TYPES.cosmic_shifter?.speed || 44) * LANE_WALK_SPEED_SCALE);
+    fastTravelSec = Math.max(6, travelSec(ENEMY_TYPES.cosmic_shifter) - 36 / csSpd);
+  }
+
+  return {
+    regInfo,
+    signatureType,
+    signatureShare,
+    stageDifficultyMult,
+    pWalker,
+    pRunner,
+    pArmored,
+    armoredEffHp,
+    avgBaseHp,
+    avgTravelSec,
+    fastTravelSec,
+  };
+}
+
+export function computeTeamDefenseWindowMult(state, wave = 1, bonuses = null, reachInfo = null) {
   const b = bonuses || computeCommanderBonuses(state);
   const w = Math.max(1, Math.floor(wave || 1));
   const isBossWave = w % 10 === 0;
   const count = 6 + Math.min(34, Math.floor(w * 2.3));
   const spawnDur = count * Math.max(0.28, 1.0 - w * 0.035);
-  const baseTravel = isBossWave ? 30.0 : 16.5;
+  const travel = getWaveTravelMetrics(w);
+  let baseTravel = travel.avgTravelSec;
+  if (isBossWave) {
+    const bossDef = ENEMY_TYPES[travel.regInfo.bossTypeId] || ENEMY_TYPES.boss;
+    const br = bossDef?.radius || 28;
+    const walkDist = Math.max(
+      120,
+      (LANE_BASE_Y - Math.max(12, br * 0.72) - 4 - 68) -
+      (bossDef?.id === 'boss_cosmic' ? (travel.regInfo.isRegionLord ? 66 : 22) : 0)
+    );
+    const bossEffSpeed = Math.max(10, (bossDef?.speed || 15) * LANE_WALK_SPEED_SCALE * (travel.regInfo.isRegionLord ? 1.11 : 1.0));
+    baseTravel = (walkDist / bossEffSpeed) + 0.30;
+  }
 
   let maxSlow = 0;
   let slowCoverageRate = 0;
   let maxKb = 0;
   let kbTriggerRate = 0;
+  let totalSlotWeight = 0;
+  let reachSlotWeight = 0;
 
   if (Array.isArray(state?.slots)) {
     for (const slot of state.slots) {
@@ -876,6 +986,21 @@ export function computeTeamDefenseWindowMult(state, wave = 1, bonuses = null) {
       const def = WEAPONS_BY_ID[slot.weaponId];
       if (!def) continue;
       const spec = getWeaponSpecBonuses(def.id, slot.level, state?.weaponSpecs);
+      const effRange = def.range * (1 + (spec.rangePct || 0));
+
+      if (!reachInfo) {
+        const slotY = SLOT_START_Y + slot.row * SLOT_SPACING_Y;
+        const wDps = getWeaponEffectiveWaveDps(def, slot.level, state?.weaponSpecs, w, b, {
+          slotRow: slot.row,
+          includePersonalCc: false,
+        });
+        totalSlotWeight += wDps;
+        const distToBarricade = Math.hypot(121, (LANE_BASE_Y - 16) - slotY);
+        if (distToBarricade <= effRange) {
+          reachSlotWeight += wDps;
+        }
+      }
+
       if (!(spec.slowPct > 0 || spec.knockback > 0)) continue;
 
       const rate = getWeaponFireRate(def, slot.level, state?.weaponSpecs) * (b.armyFireRateMult || 1);
@@ -887,42 +1012,51 @@ export function computeTeamDefenseWindowMult(state, wave = 1, bonuses = null) {
 
       if (spec.slowPct > 0) {
         maxSlow = Math.max(maxSlow, spec.slowPct);
-        const cov = isBossWave ? 1.0 : (effSplash > 0 ? 1.0 : Math.min(1.0, 0.35 + totalPierce * 0.15));
+        const cov = isBossWave ? 0.90 : (effSplash > 0 ? 0.85 : Math.min(0.65, 0.16 + totalPierce * 0.10));
         slowCoverageRate += hitsPerSec * cov;
       }
       if (spec.knockback > 0) {
         maxKb = Math.max(maxKb, spec.knockback);
         const cov = isBossWave
-          ? 1.0
-          : (effSplash > 0 ? Math.min(1.0, effSplash / 75) : Math.min(0.85, (1 + totalPierce) * 0.18));
+          ? 0.70
+          : (effSplash > 0 ? Math.min(0.80, effSplash / 90) : Math.min(0.60, (1 + totalPierce) * 0.12));
         // Simultaneous pellets share the enemy kbCooldown ICD, so use shot rate rather than pellet rate
         kbTriggerRate += rate * (1 + (spec.doubleShotChance || 0) * 0.5) * cov;
       }
     }
   }
 
+  let barricadeReachShare = 1;
+  if (reachInfo && Number.isFinite(reachInfo.barricadeReachShare)) {
+    barricadeReachShare = Math.max(0, Math.min(1, reachInfo.barricadeReachShare));
+  } else {
+    const cmdEst = getCommanderBarricadeShotDamage(state, b) * (b.cmdFireRate || 2.4) * (b.armyFireRateMult || 1);
+    const denom = totalSlotWeight + cmdEst;
+    barricadeReachShare = denom > 0 ? Math.max(0, Math.min(1, (reachSlotWeight + cmdEst) / denom)) : 1;
+  }
+
   const slowUptime = slowCoverageRate > 0 ? 1 - Math.exp(-slowCoverageRate * 0.65) : 0;
-  const slowCap = isBossWave ? 0.22 : 0.38;
+  const slowCap = isBossWave ? 0.20 : 0.34;
   const effSlow = Math.min(slowCap, maxSlow * slowUptime);
-  const roadSlowFrac = isBossWave ? 0.82 : 0.72;
+  const roadSlowFrac = isBossWave ? 0.68 : 0.52;
   const slowWalkMult = 1 / (1 - effSlow * roadSlowFrac);
 
   const kbUptime = kbTriggerRate > 0 ? 1 - Math.exp(-kbTriggerRate * 0.55) : 0;
   const kbBonus = isBossWave
-    ? Math.min(0.06, (maxKb / 28) * 0.05 * kbUptime)
-    : Math.min(0.14, (maxKb / 28) * 0.12 * kbUptime);
+    ? Math.min(0.035, (maxKb / 28) * 0.03 * kbUptime)
+    : Math.min(0.09, (maxKb / 28) * 0.08 * kbUptime);
 
-  const ccWalkCap = isBossWave ? 1.25 : 1.42;
+  const ccWalkCap = isBossWave ? 1.18 : 1.28;
   const ccWalkMult = Math.min(ccWalkCap, slowWalkMult * (1 + kbBonus));
 
   const barricadeEhp = (b.barricadeMaxHp || 100) / (1 - Math.min(0.60, (b.barricadeArmorPct || 0) / 100));
-  const regInfo = getRegionProgressForWave(w);
-  const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.15 : 1;
+  const cycleMult = travel.regInfo.cycle > 1 ? 1 + (travel.regInfo.cycle - 1) * 0.15 : 1;
   const ehpRatio = barricadeEhp / (100 * cycleMult);
-  const extraBarricadeSec = Math.min(isBossWave ? 9.0 : 5.5, Math.max(0, ehpRatio - 1) * (isBossWave ? 2.6 : 1.7));
+  const rawBarricadeSec = Math.min(isBossWave ? 6.0 : 3.4, Math.max(0, ehpRatio - 1) * (isBossWave ? 1.8 : 1.15));
+  const extraBarricadeSec = rawBarricadeSec * barricadeReachShare;
 
   const mult = (spawnDur + baseTravel * ccWalkMult + extraBarricadeSec) / (spawnDur + baseTravel);
-  return { mult, ccWalkMult, extraBarricadeSec, effSlow };
+  return { mult, ccWalkMult, extraBarricadeSec, effSlow, barricadeReachShare };
 }
 
 export function getWeaponSalvageValue(weaponDef, level = 1) {
@@ -1562,78 +1696,40 @@ export function getStageWaveProfile(wave = 1) {
 
 export function getRecommendedWaveDps(wave = 1) {
   const w = Math.max(1, Math.floor(wave || 1));
-  const { regInfo, signatureType, signatureShare, stageDifficultyMult } = getStageWaveProfile(w);
+  const travel = getWaveTravelMetrics(w);
+  const { regInfo, stageDifficultyMult, avgBaseHp, avgTravelSec, fastTravelSec } = travel;
   const normalScale = getWaveNormalScale(w) * stageDifficultyMult;
   const bossScale = getWaveBossScale(w);
   const count = 6 + Math.min(34, Math.floor(w * 2.3));
-  const mix = regInfo.region.enemyMix;
-
-  let pWalker = 1;
-  let pRunner = 0;
-  let pArmored = 0;
-  if (mix) {
-    pRunner = mix.runner || 0;
-    pArmored = mix.armored || 0;
-    pWalker = Math.max(0, 1 - pRunner - pArmored);
-  } else {
-    pRunner = w >= 3 ? 0.25 : 0;
-    pArmored = w >= 4 ? 0.24 : 0;
-    pWalker = Math.max(0, 1 - pRunner - pArmored);
-  }
-
-  const armoredEffHp = (ENEMY_TYPES.armored?.hp || 60) / (1 - (ENEMY_TYPES.armored?.armorPct || 0) / 100);
-  const baseMixHp =
-    pWalker * (ENEMY_TYPES.walker?.hp || 26) +
-    pRunner * (ENEMY_TYPES.runner?.hp || 18) +
-    pArmored * armoredEffHp;
-
-  const SIG_EFF_MULT = {
-    crystal_shield: 1.32,
-    bio_carrier: 1.18,
-    magma_brute: 1.43,
-    cosmic_shifter: 1.35,
-  };
-  const sigDef = signatureType ? ENEMY_TYPES[signatureType] : null;
-  const sigEffHp = sigDef ? (sigDef.hp || 50) * (SIG_EFF_MULT[signatureType] || 1.2) : 0;
-  const avgBaseHp = baseMixHp * (1 - signatureShare) + sigEffHp * signatureShare;
 
   const totalNormalHp = count * avgBaseHp * normalScale;
   const spawnDur = count * Math.max(0.28, 1.0 - w * 0.035);
 
-  const travelSec = (def) => {
-    const r = def?.radius || 14;
-    const spd = Math.max(10, def?.speed || 30);
-    const stopY = 528 - Math.max(12, r * 0.72) - 4;
-    const startY = -r - 10;
-    return (stopY - startY) / spd;
-  };
-  const normWeightSum = Math.max(1, baseMixHp);
-  const baseMixTravel =
-    (pWalker * (ENEMY_TYPES.walker?.hp || 26) * travelSec(ENEMY_TYPES.walker) +
-      pRunner * (ENEMY_TYPES.runner?.hp || 18) * travelSec(ENEMY_TYPES.runner) +
-      pArmored * armoredEffHp * travelSec(ENEMY_TYPES.armored)) /
-    normWeightSum;
-  const sigTravel = sigDef ? travelSec(sigDef) : baseMixTravel;
-  const totalAvgWeight = Math.max(1, avgBaseHp);
-  const avgTravelSec =
-    (baseMixHp * (1 - signatureShare) * baseMixTravel + sigEffHp * signatureShare * sigTravel) /
-    totalAvgWeight;
-
-  // Pure zero-CC baseline benchmark; player CC + Barricade credit is computed on player power
-  const normalReq = Math.max(10, Math.round(totalNormalHp / (spawnDur + avgTravelSec)));
+  // Blend average walk time with fast-unit arrival pressure (runners / bio-haste / cosmic shifters)
+  const effNormalWindow = spawnDur + 0.62 * avgTravelSec + 0.30 * fastTravelSec;
+  const normalReq = Math.max(10, Math.round((totalNormalHp * 1.06) / effNormalWindow));
 
   if (w % 10 === 0) {
     const bossDef = ENEMY_TYPES[regInfo.bossTypeId] || ENEMY_TYPES.boss;
     const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.12 : 1;
     const roleMult = regInfo.isRegionLord ? 1.0 : 0.86;
     const bossHp = (bossDef?.hp || 420) * bossScale * roleMult * cycleMult;
-    const BOSS_PHASE_MULT = { boss: 1.06, boss_t2: 1.18, boss_bio: 1.15, boss_magma: 1.20, boss_cosmic: 1.25 };
-    const basePhaseEff = BOSS_PHASE_MULT[bossDef?.id] || 1.06;
-    const bossPhaseEff = regInfo.isRegionLord ? basePhaseEff : 1 + (basePhaseEff - 1) * 0.65;
+    const BOSS_PHASE_MULT = { boss: 1.18, boss_t2: 1.24, boss_bio: 1.38, boss_magma: 1.36, boss_cosmic: 1.38 };
+    const basePhaseEff = BOSS_PHASE_MULT[bossDef?.id] || 1.18;
+    const bossPhaseEff = regInfo.isRegionLord
+      ? basePhaseEff
+      : (bossDef?.id === 'boss_t2' ? 1.20 : 1 + (basePhaseEff - 1) * 0.72);
     const br = bossDef?.radius || 28;
-    const bossTravelSec = (528 - Math.max(12, br * 0.72) - 4 - 68) / Math.max(10, bossDef?.speed || 15) + 1.5;
-    const bossReq = Math.round((totalNormalHp + bossHp * bossPhaseEff) / (spawnDur + 1.2 + bossTravelSec));
-    return Math.max(normalReq, bossReq);
+    const walkDist = Math.max(
+      120,
+      (LANE_BASE_Y - Math.max(12, br * 0.72) - 4 - 68) -
+      (bossDef?.id === 'boss_cosmic' ? (regInfo.isRegionLord ? 66 : 22) : 0)
+    );
+    const bossEffSpeed = Math.max(10, (bossDef?.speed || 15) * LANE_WALK_SPEED_SCALE * (regInfo.isRegionLord ? 1.11 : 1.0));
+    const bossTravelSec = (walkDist / bossEffSpeed) + 0.30;
+    const bossReq = Math.round((totalNormalHp * 0.94 + bossHp * bossPhaseEff) / (spawnDur * 0.85 + bossTravelSec));
+    const minBossFloor = Math.round(normalReq * (regInfo.isRegionLord ? 1.14 : 1.08));
+    return Math.max(minBossFloor, bossReq);
   }
   return normalReq;
 }
@@ -1642,11 +1738,14 @@ export function getPowerReadinessState(currentDps = 0, recommendedDps = 1) {
   const rec = Math.max(1, recommendedDps || 1);
   const ratio = Math.max(0, currentDps || 0) / rec;
   const pct = Math.round(ratio * 100);
-  if (ratio >= 1.00) {
+  if (ratio >= 1.25) {
     return { ratio, pct, tier: 'good', label: 'RAHAT' };
   }
-  if (ratio >= 0.72) {
-    return { ratio, pct, tier: 'warn', label: 'SINIRDA' };
+  if (ratio >= 1.00) {
+    return { ratio, pct, tier: 'balanced', label: 'DENGELİ' };
+  }
+  if (ratio >= 0.78) {
+    return { ratio, pct, tier: 'warn', label: 'RİSKLİ' };
   }
   return { ratio, pct, tier: 'danger', label: 'ZOR' };
 }
@@ -2616,7 +2715,7 @@ export function computeCommanderBonuses(state) {
   let armyDmgPct = rankInfo.armyDmgPct;
   let armyFireRatePct = 0;
   let critChance = 0;
-  let critDmgPct = 50; // Base +50% (1.5x) on crit when critChance > 0
+  let critDmgPct = 80; // Base +80% (1.8x) matching combat critDmgMult floor so every gear/pet +critDmgPct counts
   let goldPct = 0;
   let bossDmgPct = 0;
   let cmdPowerMult = rankInfo.firePowerMult;

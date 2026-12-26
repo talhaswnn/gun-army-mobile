@@ -53,9 +53,11 @@ import {
   getWeaponEffectiveWaveDps,
   getWeaponMilestoneMultiplier,
   getWeaponSalvageValue,
+  getWeaponSpecBonuses,
   getWeaponTargetPriority,
   getWeaponUpgradeRequirement,
   isAutoCrateUnlocked,
+  LANE_BASE_Y,
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
   MAX_FORMATION_PRESETS,
@@ -73,6 +75,8 @@ import {
   rollPetFromEgg,
   rollWeaponByWeights,
   sanitizeAutoCrateMulti,
+  SLOT_SPACING_Y,
+  SLOT_START_Y,
   TARGET_PRIORITY_MODES,
   WEAPON_SHORT_LABELS,
   WEAPON_SLOT_LAYOUT,
@@ -81,7 +85,7 @@ import {
   WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-} from './data.js?v=161';
+} from './data.js?v=167';
 import { sound } from './sound.js?v=136';
 import {
   applyActiveFormation,
@@ -92,13 +96,12 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=161';
-import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=132';
+} from './state.js?v=167';
+import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=133';
 import {
   createArcadeAttachmentSvg,
   createArcadeBoltSvg,
   createArcadeBossIconSvg,
-  createArcadeCrateEvoSvg,
   createArcadeGearSvg,
   createArcadeLockSvg,
   createArcadeRankEmblemSvg,
@@ -110,7 +113,13 @@ import {
   getArcadeCoreDataUrl,
   getArcadeKeyDataUrl,
   getCrateVisualTier,
-} from './arcadeUiArt.js?v=135';
+} from './arcadeUiArt.js?v=140';
+import {
+  createBenchAutoImg,
+  createBenchCrateImg,
+  createBenchWeaponChestNodes,
+  renderWorkbenchCanvas,
+} from './benchArt.js?v=1';
 
 const TOAST_ICONS = {
   bolt: '<path d="M13.5 2.5L5.5 13h6l-1.5 8.5L18.5 10.5h-6l1-8z" fill="#ffe164" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round"/>',
@@ -512,6 +521,9 @@ export class UIController {
     this._hudCache = Object.create(null);
     this._bossCache = Object.create(null);
     this._barricadeCache = Object.create(null);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.lowFx = String(Boolean(this.state?.lowFxMode));
+    }
     this._benchCrateArtLv = 0;
     this._hudDirty = false;
     this._waveDirty = false;
@@ -629,6 +641,8 @@ export class UIController {
     this.elMissionsChainCount = document.getElementById('missions-chain-count');
 
     // Main Crate Station elements (Smithing Master style)
+    this.elCrateStation = document.querySelector('.crate-station');
+    this.elBenchArtCanvas = document.getElementById('bench-art-canvas');
     this.elBenchDefault = document.getElementById('bench-default');
     this.elBtnOpenCrateLv = document.getElementById('btn-open-crate-level');
     this.elBenchArmoryStage = document.getElementById('bench-armory-stage');
@@ -660,7 +674,9 @@ export class UIController {
     this.elModalCrateProgText = document.getElementById('modal-crate-prog-text');
     this.elModalCrateCostBadge = document.getElementById('modal-crate-cost-badge');
     this.elBtnMainCrate = document.getElementById('btn-main-crate');
+    this.elMainChestStage = document.getElementById('main-chest-stage');
     this.elBtnCrateAuto = document.getElementById('btn-crate-auto');
+    this.elBenchAutoStage = document.getElementById('bench-auto-stage');
     this.elCrateAutoIcon = document.getElementById('crate-auto-icon');
     this.elCrateAutoDot = document.getElementById('crate-auto-dot');
     this.elCrateAutoLabel = document.getElementById('crate-auto-label');
@@ -749,6 +765,21 @@ export class UIController {
     this.elBtnAutoGoCrateLv = document.getElementById('btn-auto-go-crate-lv');
     this.elNavModalBtns = Array.from(document.querySelectorAll('.nav-btn[data-modal]'));
 
+    if (this.elMainChestStage) {
+      const { glowEl, closedImg, openImg } = createBenchWeaponChestNodes();
+      this.elMainChestStage.replaceChildren(glowEl, closedImg, openImg);
+    }
+    this._benchBgKey = '';
+    this._benchAutoArtKey = '';
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.lowFx = String(Boolean(this.state.lowFxMode));
+    }
+    if (typeof ResizeObserver !== 'undefined' && this.elCrateStation) {
+      this._benchRo = new ResizeObserver(() => this.renderBenchBackground());
+      this._benchRo.observe(this.elCrateStation);
+    }
+    this.renderBenchBackground(true);
+
     this.bindEvents();
     this.refreshAll();
     if (this.state.pendingRoll?.weaponId && WEAPONS_BY_ID[this.state.pendingRoll.weaponId]) {
@@ -783,10 +814,16 @@ export class UIController {
     this._hudCache = Object.create(null);
     this._bossCache = Object.create(null);
     this._barricadeCache = Object.create(null);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.lowFx = String(Boolean(this.state?.lowFxMode));
+    }
     this._benchCrateArtLv = 0;
+    this._benchAutoArtKey = '';
+    this._benchBgKey = '';
     this._arsenalOrderKey = '';
     this._wsChipOrderKey = '';
     this._crateEvoKey = '';
+    this.renderBenchBackground(true);
     if (this._arsenalSummaryRefs) {
       this._arsenalSummaryRefs.prevKey = '';
     }
@@ -884,6 +921,10 @@ export class UIController {
     this.elChkSettingLowFx?.addEventListener('change', () => {
       const on = Boolean(this.elChkSettingLowFx.checked);
       this.state.lowFxMode = on;
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.lowFx = String(on);
+      }
+      this.renderBenchBackground(true);
       sound.playSwitch(on);
       saveState(this.state);
       this.renderSettingsModal();
@@ -1128,17 +1169,24 @@ export class UIController {
     const isBossWave = wave % 10 === 0;
     const armyMult = bonuses.armyDmgMult * bonuses.armyFireRateMult;
     let scaledTurretDps = 0;
+    let barricadeReachDps = 0;
     const weaponEntries = [];
     for (const slot of this.state.slots) {
       if (!slot.unlocked || slot.level < 1) continue;
       const def = WEAPONS_BY_ID[slot.weaponId];
       if (!def) continue;
+      const spec = getWeaponSpecBonuses(def.id, slot.level, this.state.weaponSpecs);
+      const effRange = def.range * (1 + (spec.rangePct || 0));
+      const slotY = SLOT_START_Y + slot.row * SLOT_SPACING_Y;
       const effRawDps = getWeaponEffectiveWaveDps(def, slot.level, this.state.weaponSpecs, wave, bonuses, {
         slotRow: slot.row,
         includePersonalCc: false,
       });
       const effScaledDps = Math.round(effRawDps * armyMult);
       scaledTurretDps += effScaledDps;
+      if (Math.hypot(121, (LANE_BASE_Y - 16) - slotY) <= effRange) {
+        barricadeReachDps += effScaledDps;
+      }
       weaponEntries.push({
         id: def.id,
         def,
@@ -1155,14 +1203,16 @@ export class UIController {
     const cmdSplash = bonuses.cmdSplash || 0;
     const cmdPierce = bonuses.cmdPierce || 0;
     const cmdMultiTarget = cmdSplash > 0
-      ? 1 + Math.min(3.5, (cmdSplash / 16) * density)
-      : (cmdPierce > 0 ? 1 + Math.min(cmdPierce, 6) * 0.52 * density : 1);
+      ? 1 + Math.min(1.10, (cmdSplash / 48) * density)
+      : (cmdPierce > 0 ? 1 + Math.min(0.85, Math.sqrt(cmdPierce) * 0.32 * density) : 1);
     const cmdWaveTargetFactor = isBossWave
-      ? (0.55 * cmdMultiTarget + 0.45 * (bonuses.bossDmgMult || 1))
+      ? (0.35 * cmdMultiTarget + 0.65 * (bonuses.bossDmgMult || 1))
       : cmdMultiTarget;
-    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor);
+    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor * 0.86);
     const rawTotalDps = scaledTurretDps + cmdDps;
-    const defenseWindow = computeTeamDefenseWindowMult(this.state, wave, bonuses);
+    barricadeReachDps += cmdDps;
+    const barricadeReachShare = rawTotalDps > 0 ? barricadeReachDps / rawTotalDps : 1;
+    const defenseWindow = computeTeamDefenseWindowMult(this.state, wave, bonuses, { barricadeReachShare });
     const totalDps = Math.round(rawTotalDps * defenseWindow.mult);
     return {
       totalDps,
@@ -1171,6 +1221,7 @@ export class UIController {
       cmdDps,
       armyMult,
       defenseMult: defenseWindow.mult,
+      barricadeReachShare,
       bonuses,
       weaponEntries,
     };
@@ -2277,11 +2328,60 @@ export class UIController {
     targetEl.replaceChildren(...nodes);
   }
 
-  _getMissionEmblemSrc(hint) {
-    if (hint === 'crate' || hint === 'crate-level' || hint === 'arsenal') return './assets/ui/icon_armory.png';
-    if (hint === 'wave') return './assets/ui/icon_bestiary.png?v=1';
-    if (hint === 'workshop') return './assets/ui/icon_formation.png?v=1';
-    return './assets/ui/icon_missions.png?v=1';
+  _renderMissionEmblem(emblemEl, mission = {}) {
+    const hint = mission.hint || '';
+    const id = mission.id || '';
+    const isBossMission = id === 'win_boss_1' || id === 'reach_wave_10' || id === 'rep_boss';
+
+    if (hint === 'workshop') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 48 48');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('class', 'mission-hero-emblem-svg ico-arcade');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = `
+        <path d="M19.2 3.2 H28.8 L30.2 8.2 C31.6 8.6 32.9 9.2 34.1 10 L38.6 7 L45.4 13.8 L42.4 18.3 C43.2 19.5 43.8 20.8 44.2 22.2 L49.2 23.6 V33.2 L44.2 34.6 C43.8 36 43.2 37.3 42.4 38.5 L45.4 43 L38.6 49.8 L34.1 46.8 C32.9 47.6 31.6 48.2 30.2 48.6 L28.8 53.6 H19.2 L17.8 48.6 C16.4 48.2 15.1 47.6 13.9 46.8 L9.4 49.8 L2.6 43 L5.6 38.5 C4.8 37.3 4.2 36 3.8 34.6 L-1.2 33.2 V23.6 L3.8 22.2 C4.2 20.8 4.8 19.5 5.6 18.3 L2.6 13.8 L9.4 7 L13.9 10 C15.1 9.2 16.4 8.6 17.8 8.2 Z" transform="translate(3.2 0.2) scale(0.865)" fill="#f7b932" stroke="#0d0f14" stroke-width="3.2" stroke-linejoin="round" />
+        <polygon points="24,13.2 33.4,18.6 33.4,29.4 24,34.8 14.6,29.4 14.6,18.6" fill="#8b5a34" stroke="#0d0f14" stroke-width="2.6" stroke-linejoin="round" />
+        <polygon points="24,19.4 28,21.7 28,26.3 24,28.6 20,26.3 20,21.7" fill="#252930" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
+      `;
+      emblemEl.replaceChildren(svg);
+      return;
+    }
+
+    if (hint === 'wave' && !isBossMission) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 40 40');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('class', 'mission-hero-emblem-svg ico-arcade');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = `
+        <rect x="8" y="5" width="4.5" height="30" rx="2" fill="#cbd5e1" stroke="#0d0f14" stroke-width="2.4" />
+        <path d="M12.5 7.5 L33.5 13.8 L12.5 22.5 Z" fill="#ef4444" stroke="#0d0f14" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M14.5 11.5 L26.5 14.8 L14.5 19.2 Z" fill="#fde047" />
+        <circle cx="10.25" cy="5.5" r="3" fill="#f7b932" stroke="#0d0f14" stroke-width="2" />
+      `;
+      emblemEl.replaceChildren(svg);
+      return;
+    }
+
+    const img = document.createElement('img');
+    img.className = 'mission-hero-emblem-img';
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    img.draggable = false;
+    if (hint === 'crate' || hint === 'crate-level') {
+      emblemEl.replaceChildren(
+        createBenchCrateImg(this.state.crateLevel || 1, 'mission-hero-emblem-svg ico-arcade')
+      );
+      return;
+    } else if (hint === 'arsenal') {
+      img.src = './assets/ui/icon_armory.png';
+    } else if (isBossMission) {
+      img.src = getArcadeBossDataUrl(1);
+    } else {
+      img.src = './assets/ui/icon_missions.png?v=1';
+    }
+    emblemEl.replaceChildren(img);
   }
 
   renderMissionsModal() {
@@ -2319,12 +2419,6 @@ export class UIController {
       head.className = 'mission-hero-head';
       const emblem = document.createElement('div');
       emblem.className = 'mission-hero-emblem';
-      const emblemImg = document.createElement('img');
-      emblemImg.className = 'mission-hero-emblem-img';
-      emblemImg.alt = '';
-      emblemImg.setAttribute('aria-hidden', 'true');
-      emblemImg.draggable = false;
-      emblem.appendChild(emblemImg);
 
       const meta = document.createElement('div');
       meta.className = 'mission-hero-meta';
@@ -2353,7 +2447,7 @@ export class UIController {
 
       body.append(head, progWrap, cta);
       this.elMissionsActiveCard.replaceChildren(top, body);
-      this._missionHeroRefs = { tag, reward, emblemImg, sub, title, fill, progTxt, cta, prevKey: '' };
+      this._missionHeroRefs = { tag, reward, emblem, sub, title, fill, progTxt, cta, prevKey: '' };
     }
 
     const hRefs = this._missionHeroRefs;
@@ -2364,7 +2458,7 @@ export class UIController {
       this.elMissionsActiveCard.classList.toggle('is-claimable', m.done);
       hRefs.tag.textContent = m.isRepeatable ? `KONTRAT #${m.number - ONBOARDING_MISSIONS.length}` : `GÖREV #${m.number}`;
       this._fillMissionRewardEl(hRefs.reward, m.reward);
-      hRefs.emblemImg.src = this._getMissionEmblemSrc(m.hint);
+      this._renderMissionEmblem(hRefs.emblem, m);
       hRefs.sub.textContent = m.done
         ? 'ÖDÜL ALINMAYA HAZIR'
         : m.isRepeatable
@@ -3064,6 +3158,34 @@ export class UIController {
     }
   }
 
+  renderBenchBackground(force = false) {
+    if (!this.elBenchArtCanvas || !this.elCrateStation) return;
+    const w = Math.round(this.elCrateStation.clientWidth || 0);
+    const h = Math.round(this.elCrateStation.clientHeight || 0);
+    if (w < 80 || h < 50) return;
+
+    const cs = getComputedStyle(this.elCrateStation);
+    const rootCs = getComputedStyle(document.documentElement);
+    const apronH = Math.round(parseFloat(cs.getPropertyValue('--bench-apron-h'))) || 30;
+    const lipH = Math.round(parseFloat(cs.getPropertyValue('--bench-lip-h'))) || 8;
+    const biome = document.documentElement.dataset.biome || 'desert';
+    const rimTint = rootCs.getPropertyValue('--biome-rim-tint').trim() || '#f5c431';
+    const ambientGlow = rootCs.getPropertyValue('--biome-ambient-glow').trim() || 'rgba(248, 210, 125, 0.24)';
+    const lowFx = Boolean(this.state?.lowFxMode);
+
+    const key = `${w}|${h}|${apronH}|${lipH}|${biome}|${lowFx ? 1 : 0}`;
+    if (!force && this._benchBgKey === key) return;
+    this._benchBgKey = key;
+
+    renderWorkbenchCanvas(this.elBenchArtCanvas, {
+      apronH,
+      lipH,
+      rimTint,
+      ambientGlow,
+      lowFx,
+    });
+  }
+
   refreshBench() {
     const showRoll = Boolean(this.pendingRoll);
     if (this._hudCache.showRoll !== showRoll) {
@@ -3072,6 +3194,7 @@ export class UIController {
       this.elRollCard.classList.toggle('hidden', !showRoll);
     }
 
+    this.renderBenchBackground();
     if (showRoll) return;
 
     const lv = this.state.crateLevel || 1;
@@ -3079,7 +3202,7 @@ export class UIController {
     if (this.elBenchArmoryStage && this._benchCrateArtLv !== visualLv) {
       this._benchCrateArtLv = visualLv;
       this.elBenchArmoryStage.replaceChildren(
-        createArcadeCrateEvoSvg(visualLv, 'armory-svg ico-arcade bench-crate-evo-svg')
+        createBenchCrateImg(visualLv, 'armory-img bench-crate-evo-img')
       );
     }
     const isMaxLv = lv >= MAX_CRATE_LEVEL;
@@ -3172,12 +3295,26 @@ export class UIController {
       if (this._hudCache.autoStopColor !== stopColor) {
         this._hudCache.autoStopColor = stopColor;
         this.elCrateAutoDot?.style.setProperty('--auto-stop-color', stopColor);
+        this.elBtnCrateAuto.style.setProperty('--auto-stop-color', stopColor);
+      }
+      const autoMode = !autoUnlocked ? 'locked' : this.autoCrateActive ? 'active' : 'ready';
+      const autoArtKey = `${autoMode}|${stopColor}`;
+      if (this.elBenchAutoStage && this._benchAutoArtKey !== autoArtKey) {
+        this._benchAutoArtKey = autoArtKey;
+        this.elBenchAutoStage.replaceChildren(
+          createBenchAutoImg(autoMode, stopColor, 'auto-box-img')
+        );
       }
     }
 
     if (this._hudCache.isOpeningCrate !== this.isOpeningCrate) {
       this._hudCache.isOpeningCrate = this.isOpeningCrate;
       this.elBtnMainCrate.classList.toggle('is-opening', this.isOpeningCrate);
+    }
+    const isEmpty = bones < 1 && !this.isOpeningCrate;
+    if (this._hudCache.benchEmpty !== isEmpty) {
+      this._hudCache.benchEmpty = isEmpty;
+      this.elBtnMainCrate.classList.toggle('is-empty', isEmpty);
     }
     const countLabel = bones.toLocaleString('tr-TR');
     if (this._hudCache.benchBonesLabel !== countLabel) {
@@ -3210,12 +3347,18 @@ export class UIController {
       this.elStatsRecDps.textContent = `${fmtVal(recDps)} DPS`;
     }
     if (this.elStatsReadinessFill) {
-      const fillPct = Math.max(6, Math.min(100, Math.round((readiness.ratio / 1.5) * 100)));
+      const fillPct = Math.max(6, Math.min(100, Math.round((readiness.ratio / 1.6) * 100)));
       this.elStatsReadinessFill.style.width = `${fillPct}%`;
       this.elStatsReadinessFill.className = `stats-readiness-fill is-${readiness.tier}`;
     }
     if (this.elStatsReadinessPill) {
-      const icon = readiness.tier === 'good' ? '✓' : readiness.tier === 'warn' ? '▲' : '⚠';
+      const icon = readiness.tier === 'good'
+        ? '✓'
+        : readiness.tier === 'balanced'
+          ? '⚖'
+          : readiness.tier === 'warn'
+            ? '▲'
+            : '⚠';
       this.elStatsReadinessPill.textContent = `${icon} ${readiness.label} • %${readiness.pct}`;
       this.elStatsReadinessPill.className = `stats-readiness-pill is-${readiness.tier}`;
     }
@@ -3279,7 +3422,9 @@ export class UIController {
       }
     } else {
       if (this.elStatsTabSub) {
-        this.elStatsTabSub.textContent = `Anlık Ordu DPS (${fmtVal(stats.totalDps)})`;
+        this.elStatsTabSub.textContent = stats.defenseMult > 1.02
+          ? `Silah+Komutan: ${fmtVal(stats.rawTotalDps)} • Kontrol ×${stats.defenseMult.toFixed(2)} = ${fmtVal(stats.totalDps)}`
+          : `Anlık Ordu DPS (${fmtVal(stats.totalDps)})`;
       }
       for (const item of stats.weaponEntries) {
         rows.push({
@@ -3825,12 +3970,12 @@ export class UIController {
       this._crateEvoKey = evoKey;
       if (this.elModalCrateCurArt) {
         this.elModalCrateCurArt.replaceChildren(
-          createArcadeCrateEvoSvg(lv, 'crate-hero-svg crate-svg-cur')
+          createBenchCrateImg(lv, 'crate-hero-svg crate-svg-cur')
         );
       }
       if (this.elModalCrateNextArt) {
         this.elModalCrateNextArt.replaceChildren(
-          createArcadeCrateEvoSvg(nextLv, 'crate-hero-svg crate-svg-next')
+          createBenchCrateImg(nextLv, 'crate-hero-svg crate-svg-next')
         );
       }
     }
