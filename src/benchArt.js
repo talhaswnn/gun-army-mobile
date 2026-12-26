@@ -8,7 +8,7 @@
 // Zero external raster PNGs, zero aspect-ratio stretching, zero <feTurbulence>.
 // ============================================================================
 
-import { getCrateVisualTier } from './arcadeUiArt.js?v=140';
+import { getCrateVisualTier } from './arcadeUiArt.js?v=141';
 
 const INK = '#0d0f14';
 
@@ -910,131 +910,460 @@ const CRATE_25D_PALETTES = {
 
 const _crateDataUrlCache = new Map();
 
-export function getBenchCrateDataUrl(level = 1) {
-  const lv = Math.max(1, Math.min(20, Math.floor(level || 1)));
-  if (_crateDataUrlCache.has(lv)) return _crateDataUrlCache.get(lv);
-
-  const tier = getCrateVisualTier(lv);
-  const sub = Math.max(0, Math.min(4, lv - tier.min));
-  const p = CRATE_25D_PALETTES[tier.id] || CRATE_25D_PALETTES[1];
-
-  const c = makeOffscreen(200, 164);
-  const ctx = c.getContext('2d');
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  if (tier.id >= 3) {
-    const aura = ctx.createRadialGradient(100, 96, 16, 100, 96, 84);
-    aura.addColorStop(0, tier.glow);
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(100, 96, 84, 0, Math.PI * 2);
+function drawBenchCrateStars(ctx, sub, baseY = 122) {
+  if (sub <= 0) return;
+  const starLayouts = {
+    1: [[100, baseY, 11.5]],
+    2: [[85, baseY, 10.0], [115, baseY, 10.0]],
+    3: [[76, baseY + 1, 8.8], [100, baseY - 3, 10.0], [124, baseY + 1, 8.8]],
+    4: [[70, baseY + 1, 7.8], [90, baseY - 2, 8.6], [110, baseY - 2, 8.6], [130, baseY + 1, 7.8]],
+  };
+  const pts = starLayouts[sub] || starLayouts[4];
+  for (const [sx, sy, sr] of pts) {
+    const sg = ctx.createLinearGradient(0, sy - sr, 0, sy + sr);
+    sg.addColorStop(0, '#fff9bd');
+    sg.addColorStop(0.5, '#f7be2e');
+    sg.addColorStop(1, '#b86c08');
+    ctx.fillStyle = sg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    drawStarPolygon(ctx, sx, sy, sr, sr * 0.45);
     ctx.fill();
+    ctx.stroke();
   }
+}
 
-  drawContactShadow(ctx, 100, 148, 78, 8.5);
+function drawMetalWearTexture(ctx, x, y, w, h, seed, opts = {}) {
+  const rng = mulberry32(seed);
+  const grainCount = opts.grainCount ?? 18;
+  const scuffCount = opts.scuffCount ?? 8;
+  const sheenAlpha = opts.sheenAlpha ?? 0.08;
+  const darkAlpha = opts.darkAlpha ?? 0.14;
+  const lightAlpha = opts.lightAlpha ?? 0.11;
+  const lightCol = opts.lightCol || '255, 255, 255';
 
-  // Top carry handle
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.moveTo(74, 48);
-  ctx.lineTo(74, 34);
-  ctx.quadraticCurveTo(74, 28, 81, 28);
-  ctx.lineTo(119, 28);
-  ctx.quadraticCurveTo(126, 28, 126, 34);
-  ctx.lineTo(126, 48);
-  ctx.stroke();
-  ctx.strokeStyle = p.strap[0];
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(82, 26.5);
-  ctx.lineTo(118, 26.5);
-  ctx.stroke();
+  ctx.save();
+  // Diagonal soft sheen band
+  const sheen = ctx.createLinearGradient(x, y, x + w, y + h);
+  sheen.addColorStop(0, `rgba(${lightCol}, ${sheenAlpha})`);
+  sheen.addColorStop(0.28, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.55, `rgba(${lightCol}, ${sheenAlpha * 0.6})`);
+  sheen.addColorStop(0.75, 'rgba(0,0,0,0)');
+  sheen.addColorStop(1, `rgba(0, 0, 0, ${darkAlpha})`);
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, w, h);
 
-  // Lower 2.5D Front Case Body
-  const fGrad = ctx.createLinearGradient(0, 76, 0, 146);
-  fGrad.addColorStop(0, p.front[0]);
-  fGrad.addColorStop(0.55, p.front[1]);
-  fGrad.addColorStop(1, p.front[2]);
-  ctx.fillStyle = fGrad;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 4.2;
-  ctx.beginPath();
-  ctx.roundRect(26, 76, 148, 70, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  // Recessed armored front inner panel
-  ctx.fillStyle = 'rgba(10, 14, 20, 0.24)';
-  ctx.strokeStyle = 'rgba(13, 15, 20, 0.55)';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.roundRect(38, 88, 124, 46, 5);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
-  ctx.lineWidth = 2;
-  for (let rx = 50; rx <= 150; rx += 20) {
+  // Subtle horizontal brushed-metal micro grain
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < grainCount; i++) {
+    const gy = y + rng() * h;
+    const gx = x + rng() * (w * 0.4);
+    const gl = (0.25 + rng() * 0.55) * w;
+    ctx.strokeStyle = i % 2 === 0
+      ? `rgba(8, 10, 14, ${darkAlpha * (0.35 + rng() * 0.4)})`
+      : `rgba(${lightCol}, ${lightAlpha * (0.3 + rng() * 0.45)})`;
     ctx.beginPath();
-    ctx.moveTo(rx, 92);
-    ctx.lineTo(rx, 130);
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(Math.min(x + w, gx + gl), gy);
     ctx.stroke();
   }
 
-  // Twin vertical armored straps
-  for (const sx of [46, 136]) {
-    const sg = ctx.createLinearGradient(0, 76, 0, 146);
-    sg.addColorStop(0, p.strap[0]);
-    sg.addColorStop(0.5, p.strap[1]);
-    sg.addColorStop(1, p.strap[2]);
-    ctx.fillStyle = sg;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.2;
-    ctx.fillRect(sx, 76, 18, 70);
-    ctx.strokeRect(sx, 76, 18, 70);
-    drawRivet3D(ctx, sx + 9, 136, 2.8, tier.id === 3 || tier.id === 4);
-  }
-
-  // Bottom corner armor plates
-  for (const isRight of [false, true]) {
-    ctx.save();
-    if (isRight) {
-      ctx.translate(200, 0);
-      ctx.scale(-1, 1);
-    }
-    const cg = ctx.createLinearGradient(0, 124, 0, 146);
-    cg.addColorStop(0, p.corner[0]);
-    cg.addColorStop(1, p.corner[1]);
-    ctx.fillStyle = cg;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.2;
+  // Crisp subtle wear scuffs & tiny dings
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < scuffCount; i++) {
+    const sx = x + 4 + rng() * (w - 8);
+    const sy = y + 3 + rng() * (h - 6);
+    const len = 3 + rng() * 7;
+    const ang = (rng() - 0.5) * 0.55;
+    ctx.strokeStyle = `rgba(${lightCol}, ${lightAlpha * (0.55 + rng() * 0.6)})`;
     ctx.beginPath();
-    ctx.moveTo(26, 124);
-    ctx.lineTo(40, 124);
-    ctx.lineTo(40, 134);
-    ctx.lineTo(50, 134);
-    ctx.lineTo(50, 146);
-    ctx.lineTo(32, 146);
-    ctx.quadraticCurveTo(26, 146, 26, 140);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCrateFeet(ctx, colors = ['#6b7b8f', '#414c5c', '#212731']) {
+  for (const fx of [31, 145]) {
+    ctx.save();
+    // Soft sole contact shadow under each foot
+    ctx.fillStyle = 'rgba(6, 8, 12, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(fx + 12, 151.8, 13.5, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chunky beveled armored foot block (sits right under bottom body corners)
+    const fg = ctx.createLinearGradient(0, 142.5, 0, 151);
+    fg.addColorStop(0, colors[0]);
+    fg.addColorStop(0.55, colors[1]);
+    fg.addColorStop(1, colors[2]);
+    ctx.fillStyle = fg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(fx, 142.5);
+    ctx.lineTo(fx + 24, 142.5);
+    ctx.lineTo(fx + 26, 149.5);
+    ctx.quadraticCurveTo(fx + 26, 151.5, fx + 23.5, 151.5);
+    ctx.lineTo(fx + 0.5, 151.5);
+    ctx.quadraticCurveTo(fx - 2, 151.5, fx - 2, 149.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Upper bevel highlight ridge & sole rubber line
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(fx + 2.5, 144.8);
+    ctx.lineTo(fx + 21.5, 144.8);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(8, 10, 14, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(fx + 1, 149.2);
+    ctx.lineTo(fx + 23, 149.2);
+    ctx.stroke();
+    drawRivet3D(ctx, fx + 12, 146.9, 1.35, false);
     ctx.restore();
   }
+}
 
-  // 2.5D Lid Top Perspective Plane
-  const topG = ctx.createLinearGradient(0, 44, 0, 66);
-  topG.addColorStop(0, p.top[0]);
-  topG.addColorStop(1, p.top[1]);
-  ctx.fillStyle = topG;
+function drawCrateSideFlanks(ctx, leftGradColors, rightGradColors) {
+  ctx.save();
+  // Left 3D bevel flank (warm top-left key light)
+  const lg = ctx.createLinearGradient(26, 76, 33, 76);
+  lg.addColorStop(0, leftGradColors[0]);
+  lg.addColorStop(1, leftGradColors[1]);
+  ctx.fillStyle = lg;
+  ctx.fillRect(26, 76, 7, 70);
+  // Crisp vertical chamfer highlight line
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(28.5, 82);
+  ctx.lineTo(28.5, 140);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(13, 15, 20, 0.30)';
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(32.5, 82);
+  ctx.lineTo(32.5, 140);
+  ctx.stroke();
+
+  // Right 3D bevel flank (deep shadowed side wall)
+  const rg = ctx.createLinearGradient(167, 76, 174, 76);
+  rg.addColorStop(0, rightGradColors[0]);
+  rg.addColorStop(1, rightGradColors[1]);
+  ctx.fillStyle = rg;
+  ctx.fillRect(167, 76, 7, 70);
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.42)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(167.5, 82);
+  ctx.lineTo(167.5, 140);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCrateRearHinges(ctx, colors = ['#9aa8ba', '#5c6b7e', '#2f3845']) {
+  for (const hx of [46, 138]) {
+    ctx.save();
+    const hg = ctx.createLinearGradient(0, 40.5, 0, 46.5);
+    hg.addColorStop(0, colors[0]);
+    hg.addColorStop(0.5, colors[1]);
+    hg.addColorStop(1, colors[2]);
+    ctx.fillStyle = hg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(hx, 40.5, 16, 5.8, 2.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cylindrical specular highlight stripe
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.46)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(hx + 2.5, 42.3);
+    ctx.lineTo(hx + 13.5, 42.3);
+    ctx.stroke();
+
+    // Machined end caps & barrel seam rings
+    ctx.strokeStyle = 'rgba(13, 15, 20, 0.55)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(hx + 4.8, 41.2);
+    ctx.lineTo(hx + 4.8, 45.6);
+    ctx.moveTo(hx + 11.2, 41.2);
+    ctx.lineTo(hx + 11.2, 45.6);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawCrateCornerPlate(ctx, x, y, w, h, flipX, flipY, colors, isBrass = false, lw = 2.8) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+
+  const legW = Math.round(w * 0.44);
+  const armH = Math.round(h * 0.42);
+  const buildPath = (ox = 0, oy = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(w + ox, oy);
+    ctx.lineTo(w + ox, armH + oy);
+    ctx.lineTo(legW + ox, armH + oy);
+    ctx.lineTo(legW + ox, h + oy);
+    ctx.lineTo(ox, h + oy);
+    ctx.closePath();
+  };
+
+  // Cast drop shadow behind bracket onto crate body
+  ctx.fillStyle = 'rgba(8, 10, 14, 0.38)';
+  buildPath(1.6, 2.1);
+  ctx.fill();
+
+  const g = ctx.createLinearGradient(0, 0, w * 0.45, h);
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(0.5, colors[1]);
+  g.addColorStop(1, colors[2] || colors[1]);
+  ctx.fillStyle = g;
+  buildPath(0, 0);
+  ctx.fill();
+
+  // Diagonal 2-layer metallic specular band clipped to bracket face
+  ctx.save();
+  buildPath(0, 0);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(-2, 10);
+  ctx.lineTo(14, -4);
+  ctx.lineTo(20, -4);
+  ctx.lineTo(2, 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.beginPath();
+  ctx.moveTo(15, -4);
+  ctx.lineTo(18, -4);
+  ctx.lineTo(2, 19);
+  ctx.lineTo(-1, 19);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 4.2;
+  ctx.lineWidth = lw;
+  buildPath(0, 0);
+  ctx.stroke();
+
+  // Chamfered inner light bevel (top + outer edge)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.40)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(2.4, h - 2.6);
+  ctx.lineTo(2.4, 2.4);
+  ctx.lineTo(w - 2.6, 2.4);
+  ctx.stroke();
+
+  // Crisp metallic edge-wear chip catchlight at outer apex
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+  ctx.fillRect(1.8, 1.8, 3.2, 1.5);
+  ctx.fillRect(1.8, 1.8, 1.5, 3.2);
+
+  // Inner dark shadow bevel along lower cutout
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.42)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(w - 2.2, armH - 1.8);
+  ctx.lineTo(legW - 1.8, armH - 1.8);
+  ctx.lineTo(legW - 1.8, h - 2.2);
+  ctx.stroke();
+
+  drawRivet3D(ctx, Math.round(w * 0.23), Math.round(h * 0.22), 2.15, isBrass);
+  drawRivet3D(ctx, Math.round(w * 0.74), Math.round(h * 0.21), 1.9, isBrass);
+  drawRivet3D(ctx, Math.round(w * 0.22), Math.round(h * 0.74), 1.9, isBrass);
+  ctx.restore();
+}
+
+function drawBenchCrateTier1(ctx, sub) {
+  // Grounded horizontal contact shadow aligned to armored feet
+  drawContactShadow(ctx, 100, 151, 80, 8.5);
+  drawCrateRearHinges(ctx, ['#9aa9bc', '#5c6b7e', '#2f3845']);
+
+  // Lower 2.5D olive-drab front case body (with 3D side flanks, wear & AO)
+  const fGrad = ctx.createLinearGradient(0, 76, 0, 146);
+  fGrad.addColorStop(0, '#7c8b55');
+  fGrad.addColorStop(0.42, '#606d41');
+  fGrad.addColorStop(1, '#3d4727');
+  ctx.fillStyle = fGrad;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.0;
+  ctx.beginPath();
+  ctx.roundRect(26, 76, 148, 70, 7);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 26, 76, 148, 70, 1011, {
+    grainCount: 22,
+    scuffCount: 9,
+    sheenAlpha: 0.08,
+    darkAlpha: 0.16,
+    lightCol: '226, 236, 190',
+  });
+  drawCrateSideFlanks(ctx, ['rgba(182, 198, 128, 0.34)', 'rgba(182, 198, 128, 0)'], ['rgba(18, 24, 10, 0)', 'rgba(14, 18, 8, 0.42)']);
+  // Bottom rim ambient occlusion
+  const botAo = ctx.createLinearGradient(0, 134, 0, 146);
+  botAo.addColorStop(0, 'rgba(8,10,14,0)');
+  botAo.addColorStop(1, 'rgba(8,10,14,0.34)');
+  ctx.fillStyle = botAo;
+  ctx.fillRect(26, 134, 148, 12);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.0;
+  ctx.beginPath();
+  ctx.roundRect(26, 76, 148, 70, 7);
+  ctx.stroke();
+
+  // Chunky bolted armored steel feet
+  drawCrateFeet(ctx, ['#7b8b9f', '#4c596a', '#242c37']);
+
+  // Recessed armored front inner panel with stepped bevel
+  ctx.save();
+  const panG = ctx.createLinearGradient(0, 86, 0, 138);
+  panG.addColorStop(0, '#4f5b35');
+  panG.addColorStop(0.55, '#58653c');
+  panG.addColorStop(1, '#444f2d');
+  ctx.fillStyle = panG;
+  ctx.strokeStyle = '#252c18';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(35, 86, 130, 51, 5);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 35, 86, 130, 51, 1022, {
+    grainCount: 16,
+    scuffCount: 7,
+    sheenAlpha: 0.06,
+    darkAlpha: 0.14,
+    lightCol: '215, 228, 172',
+  });
+  // Top inner shadow cast into recess
+  const recTopSh = ctx.createLinearGradient(0, 86, 0, 95);
+  recTopSh.addColorStop(0, 'rgba(8,10,14,0.44)');
+  recTopSh.addColorStop(1, 'rgba(8,10,14,0)');
+  ctx.fillStyle = recTopSh;
+  ctx.fillRect(35, 86, 130, 9);
+  ctx.restore();
+  ctx.stroke();
+  // Bottom inner panel catchlight ridge
+  ctx.strokeStyle = 'rgba(220, 232, 178, 0.24)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(40, 135.5);
+  ctx.lineTo(160, 135.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle side vertical ribs inside front panel
+  for (const rx of [43.5, 156.5]) {
+    ctx.strokeStyle = 'rgba(13, 15, 20, 0.35)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(rx, 94);
+    ctx.lineTo(rx, 130);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(218, 232, 176, 0.16)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(rx + 1.4, 94);
+    ctx.lineTo(rx + 1.4, 130);
+    ctx.stroke();
+  }
+
+  // Sculpted 3D embossed X-rib reinforcement with real cast shadow & weld plate
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Soft cast drop shadow beneath X-ribs
+  ctx.strokeStyle = 'rgba(12, 15, 8, 0.42)';
+  ctx.lineWidth = 13.0;
+  ctx.beginPath();
+  ctx.moveTo(49, 98.5);
+  ctx.lineTo(153, 131.5);
+  ctx.moveTo(153, 98.5);
+  ctx.lineTo(49, 131.5);
+  ctx.stroke();
+  // Dark stamped outer bevel
+  ctx.strokeStyle = '#252b17';
+  ctx.lineWidth = 12.2;
+  ctx.beginPath();
+  ctx.moveTo(48, 96);
+  ctx.lineTo(152, 129);
+  ctx.moveTo(152, 96);
+  ctx.lineTo(48, 129);
+  ctx.stroke();
+  // Rib raised olive body
+  ctx.strokeStyle = '#7e8e56';
+  ctx.lineWidth = 7.4;
+  ctx.stroke();
+  // Lower dark shade bevel
+  ctx.strokeStyle = 'rgba(32, 40, 20, 0.45)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(48, 98.3);
+  ctx.lineTo(152, 131.3);
+  ctx.moveTo(152, 98.3);
+  ctx.lineTo(48, 131.3);
+  ctx.stroke();
+  // Crisp olive-yellow top bevel catchlight
+  ctx.strokeStyle = '#b4c486';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(48, 94.0);
+  ctx.lineTo(152, 127.0);
+  ctx.moveTo(152, 94.0);
+  ctx.lineTo(48, 127.0);
+  ctx.stroke();
+  // Sculpted center metallic weld plate with 4 micro rivets
+  ctx.fillStyle = '#5c693d';
+  ctx.strokeStyle = '#252b17';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.roundRect(90, 106.5, 20, 12, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(218, 232, 178, 0.34)';
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(92, 108);
+  ctx.lineTo(108, 108);
+  ctx.stroke();
+  drawRivet3D(ctx, 93.5, 109.5, 1.05, false);
+  drawRivet3D(ctx, 106.5, 109.5, 1.05, false);
+  drawRivet3D(ctx, 93.5, 115.5, 1.05, false);
+  drawRivet3D(ctx, 106.5, 115.5, 1.05, false);
+  ctx.restore();
+
+  // Overhanging cast shadow thrown by lid rim onto front face
+  const lidCast = ctx.createLinearGradient(0, 79, 0, 88);
+  lidCast.addColorStop(0, 'rgba(8, 10, 14, 0.52)');
+  lidCast.addColorStop(1, 'rgba(8, 10, 14, 0)');
+  ctx.fillStyle = lidCast;
+  ctx.fillRect(28, 79, 144, 9);
+
+  // 2.5D Angled Lid Top Plane (with brushed olive texture & cast shadow under handle)
+  ctx.save();
+  const topG = ctx.createLinearGradient(0, 44, 0, 66);
+  topG.addColorStop(0, '#a3b377');
+  topG.addColorStop(0.55, '#899860');
+  topG.addColorStop(1, '#6c7a49');
+  ctx.fillStyle = topG;
   ctx.beginPath();
   ctx.moveTo(22, 66);
   ctx.lineTo(38, 44);
@@ -1042,119 +1371,1718 @@ export function getBenchCrateDataUrl(level = 1) {
   ctx.lineTo(178, 66);
   ctx.closePath();
   ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 22, 44, 156, 22, 1033, {
+    grainCount: 14,
+    scuffCount: 5,
+    sheenAlpha: 0.14,
+    darkAlpha: 0.12,
+    lightCol: '240, 248, 210',
+  });
+  // Recessed stamped groove rectangle on lid top
+  ctx.strokeStyle = 'rgba(28, 35, 18, 0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(41, 61);
+  ctx.lineTo(50, 49);
+  ctx.lineTo(150, 49);
+  ctx.lineTo(159, 61);
+  ctx.closePath();
+  ctx.stroke();
+  // Realistic cast shadow of handle across lid top
+  ctx.fillStyle = 'rgba(12, 16, 10, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(101, 51, 30, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.8;
+  ctx.beginPath();
+  ctx.moveTo(22, 66);
+  ctx.lineTo(38, 44);
+  ctx.lineTo(162, 44);
+  ctx.lineTo(178, 66);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(248, 252, 222, 0.44)';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(42, 46.8);
+  ctx.lineTo(158, 46.8);
+  ctx.stroke();
+  ctx.restore();
+
+  // Riveted top mounting plates + 3D hinge knuckles + folded ribbed carry handle
+  for (const hx of [62, 120]) {
+    const mpG = ctx.createLinearGradient(hx, 40, hx, 49);
+    mpG.addColorStop(0, '#8d9cb0');
+    mpG.addColorStop(1, '#4b5768');
+    ctx.fillStyle = mpG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(hx, 40, 18, 8.5, 2.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(hx + 2.5, 42);
+    ctx.lineTo(hx + 15.5, 42);
+    ctx.stroke();
+    drawRivet3D(ctx, hx + 4.3, 44.5, 1.35, false);
+    drawRivet3D(ctx, hx + 13.7, 44.5, 1.35, false);
+  }
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 9.0;
+  ctx.beginPath();
+  ctx.moveTo(71, 42.5);
+  ctx.lineTo(75.5, 29);
+  ctx.lineTo(124.5, 29);
+  ctx.lineTo(129, 42.5);
+  ctx.stroke();
+  ctx.strokeStyle = '#738397';
+  ctx.lineWidth = 4.6;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(226, 236, 246, 0.48)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(71.5, 41);
+  ctx.lineTo(75.8, 28.2);
+  ctx.moveTo(124.2, 28.2);
+  ctx.lineTo(128.5, 41);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
-  ctx.lineWidth = 2.2;
+  // Contoured ribbed grip sleeve
+  const gripG = ctx.createLinearGradient(0, 22.5, 0, 34);
+  gripG.addColorStop(0, '#a4b4c7');
+  gripG.addColorStop(0.35, '#738296');
+  gripG.addColorStop(1, '#394350');
+  ctx.fillStyle = gripG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.moveTo(43, 47.5);
-  ctx.lineTo(157, 47.5);
+  ctx.roundRect(79, 23.5, 42, 10, 4);
+  ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(83.5, 25.8);
+  ctx.lineTo(116.5, 25.8);
+  ctx.stroke();
+  // Subtle rubber grip ridges
+  ctx.strokeStyle = 'rgba(13, 15, 20, 0.34)';
+  ctx.lineWidth = 1.2;
+  for (let gx = 89; gx <= 111; gx += 5.5) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 26);
+    ctx.lineTo(gx, 32);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Front vertical lid rim (with chamfer highlight & crisp seam)
+  const lidFG = ctx.createLinearGradient(0, 64, 0, 80);
+  lidFG.addColorStop(0, '#89985e');
+  lidFG.addColorStop(0.45, '#687645');
+  lidFG.addColorStop(1, '#444e2d');
+  ctx.fillStyle = lidFG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.8;
+  ctx.beginPath();
+  ctx.roundRect(22, 64, 156, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(244, 250, 210, 0.34)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(27, 66.5);
+  ctx.lineTo(173, 66.5);
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(24, 80);
+  ctx.lineTo(176, 80);
+  ctx.stroke();
+
+  // 4 Bolted Matte Slate-Steel Corner Armor Brackets (with cast shadows & bevels)
+  const slateCol = ['#95a5b8', '#627185', '#394352'];
+  drawCrateCornerPlate(ctx, 22, 64, 25, 22, false, false, slateCol, false, 2.7);
+  drawCrateCornerPlate(ctx, 178, 64, 25, 22, true, false, slateCol, false, 2.7);
+  drawCrateCornerPlate(ctx, 25, 146, 25, 22, false, true, slateCol, false, 2.7);
+  drawCrateCornerPlate(ctx, 175, 146, 25, 22, true, true, slateCol, false, 2.7);
+
+  // Small rear top corner brackets
+  for (const [bx, skew] of [[37, -1], [163, 1]]) {
+    ctx.fillStyle = '#6c7c8f';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    if (skew < 0) {
+      ctx.moveTo(bx, 44);
+      ctx.lineTo(bx + 18, 44);
+      ctx.lineTo(bx + 14, 51);
+      ctx.lineTo(bx - 5, 51);
+    } else {
+      ctx.moveTo(bx, 44);
+      ctx.lineTo(bx - 18, 44);
+      ctx.lineTo(bx - 14, 51);
+      ctx.lineTo(bx + 5, 51);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Heavy-duty Central Hinged Steel Military Clasp (with deeper shadow cavity & 2-layer specular)
+  ctx.fillStyle = 'rgba(6, 8, 12, 0.56)';
+  ctx.beginPath();
+  ctx.roundRect(87, 79, 29, 27, 4.5);
+  ctx.fill();
+
+  const topPlateG = ctx.createLinearGradient(0, 61, 0, 78);
+  topPlateG.addColorStop(0, '#adc0d4');
+  topPlateG.addColorStop(0.45, '#738294');
+  topPlateG.addColorStop(1, '#465161');
+  ctx.fillStyle = topPlateG;
+  ctx.beginPath();
+  ctx.roundRect(86, 61, 28, 17, 3);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.beginPath();
+  ctx.moveTo(86, 72);
+  ctx.lineTo(100, 59);
+  ctx.lineTo(106, 59);
+  ctx.lineTo(92, 75);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(86, 61, 28, 17, 3);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.44)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(89, 63.2);
+  ctx.lineTo(111, 63.2);
+  ctx.stroke();
+  drawRivet3D(ctx, 90.5, 66.2, 1.55, false);
+  drawRivet3D(ctx, 109.5, 66.2, 1.55, false);
+
+  // Lower latch base plate with recessed shadow pocket
+  const botPlateG = ctx.createLinearGradient(0, 78, 0, 102);
+  botPlateG.addColorStop(0, '#8292a5');
+  botPlateG.addColorStop(0.55, '#596678');
+  botPlateG.addColorStop(1, '#39424f');
+  ctx.fillStyle = botPlateG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(88, 78, 24, 24, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1b2028';
+  ctx.beginPath();
+  ctx.roundRect(92, 81, 16, 15, 2);
+  ctx.fill();
+  drawRivet3D(ctx, 92, 97.5, 1.45, false);
+  drawRivet3D(ctx, 108, 97.5, 1.45, false);
+
+  // Horizontal steel hinge pin cylinder at lid seam
+  const pinG = ctx.createLinearGradient(0, 76, 0, 81);
+  pinG.addColorStop(0, '#dbe4ef');
+  pinG.addColorStop(0.5, '#8b99ab');
+  pinG.addColorStop(1, '#3d4754');
+  ctx.fillStyle = pinG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.roundRect(89.5, 76, 21, 5, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rectangular hinged latch loop
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 5.4;
+  ctx.beginPath();
+  ctx.roundRect(92.5, 71, 15, 17, 2.5);
+  ctx.stroke();
+  ctx.strokeStyle = '#c1cfde';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // Inner toggle tongue with specular tip
+  const togG = ctx.createLinearGradient(0, 81, 0, 94);
+  togG.addColorStop(0, '#8d9cb0');
+  togG.addColorStop(1, '#414b59');
+  ctx.fillStyle = togG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.roundRect(95.5, 81, 9, 13, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#c9d6e4';
+  ctx.fillRect(97, 83, 6, 2.6);
+
+  drawBenchCrateStars(ctx, sub, 123);
+}
+
+function drawBenchCrateTier5(ctx, sub) {
+  // Subtle crimson-orange reactor aura
+  const aura = ctx.createRadialGradient(100, 96, 14, 100, 96, 86);
+  aura.addColorStop(0, 'rgba(239, 68, 68, 0.36)');
+  aura.addColorStop(0.55, 'rgba(244, 63, 94, 0.14)');
+  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(100, 96, 86, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawContactShadow(ctx, 100, 151, 80, 8.5);
+  drawCrateRearHinges(ctx, ['#f87171', '#b91c1c', '#4c0519']);
+
+  // Lower 2.5D dark obsidian-plum forged metal body
+  const fGrad = ctx.createLinearGradient(0, 76, 0, 146);
+  fGrad.addColorStop(0, '#4b2a46');
+  fGrad.addColorStop(0.45, '#2b1729');
+  fGrad.addColorStop(1, '#140a14');
+  ctx.fillStyle = fGrad;
+  ctx.beginPath();
+  ctx.roundRect(26, 76, 148, 70, 7);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 26, 76, 148, 70, 5011, {
+    grainCount: 22,
+    scuffCount: 8,
+    sheenAlpha: 0.09,
+    darkAlpha: 0.22,
+    lightCol: '248, 175, 190',
+  });
+  drawCrateSideFlanks(ctx, ['rgba(244, 114, 182, 0.22)', 'rgba(244, 114, 182, 0)'], ['rgba(12, 4, 10, 0)', 'rgba(8, 3, 8, 0.52)']);
+  // Crimson bounce lighting illuminating body edges around vents
+  const bounce = ctx.createRadialGradient(100, 112, 10, 100, 112, 74);
+  bounce.addColorStop(0, 'rgba(239, 68, 68, 0.32)');
+  bounce.addColorStop(0.6, 'rgba(220, 38, 38, 0.12)');
+  bounce.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = bounce;
+  ctx.fillRect(26, 76, 148, 70);
+  // Bottom ambient occlusion
+  const botAo = ctx.createLinearGradient(0, 134, 0, 146);
+  botAo.addColorStop(0, 'rgba(6,4,8,0)');
+  botAo.addColorStop(1, 'rgba(6,4,8,0.44)');
+  ctx.fillStyle = botAo;
+  ctx.fillRect(26, 134, 148, 12);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.0;
+  ctx.beginPath();
+  ctx.roundRect(26, 76, 148, 70, 7);
+  ctx.stroke();
+
+  // Chunky forged crimson-obsidian armored feet
+  drawCrateFeet(ctx, ['#ef4444', '#7f1d1d', '#2b0b12']);
+
+  // Recessed stepped armored reactor inner bay
+  const bayG = ctx.createLinearGradient(0, 85, 0, 138);
+  bayG.addColorStop(0, '#1d0f1c');
+  bayG.addColorStop(0.55, '#251223');
+  bayG.addColorStop(1, '#110811');
+  ctx.fillStyle = bayG;
+  ctx.strokeStyle = '#0a050b';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.roundRect(34, 85, 132, 53, 5);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // Soft inner crimson ambient glow across the bay
+  const bayGlow = ctx.createRadialGradient(100, 110, 6, 100, 110, 64);
+  bayGlow.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
+  bayGlow.addColorStop(0.45, 'rgba(239, 68, 68, 0.22)');
+  bayGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = bayGlow;
+  ctx.fillRect(34, 85, 132, 53);
+  // Subtle diagonal forged panel seam lines inside bay
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(64, 86);
+  ctx.lineTo(136, 137);
+  ctx.moveTo(136, 86);
+  ctx.lineTo(64, 137);
+  ctx.stroke();
+  ctx.restore();
+  ctx.stroke();
+
+  // Multi-layer blazing crimson-orange reactor vents
+  const drawGlowLine = (x1, y1, x2, y2, outerW = 8.5, midW = 4.6, coreW = 1.9) => {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.32)';
+    ctx.lineWidth = outerW + 6.0;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = outerW + 2.4;
+    ctx.stroke();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = outerW;
+    ctx.stroke();
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = midW;
+    ctx.stroke();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = coreW * 1.35;
+    ctx.stroke();
+    ctx.strokeStyle = '#fff7ed';
+    ctx.lineWidth = coreW * 0.72;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // Crossed X reactor energy channels
+  drawGlowLine(67, 94, 133, 124, 6.2, 3.4, 1.5);
+  drawGlowLine(133, 94, 67, 124, 6.2, 3.4, 1.5);
+
+  // Twin vertical glowing reactor vents in outer bays (left & right)
+  drawGlowLine(40.5, 97, 40.5, 122, 4.4, 2.4, 1.1);
+  drawGlowLine(46.5, 97, 46.5, 122, 4.4, 2.4, 1.1);
+  drawGlowLine(153.5, 97, 153.5, 122, 4.4, 2.4, 1.1);
+  drawGlowLine(159.5, 97, 159.5, 122, 4.4, 2.4, 1.1);
+
+  // Metallic louver grill bars crossing over the side vents for industrial depth
+  ctx.strokeStyle = '#1d0f1c';
+  ctx.lineWidth = 2.0;
+  for (const ly of [104, 111, 117]) {
+    ctx.beginPath();
+    ctx.moveTo(37, ly);
+    ctx.lineTo(50, ly);
+    ctx.moveTo(150, ly);
+    ctx.lineTo(163, ly);
+    ctx.stroke();
+  }
+
+  // Stacked horizontal cooling vents at bottom center
+  drawGlowLine(79, 127, 121, 127, 3.8, 2.1, 1.0);
+  drawGlowLine(85, 132.5, 115, 132.5, 3.4, 1.9, 0.9);
+
+  // Sculpted dark forged center shield over the X-junction with 4 glowing micro-bolts
+  ctx.fillStyle = 'rgba(6, 4, 8, 0.5)';
+  ctx.beginPath();
+  ctx.roundRect(88.5, 103.5, 25, 14.5, 3);
+  ctx.fill();
+  const shG = ctx.createLinearGradient(0, 102, 0, 116);
+  shG.addColorStop(0, '#452641');
+  shG.addColorStop(1, '#1e0f1d');
+  ctx.fillStyle = shG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.roundRect(88, 102, 24, 14, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(252, 165, 165, 0.35)';
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(91, 104);
+  ctx.lineTo(109, 104);
+  ctx.stroke();
+  for (const [bx, by] of [[92, 106], [108, 106], [92, 112], [108, 112]]) {
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.arc(bx, by, 1.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff7ed';
+    ctx.beginPath();
+    ctx.arc(bx - 0.25, by - 0.25, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Twin vertical beveled crimson-red armor straps with cast shadows & chevron caps
+  for (const sx of [51, 134]) {
+    ctx.fillStyle = 'rgba(8, 5, 10, 0.44)';
+    ctx.beginPath();
+    ctx.moveTo(sx + 1.8, 78);
+    ctx.lineTo(sx + 16.8, 78);
+    ctx.lineTo(sx + 16.8, 142);
+    ctx.lineTo(sx + 9.3, 147.5);
+    ctx.lineTo(sx + 1.8, 142);
+    ctx.closePath();
+    ctx.fill();
+
+    const sg = ctx.createLinearGradient(sx, 76, sx + 15, 146);
+    sg.addColorStop(0, '#f87171');
+    sg.addColorStop(0.42, '#dc2626');
+    sg.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(sx, 76);
+    ctx.lineTo(sx + 15, 76);
+    ctx.lineTo(sx + 15, 140);
+    ctx.lineTo(sx + 7.5, 146);
+    ctx.lineTo(sx, 140);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2-layer diagonal metallic specular bands across strap face
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(sx - 2, 104);
+    ctx.lineTo(sx + 17, 92);
+    ctx.lineTo(sx + 17, 98);
+    ctx.lineTo(sx - 2, 110);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(sx - 2, 122);
+    ctx.lineTo(sx + 17, 112);
+    ctx.lineTo(sx + 17, 115);
+    ctx.lineTo(sx - 2, 125);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.9;
+    ctx.beginPath();
+    ctx.moveTo(sx, 76);
+    ctx.lineTo(sx + 15, 76);
+    ctx.lineTo(sx + 15, 140);
+    ctx.lineTo(sx + 7.5, 146);
+    ctx.lineTo(sx, 140);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Faceted left chamfer highlight & right shade edge
+    ctx.strokeStyle = 'rgba(254, 226, 226, 0.42)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx + 2.8, 82);
+    ctx.lineTo(sx + 2.8, 138);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(70, 10, 16, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(sx + 12.2, 82);
+    ctx.lineTo(sx + 12.2, 138);
+    ctx.stroke();
+
+    // Pointed top chevron tip
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(sx + 1.5, 84);
+    ctx.lineTo(sx + 13.5, 84);
+    ctx.lineTo(sx + 13.5, 92);
+    ctx.lineTo(sx + 7.5, 96);
+    ctx.lineTo(sx + 1.5, 92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    drawRivet3D(ctx, sx + 7.5, 114, 1.85, false);
+    drawRivet3D(ctx, sx + 7.5, 135, 1.85, false);
+  }
+
+  // Cast shadow beneath overhanging lid rim
+  const lidCast = ctx.createLinearGradient(0, 79, 0, 88);
+  lidCast.addColorStop(0, 'rgba(6, 4, 8, 0.56)');
+  lidCast.addColorStop(1, 'rgba(6, 4, 8, 0)');
+  ctx.fillStyle = lidCast;
+  ctx.fillRect(28, 79, 144, 9);
+
+  // 2.5D Angled Lid Top Plane (forged obsidian texture + seam panel)
+  ctx.save();
+  const topG = ctx.createLinearGradient(0, 44, 0, 66);
+  topG.addColorStop(0, '#623a5b');
+  topG.addColorStop(0.55, '#462643');
+  topG.addColorStop(1, '#2b162a');
+  ctx.fillStyle = topG;
+  ctx.beginPath();
+  ctx.moveTo(22, 66);
+  ctx.lineTo(38, 44);
+  ctx.lineTo(162, 44);
+  ctx.lineTo(178, 66);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 22, 44, 156, 22, 5022, {
+    grainCount: 14,
+    scuffCount: 5,
+    sheenAlpha: 0.12,
+    darkAlpha: 0.18,
+    lightCol: '248, 175, 205',
+  });
+  // Top armor groove & handle shadow
+  ctx.strokeStyle = 'rgba(10, 6, 12, 0.42)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(41, 61);
+  ctx.lineTo(50, 49);
+  ctx.lineTo(150, 49);
+  ctx.lineTo(159, 61);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(10, 4, 12, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(101, 51, 31, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.8;
+  ctx.beginPath();
+  ctx.moveTo(22, 66);
+  ctx.lineTo(38, 44);
+  ctx.lineTo(162, 44);
+  ctx.lineTo(178, 66);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(244, 114, 182, 0.32)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(42, 46.8);
+  ctx.lineTo(158, 46.8);
+  ctx.stroke();
+  ctx.restore();
+
+  // Angled red mounting guards + chunky crimson reactor handle
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const hx of [60, 122]) {
+    const mpG = ctx.createLinearGradient(hx, 40, hx, 48);
+    mpG.addColorStop(0, '#f87171');
+    mpG.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = mpG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(hx, 40, 18, 8.5, 2.2);
+    ctx.fill();
+    ctx.stroke();
+    drawRivet3D(ctx, hx + 4.5, 44.3, 1.3, false);
+    drawRivet3D(ctx, hx + 13.5, 44.3, 1.3, false);
+  }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 10.8;
+  ctx.beginPath();
+  ctx.moveTo(68, 43);
+  ctx.lineTo(74, 29);
+  ctx.lineTo(126, 29);
+  ctx.lineTo(132, 43);
+  ctx.stroke();
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 5.6;
+  ctx.stroke();
+  const gripG = ctx.createLinearGradient(0, 22.5, 0, 34);
+  gripG.addColorStop(0, '#fca5a5');
+  gripG.addColorStop(0.32, '#ef4444');
+  gripG.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = gripG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(78, 23.2, 44, 10.2, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 228, 230, 0.62)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(82.5, 25.6);
+  ctx.lineTo(117.5, 25.6);
+  ctx.stroke();
+  ctx.restore();
 
   // Front vertical lid rim
   const lidFG = ctx.createLinearGradient(0, 64, 0, 80);
-  lidFG.addColorStop(0, p.front[0]);
-  lidFG.addColorStop(1, p.front[2]);
+  lidFG.addColorStop(0, '#4f2c4b');
+  lidFG.addColorStop(0.55, '#331b31');
+  lidFG.addColorStop(1, '#1b0d1a');
   ctx.fillStyle = lidFG;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.8;
+  ctx.beginPath();
+  ctx.roundRect(22, 64, 156, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Lid strap continuations across angled top plane & vertical rim
+  for (const [tx, bx] of [[58, 51], [127, 134]]) {
+    const sg = ctx.createLinearGradient(0, 44, 0, 80);
+    sg.addColorStop(0, '#f87171');
+    sg.addColorStop(0.55, '#dc2626');
+    sg.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = sg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.7;
+    ctx.beginPath();
+    ctx.moveTo(tx, 44);
+    ctx.lineTo(tx + 15, 44);
+    ctx.lineTo(bx + 15, 64);
+    ctx.lineTo(bx, 64);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(bx, 64, 15, 16);
+    ctx.strokeRect(bx, 64, 15, 16);
+    ctx.strokeStyle = 'rgba(254, 226, 226, 0.36)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(tx + 3, 45.5);
+    ctx.lineTo(bx + 3, 63);
+    ctx.stroke();
+    drawRivet3D(ctx, bx + 7.5, 72, 1.5, false);
+  }
+
+  // Blazing crimson-orange lid closure seam with inner hot filament
+  ctx.save();
+  ctx.strokeStyle = 'rgba(239, 68, 68, 0.42)';
+  ctx.lineWidth = 9.0;
+  ctx.beginPath();
+  ctx.moveTo(26, 80);
+  ctx.lineTo(174, 80);
+  ctx.stroke();
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 4.6;
+  ctx.stroke();
+  ctx.strokeStyle = '#fb923c';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.strokeStyle = '#fff7ed';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.restore();
+
+  // 4 Angular Crimson-Red Armor Corner Brackets (cohesive with straps)
+  const redCol = ['#f87171', '#dc2626', '#7f1d1d'];
+  drawCrateCornerPlate(ctx, 22, 64, 24, 22, false, false, redCol, false, 2.7);
+  drawCrateCornerPlate(ctx, 178, 64, 24, 22, true, false, redCol, false, 2.7);
+  drawCrateCornerPlate(ctx, 25, 146, 24, 22, false, true, redCol, false, 2.7);
+  drawCrateCornerPlate(ctx, 175, 146, 24, 22, true, true, redCol, false, 2.7);
+
+  // Rear top crimson corner tabs
+  for (const [bx, skew] of [[37, -1], [163, 1]]) {
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    if (skew < 0) {
+      ctx.moveTo(bx, 44);
+      ctx.lineTo(bx + 17, 44);
+      ctx.lineTo(bx + 13, 51);
+      ctx.lineTo(bx - 5, 51);
+    } else {
+      ctx.moveTo(bx, 44);
+      ctx.lineTo(bx - 17, 44);
+      ctx.lineTo(bx - 13, 51);
+      ctx.lineTo(bx + 5, 51);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Top crimson hinge plate above reactor gear lock
+  const tpG = ctx.createLinearGradient(0, 61, 0, 75);
+  tpG.addColorStop(0, '#f87171');
+  tpG.addColorStop(1, '#991b1b');
+  ctx.fillStyle = tpG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.7;
+  ctx.beginPath();
+  ctx.roundRect(85, 61, 30, 14, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(254, 226, 226, 0.38)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(88, 63);
+  ctx.lineTo(112, 63);
+  ctx.stroke();
+  drawRivet3D(ctx, 90, 66.5, 1.5, false);
+  drawRivet3D(ctx, 110, 66.5, 1.5, false);
+
+  // Iconic 8-Tooth Circular Gear Reactor Clasp (with cast shadow, faceted bezel & plasma core)
+  const cx = 100;
+  const cy = 84;
+  ctx.save();
+  ctx.translate(cx, cy);
+  const teeth = 8;
+  const outerR = 16.8;
+  const innerR = 12.6;
+  const traceGear = (ox = 0, oy = 0) => {
+    ctx.beginPath();
+    for (let i = 0; i < teeth * 2; i++) {
+      const a = (i * Math.PI) / teeth - Math.PI / 8;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const px = Math.cos(a) * r + ox;
+      const py = Math.sin(a) * r + oy;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
+  // Deeper recessed shadow cavity behind gear onto front body
+  ctx.fillStyle = 'rgba(4, 2, 6, 0.72)';
+  traceGear(0, 1.5);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(6, 4, 8, 0.52)';
+  traceGear(2.2, 3.6);
+  ctx.fill();
+
+  const gearG = ctx.createRadialGradient(-3.5, -4.5, 2, 0, 0, 19);
+  gearG.addColorStop(0, '#fca5a5');
+  gearG.addColorStop(0.45, '#dc2626');
+  gearG.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = gearG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.9;
+  traceGear(0, 0);
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp metallic specular facets on upper gear teeth
+  ctx.strokeStyle = 'rgba(255, 240, 242, 0.62)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 12.2, -Math.PI * 0.88, -Math.PI * 0.12);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1.1;
+  for (const angDeg of [-135, -90, -45]) {
+    const a = (angDeg * Math.PI) / 180;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 12.4, Math.sin(a) * 12.4);
+    ctx.lineTo(Math.cos(a) * 15.8, Math.sin(a) * 15.8);
+    ctx.stroke();
+  }
+
+  // Inner dark mechanical bezel + 4 lock notches
+  ctx.fillStyle = '#1b0b11';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(0, 0, 9.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 4; i++) {
+    const a = i * (Math.PI / 2) + Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 7.6, Math.sin(a) * 7.6);
+    ctx.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5);
+    ctx.stroke();
+  }
+
+  // Radiant multi-ring plasma reactor core
+  const coreHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, 13.5);
+  coreHalo.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
+  coreHalo.addColorStop(0.55, 'rgba(239, 68, 68, 0.25)');
+  coreHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = coreHalo;
+  ctx.beginPath();
+  ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const coreG = ctx.createRadialGradient(-1.6, -1.6, 0.4, 0, 0, 8.2);
+  coreG.addColorStop(0, '#fff7ed');
+  coreG.addColorStop(0.28, '#fde047');
+  coreG.addColorStop(0.58, '#fb923c');
+  coreG.addColorStop(0.84, '#ef4444');
+  coreG.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = coreG;
+  ctx.beginPath();
+  ctx.arc(0, 0, 7.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp inner star specular flare
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  drawStarPolygon(ctx, -1.2, -1.2, 3.6, 1.0);
+  ctx.fill();
+  ctx.restore();
+
+  drawBenchCrateStars(ctx, sub, 121);
+}
+
+function drawBenchCrateGlowLine(ctx, x1, y1, x2, y2, outerHalo, outerCol, midCol, hiCol, outerW = 6.2, midW = 3.2, coreW = 1.4) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = outerHalo;
+  ctx.lineWidth = outerW + 5.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.strokeStyle = outerCol;
+  ctx.lineWidth = outerW;
+  ctx.stroke();
+  ctx.strokeStyle = midCol;
+  ctx.lineWidth = midW;
+  ctx.stroke();
+  ctx.strokeStyle = hiCol;
+  ctx.lineWidth = coreW;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBenchCrateStyled(ctx, sub, cfg) {
+  if (cfg.aura) {
+    const aura = ctx.createRadialGradient(100, 96, 14, 100, 96, 86);
+    aura.addColorStop(0, cfg.aura[0]);
+    if (cfg.aura[1]) aura.addColorStop(0.55, cfg.aura[1]);
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(100, 96, 86, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawContactShadow(ctx, 100, 151, 80, 8.5);
+  drawCrateRearHinges(ctx, cfg.hinge);
+
+  // Lower 2.5D body
+  const fGrad = ctx.createLinearGradient(0, 76, 0, 146);
+  fGrad.addColorStop(0, cfg.body[0]);
+  fGrad.addColorStop(0.45, cfg.body[1]);
+  fGrad.addColorStop(1, cfg.body[2]);
+  ctx.fillStyle = fGrad;
+  ctx.beginPath();
+  ctx.roundRect(26, 76, 148, 70, 7);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 26, 76, 148, 70, cfg.seed, {
+    grainCount: 22,
+    scuffCount: 8,
+    sheenAlpha: 0.09,
+    darkAlpha: cfg.darkAlpha ?? 0.18,
+    lightCol: cfg.wearLight || '255, 255, 255',
+  });
+  drawCrateSideFlanks(ctx, cfg.flankL, cfg.flankR);
+  if (cfg.bounce) {
+    for (const [bx, by, br, col] of cfg.bounce) {
+      const b = ctx.createRadialGradient(bx, by, 8, bx, by, br);
+      b.addColorStop(0, col);
+      b.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = b;
+      ctx.fillRect(26, 76, 148, 70);
+    }
+  }
+  const botAo = ctx.createLinearGradient(0, 134, 0, 146);
+  botAo.addColorStop(0, 'rgba(6,4,8,0)');
+  botAo.addColorStop(1, 'rgba(6,4,8,0.40)');
+  ctx.fillStyle = botAo;
+  ctx.fillRect(26, 134, 148, 12);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.0;
+  ctx.beginPath();
+  ctx.roundRect(26, 76, 148, 70, 7);
+  ctx.stroke();
+
+  drawCrateFeet(ctx, cfg.feet);
+
+  // Recessed armored front inner bay
+  const bayG = ctx.createLinearGradient(0, 85, 0, 138);
+  bayG.addColorStop(0, cfg.panel[0]);
+  bayG.addColorStop(0.55, cfg.panel[1]);
+  bayG.addColorStop(1, cfg.panel[2]);
+  ctx.fillStyle = bayG;
+  ctx.strokeStyle = cfg.panelStroke || '#11161f';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(34, 85, 132, 53, 5);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const recSh = ctx.createLinearGradient(0, 85, 0, 94);
+  recSh.addColorStop(0, 'rgba(6,8,12,0.46)');
+  recSh.addColorStop(1, 'rgba(6,8,12,0)');
+  ctx.fillStyle = recSh;
+  ctx.fillRect(34, 85, 132, 9);
+  if (cfg.drawPanel) cfg.drawPanel(ctx);
+  ctx.restore();
+  ctx.stroke();
+
+  // Twin vertical beveled armor straps
+  for (const sx of [51, 134]) {
+    ctx.fillStyle = 'rgba(8, 5, 10, 0.42)';
+    ctx.beginPath();
+    ctx.moveTo(sx + 1.8, 78);
+    ctx.lineTo(sx + 16.8, 78);
+    ctx.lineTo(sx + 16.8, 142);
+    ctx.lineTo(sx + 9.3, 147.5);
+    ctx.lineTo(sx + 1.8, 142);
+    ctx.closePath();
+    ctx.fill();
+
+    const sg = ctx.createLinearGradient(sx, 76, sx + 15, 146);
+    sg.addColorStop(0, cfg.strap[0]);
+    sg.addColorStop(0.45, cfg.strap[1]);
+    sg.addColorStop(1, cfg.strap[2]);
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(sx, 76);
+    ctx.lineTo(sx + 15, 76);
+    ctx.lineTo(sx + 15, 140);
+    ctx.lineTo(sx + 7.5, 146);
+    ctx.lineTo(sx, 140);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2-layer metallic specular bands
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(sx - 2, 104);
+    ctx.lineTo(sx + 17, 92);
+    ctx.lineTo(sx + 17, 98);
+    ctx.lineTo(sx - 2, 110);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(sx - 2, 122);
+    ctx.lineTo(sx + 17, 112);
+    ctx.lineTo(sx + 17, 115);
+    ctx.lineTo(sx - 2, 125);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.9;
+    ctx.beginPath();
+    ctx.moveTo(sx, 76);
+    ctx.lineTo(sx + 15, 76);
+    ctx.lineTo(sx + 15, 140);
+    ctx.lineTo(sx + 7.5, 146);
+    ctx.lineTo(sx, 140);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Pointed top chevron collar
+    ctx.fillStyle = cfg.strap[1];
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(sx + 1.5, 84);
+    ctx.lineTo(sx + 13.5, 84);
+    ctx.lineTo(sx + 13.5, 92);
+    ctx.lineTo(sx + 7.5, 96);
+    ctx.lineTo(sx + 1.5, 92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    drawRivet3D(ctx, sx + 7.5, 114, 1.85, cfg.isBrass);
+    drawRivet3D(ctx, sx + 7.5, 135, 1.85, cfg.isBrass);
+  }
+
+  // Lid cast shadow
+  const lidCast = ctx.createLinearGradient(0, 79, 0, 88);
+  lidCast.addColorStop(0, 'rgba(6, 4, 8, 0.52)');
+  lidCast.addColorStop(1, 'rgba(6, 4, 8, 0)');
+  ctx.fillStyle = lidCast;
+  ctx.fillRect(28, 79, 144, 9);
+
+  // 2.5D Angled Lid Top Plane
+  ctx.save();
+  const topG = ctx.createLinearGradient(0, 44, 0, 66);
+  topG.addColorStop(0, cfg.top[0]);
+  topG.addColorStop(1, cfg.top[1]);
+  ctx.fillStyle = topG;
+  ctx.beginPath();
+  ctx.moveTo(22, 66);
+  ctx.lineTo(38, 44);
+  ctx.lineTo(162, 44);
+  ctx.lineTo(178, 66);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawMetalWearTexture(ctx, 22, 44, 156, 22, cfg.seed + 11, {
+    grainCount: 14,
+    scuffCount: 5,
+    sheenAlpha: 0.14,
+    darkAlpha: 0.14,
+    lightCol: cfg.wearLight || '255, 255, 255',
+  });
+  ctx.fillStyle = 'rgba(10, 6, 12, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(101, 51, 31, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.8;
+  ctx.beginPath();
+  ctx.moveTo(22, 66);
+  ctx.lineTo(38, 44);
+  ctx.lineTo(162, 44);
+  ctx.lineTo(178, 66);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(42, 46.8);
+  ctx.lineTo(158, 46.8);
+  ctx.stroke();
+  ctx.restore();
+
+  // Top carry handle
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const hx of [60, 122]) {
+    const mpG = ctx.createLinearGradient(hx, 40, hx, 48);
+    mpG.addColorStop(0, cfg.strap[0]);
+    mpG.addColorStop(1, cfg.strap[2]);
+    ctx.fillStyle = mpG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(hx, 40, 18, 8.5, 2.2);
+    ctx.fill();
+    ctx.stroke();
+    drawRivet3D(ctx, hx + 4.5, 44.3, 1.3, cfg.isBrass);
+    drawRivet3D(ctx, hx + 13.5, 44.3, 1.3, cfg.isBrass);
+  }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 10.6;
+  ctx.beginPath();
+  ctx.moveTo(68, 43);
+  ctx.lineTo(74, 29);
+  ctx.lineTo(126, 29);
+  ctx.lineTo(132, 43);
+  ctx.stroke();
+  ctx.strokeStyle = cfg.handle[1];
+  ctx.lineWidth = 5.4;
+  ctx.stroke();
+  const gripG = ctx.createLinearGradient(0, 22.5, 0, 34);
+  gripG.addColorStop(0, cfg.handle[0]);
+  gripG.addColorStop(0.45, cfg.handle[1]);
+  gripG.addColorStop(1, cfg.handle[2]);
+  ctx.fillStyle = gripG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(78, 23.2, 44, 10.2, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(82.5, 25.6);
+  ctx.lineTo(117.5, 25.6);
+  ctx.stroke();
+  if (cfg.drawHandleExtra) cfg.drawHandleExtra(ctx);
+  ctx.restore();
+
+  // Front vertical lid rim
+  const lidFG = ctx.createLinearGradient(0, 64, 0, 80);
+  lidFG.addColorStop(0, cfg.lidFront[0]);
+  lidFG.addColorStop(0.55, cfg.lidFront[1]);
+  lidFG.addColorStop(1, cfg.lidFront[2]);
+  ctx.fillStyle = lidFG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.8;
   ctx.beginPath();
   ctx.roundRect(22, 64, 156, 16, 4);
   ctx.fill();
   ctx.stroke();
 
   // Lid strap continuations
-  for (const [tx, bx] of [[54, 46], [128, 136]]) {
+  for (const [tx, bx] of [[58, 51], [127, 134]]) {
     const sg = ctx.createLinearGradient(0, 44, 0, 80);
-    sg.addColorStop(0, p.strap[0]);
-    sg.addColorStop(1, p.strap[2]);
+    sg.addColorStop(0, cfg.strap[0]);
+    sg.addColorStop(0.55, cfg.strap[1]);
+    sg.addColorStop(1, cfg.strap[2]);
     ctx.fillStyle = sg;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.7;
     ctx.beginPath();
     ctx.moveTo(tx, 44);
-    ctx.lineTo(tx + 18, 44);
-    ctx.lineTo(bx + 18, 64);
+    ctx.lineTo(tx + 15, 44);
+    ctx.lineTo(bx + 15, 64);
     ctx.lineTo(bx, 64);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillRect(bx, 64, 18, 16);
-    ctx.strokeRect(bx, 64, 18, 16);
+    ctx.fillRect(bx, 64, 15, 16);
+    ctx.strokeRect(bx, 64, 15, 16);
+    drawRivet3D(ctx, bx + 7.5, 72, 1.5, cfg.isBrass);
   }
 
-  if (p.seam) {
-    ctx.save();
-    ctx.strokeStyle = p.seam;
-    ctx.lineWidth = 3.2;
+  // Lid closure glowing seam
+  if (cfg.seamDual) {
+    drawBenchCrateGlowLine(ctx, 26, 80, 100, 80, 'rgba(244, 114, 182, 0.35)', '#db2777', '#f472b6', '#fdf2f8', 4.6, 2.4, 1.0);
+    drawBenchCrateGlowLine(ctx, 100, 80, 174, 80, 'rgba(34, 211, 238, 0.35)', '#0891b2', '#67e8f9', '#ecfeff', 4.6, 2.4, 1.0);
+  } else if (cfg.seam) {
+    drawBenchCrateGlowLine(ctx, 26, 80, 174, 80, cfg.seam[0], cfg.seam[1], cfg.seam[2], cfg.seam[3], 4.4, 2.3, 1.0);
+  }
+
+  // 4 Bolted Corner Armor Plates
+  drawCrateCornerPlate(ctx, 22, 64, 24, 22, false, false, cfg.corner, cfg.isBrass, 2.7);
+  drawCrateCornerPlate(ctx, 178, 64, 24, 22, true, false, cfg.corner, cfg.isBrass, 2.7);
+  drawCrateCornerPlate(ctx, 25, 146, 24, 22, false, true, cfg.corner, cfg.isBrass, 2.7);
+  drawCrateCornerPlate(ctx, 175, 146, 24, 22, true, true, cfg.corner, cfg.isBrass, 2.7);
+
+  // Rear top corner tabs
+  for (const [bx, skew] of [[37, -1], [163, 1]]) {
+    ctx.fillStyle = cfg.strap[1];
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.3;
     ctx.beginPath();
-    ctx.moveTo(28, 80);
-    ctx.lineTo(172, 80);
+    if (skew < 0) {
+      ctx.moveTo(bx, 44);
+      ctx.lineTo(bx + 17, 44);
+      ctx.lineTo(bx + 13, 51);
+      ctx.lineTo(bx - 5, 51);
+    } else {
+      ctx.moveTo(bx, 44);
+      ctx.lineTo(bx - 17, 44);
+      ctx.lineTo(bx - 13, 51);
+      ctx.lineTo(bx + 5, 51);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Top hinge plate + unique signature clasp
+  const tpG = ctx.createLinearGradient(0, 61, 0, 75);
+  tpG.addColorStop(0, cfg.strap[0]);
+  tpG.addColorStop(1, cfg.strap[2]);
+  ctx.fillStyle = tpG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.7;
+  ctx.beginPath();
+  ctx.roundRect(85, 61, 30, 14, 3);
+  ctx.fill();
+  ctx.stroke();
+  drawRivet3D(ctx, 90, 66.5, 1.45, cfg.isBrass);
+  drawRivet3D(ctx, 110, 66.5, 1.45, cfg.isBrass);
+
+  cfg.drawClasp(ctx);
+  drawBenchCrateStars(ctx, sub, 121);
+}
+
+function drawEmbossedX(ctx, darkCol, bodyCol, hiCol) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.36)';
+  ctx.lineWidth = 11.8;
+  ctx.beginPath();
+  ctx.moveTo(68, 97.5);
+  ctx.lineTo(132, 128.5);
+  ctx.moveTo(132, 97.5);
+  ctx.lineTo(68, 128.5);
+  ctx.stroke();
+  ctx.strokeStyle = darkCol;
+  ctx.lineWidth = 10.6;
+  ctx.beginPath();
+  ctx.moveTo(68, 95);
+  ctx.lineTo(132, 126);
+  ctx.moveTo(132, 95);
+  ctx.lineTo(68, 126);
+  ctx.stroke();
+  ctx.strokeStyle = bodyCol;
+  ctx.lineWidth = 6.2;
+  ctx.stroke();
+  ctx.strokeStyle = hiCol;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(68, 93.4);
+  ctx.lineTo(132, 124.4);
+  ctx.moveTo(132, 93.4);
+  ctx.lineTo(68, 124.4);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawClaspWings(ctx, colors = ['#fde047', '#d97706']) {
+  for (const dir of [-1, 1]) {
+    ctx.save();
+    ctx.translate(100, 84);
+    ctx.scale(dir, 1);
+    const wg = ctx.createLinearGradient(0, -10, 0, 8);
+    wg.addColorStop(0, colors[0]);
+    wg.addColorStop(1, colors[1]);
+    ctx.fillStyle = wg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(10, -4);
+    ctx.lineTo(24, -10);
+    ctx.lineTo(20, -2);
+    ctx.lineTo(23, 3);
+    ctx.lineTo(11, 6);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
+}
 
-  // Center tactical lock emblem / core
-  const lkG = ctx.createLinearGradient(0, 72, 0, 98);
-  lkG.addColorStop(0, p.lock[0]);
-  lkG.addColorStop(1, p.lock[1]);
-  ctx.fillStyle = lkG;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.2;
-  if (tier.id >= 5) {
-    ctx.beginPath();
-    ctx.moveTo(100, 68);
-    ctx.lineTo(116, 84);
-    ctx.lineTo(100, 100);
-    ctx.lineTo(84, 84);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = p.gem;
-    ctx.beginPath();
-    ctx.moveTo(100, 75);
-    ctx.lineTo(108, 84);
-    ctx.lineTo(100, 93);
-    ctx.lineTo(92, 84);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    ctx.beginPath();
-    ctx.roundRect(87, 71, 26, 24, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(100, 81.5, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = p.gem;
-    ctx.beginPath();
-    ctx.arc(100, 81.5, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
+function drawBenchCrateTier2(ctx, sub) {
+  drawBenchCrateStyled(ctx, sub, {
+    seed: 2022,
+    aura: ['rgba(56, 189, 248, 0.24)'],
+    body: ['#5594cc', '#346391', '#1c3959'],
+    top: ['#7cb8eb', '#4176ab'],
+    lidFront: ['#5c9cd4', '#366898', '#1e3e61'],
+    panel: ['#284c70', '#2e5882', '#203c59'],
+    panelStroke: '#122436',
+    strap: ['#e2e8f0', '#94a3b8', '#475569'],
+    corner: ['#f1f5f9', '#94a3b8', '#475569'],
+    hinge: ['#e2e8f0', '#64748b', '#334155'],
+    feet: ['#94a3b8', '#475569', '#1e293b'],
+    handle: ['#f1f5f9', '#94a3b8', '#334155'],
+    seam: ['rgba(56, 189, 248, 0.45)', '#0284c7', '#38bdf8', '#e0f2fe'],
+    flankL: ['rgba(186, 230, 253, 0.34)', 'rgba(186, 230, 253, 0)'],
+    flankR: ['rgba(8, 18, 34, 0)', 'rgba(8, 18, 34, 0.46)'],
+    wearLight: '224, 242, 254',
+    isBrass: false,
+    drawPanel: (c) => drawEmbossedX(c, '#15293e', '#467cb0', '#8bc4f2'),
+    drawClasp: (c) => {
+      c.fillStyle = 'rgba(6, 10, 18, 0.56)';
+      c.beginPath();
+      c.roundRect(87, 79, 29, 26, 4);
+      c.fill();
+      const lg = c.createLinearGradient(0, 74, 0, 102);
+      lg.addColorStop(0, '#e2e8f0');
+      lg.addColorStop(0.55, '#64748b');
+      lg.addColorStop(1, '#334155');
+      c.fillStyle = lg;
+      c.strokeStyle = INK;
+      c.lineWidth = 2.8;
+      c.beginPath();
+      c.roundRect(87, 74, 26, 26, 4);
+      c.fill();
+      c.stroke();
+      // Glowing cyan bolt core
+      c.fillStyle = '#0f2942';
+      c.beginPath();
+      c.arc(100, 86, 6.2, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      const gem = c.createRadialGradient(99, 85, 0.6, 100, 86, 5.2);
+      gem.addColorStop(0, '#f0f9ff');
+      gem.addColorStop(0.5, '#38bdf8');
+      gem.addColorStop(1, '#0369a1');
+      c.fillStyle = gem;
+      c.beginPath();
+      c.arc(100, 86, 4.6, 0, Math.PI * 2);
+      c.fill();
+      drawRivet3D(c, 91.5, 96, 1.35, false);
+      drawRivet3D(c, 108.5, 96, 1.35, false);
+    },
+  });
+}
 
-  // Sub-level golden progress stars on lower front plate (0..4 stars)
-  if (sub > 0) {
-    const starLayouts = {
-      1: [[100, 118, 12]],
-      2: [[85, 118, 10.5], [115, 118, 10.5]],
-      3: [[76, 119, 9.2], [100, 115, 10.5], [124, 119, 9.2]],
-      4: [[70, 119, 8.2], [90, 116, 9.0], [110, 116, 9.0], [130, 119, 8.2]],
-    };
-    const pts = starLayouts[sub] || starLayouts[4];
-    for (const [sx, sy, sr] of pts) {
-      const sg = ctx.createLinearGradient(0, sy - sr, 0, sy + sr);
-      sg.addColorStop(0, '#fff9bd');
-      sg.addColorStop(0.5, '#f7be2e');
-      sg.addColorStop(1, '#b86c08');
-      ctx.fillStyle = sg;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.8;
-      drawStarPolygon(ctx, sx, sy, sr, sr * 0.45);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
+function drawBenchCrateTier3(ctx, sub) {
+  drawBenchCrateStyled(ctx, sub, {
+    seed: 3033,
+    aura: ['rgba(245, 190, 56, 0.34)', 'rgba(217, 119, 6, 0.14)'],
+    body: ['#e08914', '#a85908', '#683004'],
+    top: ['#f7b731', '#c26f0a'],
+    lidFront: ['#eab32e', '#b45d09', '#6e3405'],
+    panel: ['#7d4008', '#964f0a', '#633005'],
+    panelStroke: '#3b1d03',
+    strap: ['#fef08a', '#f5be38', '#a16207'],
+    corner: ['#fff3a8', '#f5be38', '#a16207'],
+    hinge: ['#fef08a', '#d99518', '#713f12'],
+    feet: ['#f5be38', '#a16207', '#451a03'],
+    handle: ['#fff7b2', '#f5be38', '#92400e'],
+    seam: ['rgba(253, 224, 71, 0.45)', '#ca8a04', '#fde047', '#fffde0'],
+    flankL: ['rgba(254, 240, 138, 0.36)', 'rgba(254, 240, 138, 0)'],
+    flankR: ['rgba(40, 18, 2, 0)', 'rgba(40, 18, 2, 0.48)'],
+    wearLight: '254, 243, 199',
+    isBrass: true,
+    drawPanel: (c) => drawEmbossedX(c, '#4f2704', '#c97812', '#fcd34d'),
+    drawClasp: (c) => {
+      c.fillStyle = 'rgba(28, 14, 2, 0.56)';
+      c.beginPath();
+      c.moveTo(101, 70);
+      c.lineTo(116, 75);
+      c.lineTo(114, 94);
+      c.lineTo(101, 105);
+      c.lineTo(88, 94);
+      c.lineTo(86, 75);
+      c.closePath();
+      c.fill();
+      // Crowned golden shield emblem
+      const sg = c.createLinearGradient(0, 68, 0, 102);
+      sg.addColorStop(0, '#fff7b2');
+      sg.addColorStop(0.5, '#f5be38');
+      sg.addColorStop(1, '#b45309');
+      c.fillStyle = sg;
+      c.strokeStyle = INK;
+      c.lineWidth = 2.8;
+      c.beginPath();
+      c.moveTo(100, 69);
+      c.lineTo(115, 74);
+      c.lineTo(113, 92);
+      c.lineTo(100, 102);
+      c.lineTo(87, 92);
+      c.lineTo(85, 74);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // Inner shield face
+      c.fillStyle = '#92400e';
+      c.beginPath();
+      c.moveTo(100, 74);
+      c.lineTo(109, 77.5);
+      c.lineTo(108, 89);
+      c.lineTo(100, 96);
+      c.lineTo(92, 89);
+      c.lineTo(91, 77.5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // Crown peaks on top
+      c.fillStyle = '#fde047';
+      c.beginPath();
+      c.moveTo(91, 71);
+      c.lineTo(92, 62);
+      c.lineTo(96.5, 67);
+      c.lineTo(100, 60);
+      c.lineTo(103.5, 67);
+      c.lineTo(108, 62);
+      c.lineTo(109, 71);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#fff9d6';
+      c.beginPath();
+      c.arc(100, 84, 3.2, 0, Math.PI * 2);
+      c.fill();
+    },
+  });
+}
+
+function drawBenchCrateTier4(ctx, sub) {
+  drawBenchCrateStyled(ctx, sub, {
+    seed: 4044,
+    aura: ['rgba(168, 85, 247, 0.36)', 'rgba(126, 34, 206, 0.14)'],
+    body: ['#9061f5', '#5e2aa8', '#331563'],
+    top: ['#b18cff', '#6d35b8'],
+    lidFront: ['#986cf5', '#6432ad', '#3b1870'],
+    panel: ['#47217d', '#542894', '#361763'],
+    panelStroke: '#210c40',
+    strap: ['#fde047', '#eab32e', '#92400e'],
+    corner: ['#fef08a', '#eab32e', '#92400e'],
+    hinge: ['#fef08a', '#ca8a04', '#713f12'],
+    feet: ['#eab32e', '#92400e', '#3b1c63'],
+    handle: ['#fef08a', '#eab32e', '#854d0e'],
+    seam: ['rgba(192, 132, 252, 0.48)', '#9333ea', '#d8b4fe', '#faf5ff'],
+    flankL: ['rgba(233, 213, 255, 0.34)', 'rgba(233, 213, 255, 0)'],
+    flankR: ['rgba(22, 8, 44, 0)', 'rgba(22, 8, 44, 0.50)'],
+    wearLight: '243, 232, 255',
+    isBrass: true,
+    drawPanel: (c) => drawEmbossedX(c, '#2c1254', '#7744c7', '#c4a4ff'),
+    drawClasp: (c) => {
+      drawClaspWings(c, ['#fef08a', '#ca8a04']);
+      c.fillStyle = 'rgba(18, 6, 36, 0.6)';
+      c.beginPath();
+      c.moveTo(100, 70);
+      c.lineTo(114, 85);
+      c.lineTo(100, 102);
+      c.lineTo(86, 85);
+      c.closePath();
+      c.fill();
+      // Gold bezel diamond
+      const bg = c.createLinearGradient(0, 68, 0, 101);
+      bg.addColorStop(0, '#fef08a');
+      bg.addColorStop(1, '#a16207');
+      c.fillStyle = bg;
+      c.strokeStyle = INK;
+      c.lineWidth = 2.7;
+      c.beginPath();
+      c.moveTo(100, 68);
+      c.lineTo(114, 84);
+      c.lineTo(100, 100);
+      c.lineTo(86, 84);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // Faceted glowing violet crystal gem
+      const gg = c.createLinearGradient(94, 74, 106, 94);
+      gg.addColorStop(0, '#faf5ff');
+      gg.addColorStop(0.35, '#d8b4fe');
+      gg.addColorStop(0.7, '#9333ea');
+      gg.addColorStop(1, '#4c1d95');
+      c.fillStyle = gg;
+      c.strokeStyle = INK;
+      c.lineWidth = 1.9;
+      c.beginPath();
+      c.moveTo(100, 73);
+      c.lineTo(108, 84);
+      c.lineTo(100, 95);
+      c.lineTo(92, 84);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.8)';
+      c.beginPath();
+      c.moveTo(100, 75);
+      c.lineTo(103.5, 81);
+      c.lineTo(96.5, 81);
+      c.closePath();
+      c.fill();
+    },
+  });
+}
+
+function drawBenchCrateTier6(ctx, sub) {
+  drawBenchCrateStyled(ctx, sub, {
+    seed: 6066,
+    aura: ['rgba(34, 211, 238, 0.36)', 'rgba(67, 56, 202, 0.16)'],
+    body: ['#3933a3', '#232461', '#111233'],
+    top: ['#524ae0', '#27296b'],
+    lidFront: ['#3f39a8', '#252666', '#131438'],
+    panel: ['#151842', '#1c2052', '#0d0f2b'],
+    panelStroke: '#090a21',
+    strap: ['#fef08a', '#f5be38', '#a16207'],
+    corner: ['#fff3a8', '#f5be38', '#a16207'],
+    hinge: ['#fef08a', '#d99518', '#713f12'],
+    feet: ['#f5be38', '#a16207', '#1e1b4b'],
+    handle: ['#a5f3fc', '#22d3ee', '#0e7490'],
+    seam: ['rgba(34, 211, 238, 0.48)', '#0891b2', '#22d3ee', '#ecfeff'],
+    flankL: ['rgba(103, 232, 249, 0.28)', 'rgba(103, 232, 249, 0)'],
+    flankR: ['rgba(8, 10, 30, 0)', 'rgba(8, 10, 30, 0.54)'],
+    bounce: [[100, 112, 74, 'rgba(34, 211, 238, 0.30)']],
+    wearLight: '165, 243, 252',
+    darkAlpha: 0.24,
+    isBrass: true,
+    drawPanel: (c) => {
+      drawBenchCrateGlowLine(c, 67, 94, 133, 124, 'rgba(34,211,238,0.34)', '#0891b2', '#22d3ee', '#ecfeff', 5.8, 3.0, 1.3);
+      drawBenchCrateGlowLine(c, 133, 94, 67, 124, 'rgba(34,211,238,0.34)', '#0891b2', '#22d3ee', '#ecfeff', 5.8, 3.0, 1.3);
+      drawBenchCrateGlowLine(c, 40.5, 97, 40.5, 122, 'rgba(34,211,238,0.32)', '#0891b2', '#22d3ee', '#ecfeff', 4.2, 2.2, 1.0);
+      drawBenchCrateGlowLine(c, 46.5, 97, 46.5, 122, 'rgba(34,211,238,0.32)', '#0891b2', '#22d3ee', '#ecfeff', 4.2, 2.2, 1.0);
+      drawBenchCrateGlowLine(c, 153.5, 97, 153.5, 122, 'rgba(34,211,238,0.32)', '#0891b2', '#22d3ee', '#ecfeff', 4.2, 2.2, 1.0);
+      drawBenchCrateGlowLine(c, 159.5, 97, 159.5, 122, 'rgba(34,211,238,0.32)', '#0891b2', '#22d3ee', '#ecfeff', 4.2, 2.2, 1.0);
+      c.strokeStyle = '#12153d';
+      c.lineWidth = 2.0;
+      for (const ly of [104, 111, 117]) {
+        c.beginPath();
+        c.moveTo(37, ly); c.lineTo(50, ly);
+        c.moveTo(150, ly); c.lineTo(163, ly);
+        c.stroke();
+      }
+      drawBenchCrateGlowLine(c, 79, 127, 121, 127, 'rgba(34,211,238,0.28)', '#0891b2', '#22d3ee', '#ecfeff', 3.6, 1.9, 0.9);
+      drawBenchCrateGlowLine(c, 85, 132.5, 115, 132.5, 'rgba(34,211,238,0.28)', '#0891b2', '#22d3ee', '#ecfeff', 3.2, 1.7, 0.8);
+      c.fillStyle = '#252666';
+      c.strokeStyle = INK;
+      c.lineWidth = 2.0;
+      c.beginPath();
+      c.roundRect(88, 102, 24, 14, 3);
+      c.fill();
+      c.stroke();
+      for (const [bx, by] of [[92, 106], [108, 106], [92, 112], [108, 112]]) {
+        c.fillStyle = '#22d3ee';
+        c.beginPath();
+        c.arc(bx, by, 1.2, 0, Math.PI * 2);
+        c.fill();
+      }
+    },
+    drawClasp: (c) => {
+      c.save();
+      c.translate(100, 84);
+      const drawHex = (r, ox = 0, oy = 0) => {
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 - Math.PI / 6;
+          const px = Math.cos(a) * r + ox;
+          const py = Math.sin(a) * r + oy;
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+      };
+      c.fillStyle = 'rgba(6, 8, 22, 0.65)';
+      drawHex(16, 1.2, 2.2);
+      c.fill();
+      const hg = c.createLinearGradient(0, -16, 0, 16);
+      hg.addColorStop(0, '#fef08a');
+      hg.addColorStop(1, '#a16207');
+      c.fillStyle = hg;
+      c.strokeStyle = INK;
+      c.lineWidth = 2.8;
+      drawHex(15.5, 0, 0);
+      c.fill();
+      c.stroke();
+      const cg = c.createRadialGradient(-2, -2, 0.6, 0, 0, 10);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.35, '#67e8f9');
+      cg.addColorStop(0.75, '#0891b2');
+      cg.addColorStop(1, '#164e63');
+      c.fillStyle = cg;
+      c.strokeStyle = INK;
+      c.lineWidth = 1.9;
+      drawHex(9.6, 0, 0);
+      c.fill();
+      c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.92)';
+      drawStarPolygon(c, -1.2, -1.2, 3.6, 1.0);
+      c.fill();
+      c.restore();
+    },
+  });
+}
+
+function drawBenchCrateTier7(ctx, sub) {
+  drawBenchCrateStyled(ctx, sub, {
+    seed: 7077,
+    aura: ['rgba(244, 114, 182, 0.40)', 'rgba(34, 211, 238, 0.20)'],
+    body: ['#4d1e96', '#26104a', '#100621'],
+    top: ['#6624bd', '#33126e'],
+    lidFront: ['#5320a1', '#2b1254', '#14082b'],
+    panel: ['#180b30', '#210f42', '#0f061f'],
+    panelStroke: '#090314',
+    strap: ['#fef08a', '#f5be38', '#b45309'],
+    corner: ['#fff7b2', '#f5be38', '#b45309'],
+    hinge: ['#fef08a', '#f5be38', '#854d0e'],
+    feet: ['#f5be38', '#a16207', '#2e1065'],
+    handle: ['#a5f3fc', '#22d3ee', '#7e22ce'],
+    seamDual: true,
+    flankL: ['rgba(244, 114, 182, 0.30)', 'rgba(244, 114, 182, 0)'],
+    flankR: ['rgba(10, 4, 24, 0)', 'rgba(34, 211, 238, 0.22)'],
+    bounce: [
+      [70, 112, 62, 'rgba(244, 114, 182, 0.28)'],
+      [130, 112, 62, 'rgba(34, 211, 238, 0.26)'],
+    ],
+    wearLight: '245, 208, 254',
+    darkAlpha: 0.25,
+    isBrass: true,
+    drawHandleExtra: (c) => {
+      for (const [wx, dir] of [[76, -1], [124, 1]]) {
+        c.fillStyle = '#fde047';
+        c.strokeStyle = INK;
+        c.lineWidth = 2.0;
+        c.beginPath();
+        c.moveTo(wx, 25);
+        c.lineTo(wx + dir * 7, 19);
+        c.lineTo(wx + dir * 3, 28);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+    },
+    drawPanel: (c) => {
+      // Crossed dual neon magenta & cyan supernova arcs
+      drawBenchCrateGlowLine(c, 67, 94, 133, 124, 'rgba(244,114,182,0.36)', '#db2777', '#f472b6', '#fdf2f8', 5.6, 2.8, 1.2);
+      drawBenchCrateGlowLine(c, 133, 94, 67, 124, 'rgba(34,211,238,0.36)', '#0891b2', '#67e8f9', '#ecfeff', 5.6, 2.8, 1.2);
+      // Jagged plasma lightning cracks
+      const drawCrack = (pts, col, hi) => {
+        c.save();
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.strokeStyle = col;
+        c.lineWidth = 2.6;
+        c.beginPath();
+        pts.forEach(([px, py], i) => (i === 0 ? c.moveTo(px, py) : c.lineTo(px, py)));
+        c.stroke();
+        c.strokeStyle = hi;
+        c.lineWidth = 1.0;
+        c.stroke();
+        c.restore();
+      };
+      drawCrack([[38, 108], [46, 102], [43, 112], [50, 118]], '#67e8f9', '#ecfeff');
+      drawCrack([[162, 108], [154, 102], [157, 112], [150, 118]], '#f472b6', '#fdf2f8');
+      drawCrack([[80, 132], [92, 127], [104, 133], [120, 126]], '#f472b6', '#fff');
+    },
+    drawClasp: (c) => {
+      drawClaspWings(c, ['#fff7b2', '#d97706']);
+      c.save();
+      c.translate(100, 84);
+      c.fillStyle = 'rgba(10, 4, 24, 0.72)';
+      c.beginPath();
+      c.moveTo(1, -16); c.lineTo(16, 1); c.lineTo(1, 18); c.lineTo(-14, 1);
+      c.closePath();
+      c.fill();
+      const bg = c.createLinearGradient(0, -16, 0, 16);
+      bg.addColorStop(0, '#fff7b2');
+      bg.addColorStop(0.5, '#f5be38');
+      bg.addColorStop(1, '#b45309');
+      c.fillStyle = bg;
+      c.strokeStyle = INK;
+      c.lineWidth = 2.8;
+      c.beginPath();
+      c.moveTo(0, -16); c.lineTo(15, 0); c.lineTo(0, 16); c.lineTo(-15, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      const cg = c.createLinearGradient(-8, -8, 8, 8);
+      cg.addColorStop(0, '#67e8f9');
+      cg.addColorStop(0.5, '#ffffff');
+      cg.addColorStop(1, '#f472b6');
+      c.fillStyle = cg;
+      c.strokeStyle = INK;
+      c.lineWidth = 1.9;
+      c.beginPath();
+      c.moveTo(0, -10); c.lineTo(9.5, 0); c.lineTo(0, 10); c.lineTo(-9.5, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      drawStarPolygon(c, 0, 0, 5.2, 1.4);
+      c.fill();
+      c.restore();
+    },
+  });
+}
+
+const BENCH_CRATE_DRAWERS = {
+  1: drawBenchCrateTier1,
+  2: drawBenchCrateTier2,
+  3: drawBenchCrateTier3,
+  4: drawBenchCrateTier4,
+  5: drawBenchCrateTier5,
+  6: drawBenchCrateTier6,
+  7: drawBenchCrateTier7,
+};
+
+export function getBenchCrateDataUrl(level = 1) {
+  const lv = Math.max(1, Math.min(20, Math.floor(level || 1)));
+  if (_crateDataUrlCache.has(lv)) return _crateDataUrlCache.get(lv);
+
+  const tier = getCrateVisualTier(lv);
+  const sub = Math.max(0, Math.min(4, lv - tier.min));
+
+  // 2x supersampled offscreen canvas (logical coordinate space stays 200x164)
+  const c = makeOffscreen(400, 328);
+  const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  const drawTier = BENCH_CRATE_DRAWERS[tier.id] || drawBenchCrateTier1;
+  drawTier(ctx, sub);
 
   const url = c.toDataURL('image/png');
   _crateDataUrlCache.set(lv, url);

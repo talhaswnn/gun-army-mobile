@@ -821,7 +821,7 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
 
   // Realistic pellet hit factor for wide-cone spreads (shotguns / heavy bullet hoses)
   const spread = weaponDef.spread || 0;
-  const spreadHitFactor = spread > 0.06 ? Math.max(0.58, 1 - (spread - 0.06) * 1.55) : 1;
+  const spreadHitFactor = spread > 0.06 ? Math.max(0.46, 1 - (spread - 0.06) * 2.1) : 1;
 
   const w = Math.max(1, Math.floor(wave || 1));
   const stageProf = getStageWaveProfile(w);
@@ -835,22 +835,33 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
   const burnFactor = 1 + Math.min(0.40, ((spec.burnPct || 0) * effBurnStacks * 0.72 * fireActiveShare) / (3.0 * Math.max(0.5, rate * pellets)));
   const execFactor = (spec.executePct || 0) > 0 ? 1 / (0.65 + 0.35 / (1 + spec.executePct)) : 1;
 
-  const weightedArmorShare = pArmoredWave * (1 - stageProf.signatureShare) * 0.20 + magmaShareWave * 0.30;
-  const armorFactor = 1 + (spec.armorIgnore || 0) * Math.min(0.35, weightedArmorShare);
+  // Real wave armor reduction discounted by weapon armorIgnore
+  const weightedArmorShare = Math.min(0.45, pArmoredWave * (1 - stageProf.signatureShare) * 0.20 + magmaShareWave * 0.30);
+  const effArmorMitigation = weightedArmorShare * Math.max(0, 1 - (spec.armorIgnore || 0));
+  const armorFactor = Math.max(0.55, 1 - effArmorMitigation);
 
-  // True 3-lane road coverage uptime from single-source turret coordinates & LANE_BASE_Y
+  // Depth-weighted 3-lane road coverage uptime (upper lane sees far more live targets than rear Rows 5-6)
   const slotRow = Number.isFinite(opts?.slotRow)
     ? opts.slotRow
     : (WEAPON_SLOT_LAYOUT.find((s) => s.weaponId === weaponDef.id)?.row ?? 3);
   const slotY = SLOT_START_Y + slotRow * SLOT_SPACING_Y;
   const effRange = weaponDef.range * (1 + (spec.rangePct || 0));
-  let coverageSum = 0;
+  const yUp = LANE_BASE_Y * 0.45;
+  const yMid = LANE_BASE_Y * 0.72;
+  const overlapLen = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+  let weightedCovSum = 0;
   for (const dx of [74, 121, 168]) {
     const dy = effRange > dx ? Math.sqrt(effRange * effRange - dx * dx) : 0;
-    const span = Math.max(0, Math.min(LANE_BASE_Y, slotY + dy) - Math.max(0, slotY - dy));
-    coverageSum += span / LANE_BASE_Y;
+    const minY = Math.max(0, slotY - dy);
+    const maxY = Math.min(LANE_BASE_Y, slotY + dy);
+    const wCov = (
+      overlapLen(minY, maxY, 0, yUp) * 1.30 +
+      overlapLen(minY, maxY, yUp, yMid) * 1.00 +
+      overlapLen(minY, maxY, yMid, LANE_BASE_Y) * 0.50
+    ) / (LANE_BASE_Y * 0.995);
+    weightedCovSum += Math.min(1, wCov);
   }
-  const roadCoverage = coverageSum / 3;
+  const roadCoverage = weightedCovSum / 3;
   const uptimeFactor = 0.08 + 0.84 * roadCoverage;
 
   const count = 6 + Math.min(34, Math.floor(w * 2.3));
@@ -2076,7 +2087,7 @@ export const ONBOARDING_MISSIONS = [
   { id: 'upgrade_weapon_1', title: '1 Silah Seviye Yükselt', target: 1, reward: { bones: 3 }, hint: 'arsenal' },
   { id: 'reach_wave_5', title: "Dalga 5'e Ulaş", target: 5, reward: { keys: 1 }, hint: 'wave' },
   { id: 'win_boss_1', title: '1 Dalga Bossunu Yen', target: 1, reward: { gold: 1500 }, hint: 'wave' },
-  { id: 'unlock_workshop_1', title: "Atölye'de 1 Element Aç", target: 1, reward: { bones: 5 }, hint: 'workshop' },
+  { id: 'unlock_workshop_1', title: "Atölye'de 1 Uzmanlık Aç", target: 1, reward: { bones: 5 }, hint: 'workshop' },
   { id: 'unlock_weapons_4', title: '4 Farklı Silah Aç', target: 4, reward: { gold: 2500 }, hint: 'crate' },
   { id: 'reach_wave_10', title: "Dalga 10 Bölge Lordu'nu Geç", target: 11, reward: { bossCores: 2 }, hint: 'wave' },
   { id: 'reach_wave_20', title: "Dalga 20'ye Ulaş", target: 20, reward: { keys: 1, bones: 5 }, hint: 'wave' },
@@ -2098,16 +2109,14 @@ export function getActiveMissionState(state) {
   const unlockedWeapons = Array.isArray(state?.slots)
     ? state.slots.filter((s) => s.unlocked && s.level >= 1).length
     : 0;
-  const unlockedWorkshop = state?.workshop?.levels
-    ? Object.values(state.workshop.levels).filter((lv) => lv >= 1).length
-    : 0;
+  const unlockedWorkshop = getTotalActiveWeaponSpecCount(state);
 
   if (mIndex < ONBOARDING_MISSIONS.length) {
     const def = ONBOARDING_MISSIONS[mIndex];
     let current = 0;
     if (def.id === 'open_crates_3') current = state?.crateOpens || 0;
     else if (def.id === 'reach_wave_3' || def.id === 'reach_wave_5' || def.id === 'reach_wave_10' || def.id === 'reach_wave_20') {
-      current = state?.wave || 1;
+      current = Math.max(state?.wave || 1, state?.maxWave || 1);
     } else if (def.id === 'crate_lv_2') current = state?.crateLevel || 1;
     else if (def.id === 'upgrade_weapon_1') current = stats.weaponUpgrades || 0;
     else if (def.id === 'win_boss_1') current = stats.bossHuntsWon || 0;
@@ -2195,19 +2204,29 @@ export function getActiveMissionState(state) {
 export const MAX_COMMANDER_RANK = 11;
 export const MAX_GEAR_LEVEL = 5;
 
+export const BOSS_CORE_CRATE_RUSH_PCT = 0.25;
+export const BOSS_CORE_CRATE_RUSH_MIN_SEC = 900;
+
+export function getBossCoreCrateRushSec(totalDurationSec = 0) {
+  return Math.max(
+    BOSS_CORE_CRATE_RUSH_MIN_SEC,
+    Math.round(Math.max(0, totalDurationSec || 0) * BOSS_CORE_CRATE_RUSH_PCT)
+  );
+}
+
 export const COMMANDER_RANKS = [
-  { rank: 0, title: 'Er', armyDmgPct: 0, firePowerMult: 1.0 },
-  { rank: 1, title: 'Onbaşı', armyDmgPct: 3, firePowerMult: 1.28 },
-  { rank: 2, title: 'Çavuş', armyDmgPct: 6, firePowerMult: 1.60 },
-  { rank: 3, title: 'Üstçavuş', armyDmgPct: 10, firePowerMult: 1.98 },
-  { rank: 4, title: 'Başçavuş', armyDmgPct: 14, firePowerMult: 2.42 },
-  { rank: 5, title: 'Asteğmen', armyDmgPct: 19, firePowerMult: 2.95 },
-  { rank: 6, title: 'Teğmen', armyDmgPct: 25, firePowerMult: 3.55 },
-  { rank: 7, title: 'Üsteğmen', armyDmgPct: 32, firePowerMult: 4.25 },
-  { rank: 8, title: 'Yüzbaşı', armyDmgPct: 40, firePowerMult: 5.10 },
-  { rank: 9, title: 'Binbaşı', armyDmgPct: 50, firePowerMult: 6.15 },
-  { rank: 10, title: 'Albay', armyDmgPct: 62, firePowerMult: 7.45 },
-  { rank: 11, title: 'General', armyDmgPct: 75, firePowerMult: 9.00 },
+  { rank: 0, title: 'Er', armyDmgPct: 0, firePowerMult: 1.00 },
+  { rank: 1, title: 'Onbaşı', armyDmgPct: 4, firePowerMult: 1.22 },
+  { rank: 2, title: 'Çavuş', armyDmgPct: 9, firePowerMult: 1.46 },
+  { rank: 3, title: 'Üstçavuş', armyDmgPct: 15, firePowerMult: 1.72 },
+  { rank: 4, title: 'Başçavuş', armyDmgPct: 22, firePowerMult: 2.00 },
+  { rank: 5, title: 'Asteğmen', armyDmgPct: 30, firePowerMult: 2.32 },
+  { rank: 6, title: 'Teğmen', armyDmgPct: 40, firePowerMult: 2.66 },
+  { rank: 7, title: 'Üsteğmen', armyDmgPct: 51, firePowerMult: 3.04 },
+  { rank: 8, title: 'Yüzbaşı', armyDmgPct: 63, firePowerMult: 3.44 },
+  { rank: 9, title: 'Binbaşı', armyDmgPct: 76, firePowerMult: 3.88 },
+  { rank: 10, title: 'Albay', armyDmgPct: 90, firePowerMult: 4.32 },
+  { rank: 11, title: 'General', armyDmgPct: 105, firePowerMult: 4.80 },
 ];
 
 export function getCommanderRankInfo(rank = 0) {

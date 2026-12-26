@@ -22,6 +22,7 @@ import {
   getActiveFormationPreset,
   getActiveMissionState,
   getActiveWeaponSpecs,
+  getBossCoreCrateRushSec,
   getBossHuntCoreDropCount,
   getCommanderBarricadeShotDamage,
   getCommanderRankCost,
@@ -85,7 +86,7 @@ import {
   WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-} from './data.js?v=167';
+} from './data.js?v=169';
 import { sound } from './sound.js?v=136';
 import {
   applyActiveFormation,
@@ -96,7 +97,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=167';
+} from './state.js?v=169';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=133';
 import {
   createArcadeAttachmentSvg,
@@ -113,13 +114,23 @@ import {
   getArcadeCoreDataUrl,
   getArcadeKeyDataUrl,
   getCrateVisualTier,
-} from './arcadeUiArt.js?v=140';
+} from './arcadeUiArt.js?v=141';
 import {
   createBenchAutoImg,
   createBenchCrateImg,
   createBenchWeaponChestNodes,
   renderWorkbenchCanvas,
-} from './benchArt.js?v=1';
+} from './benchArt.js?v=3';
+
+export function computeReadinessGaugePos(ratio) {
+  const r = Math.max(0, Number.isFinite(ratio) ? ratio : 0);
+  let pos;
+  if (r < 0.78) pos = (r / 0.78) * 25;
+  else if (r < 1.0) pos = 25 + ((r - 0.78) / 0.22) * 25;
+  else if (r < 1.25) pos = 50 + ((r - 1.0) / 0.25) * 25;
+  else pos = 75 + Math.min(1, (r - 1.25) / 0.40) * 25;
+  return Math.max(3, Math.min(97, Number(pos.toFixed(1))));
+}
 
 const TOAST_ICONS = {
   bolt: '<path d="M13.5 2.5L5.5 13h6l-1.5 8.5L18.5 10.5h-6l1-8z" fill="#ffe164" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round"/>',
@@ -620,12 +631,21 @@ export class UIController {
     this.elModalStatsWaveBadge = document.getElementById('modal-stats-wave-badge');
     this.elStatsCurDps = document.getElementById('stats-cur-dps');
     this.elStatsRecDps = document.getElementById('stats-rec-dps');
-    this.elStatsReadinessFill = document.getElementById('stats-readiness-fill');
     this.elStatsReadinessPill = document.getElementById('stats-readiness-pill');
-    this.elStatsArmyMeta = document.getElementById('stats-army-meta');
+    this.elStatsReadinessPillText = document.getElementById('stats-readiness-pill-text');
+    this.elStatsPowerDelta = document.getElementById('stats-power-delta');
+    this.elStatsReadinessGauge = document.getElementById('stats-readiness-gauge');
+    this.elStatsReadinessNeedle = document.getElementById('stats-readiness-needle');
+    this.elStatsGaugeSegs = Array.from(document.querySelectorAll('.stats-gauge-seg'));
+    this.elStatsMetaWeapons = document.getElementById('stats-meta-weapons');
+    this.elStatsMetaCmd = document.getElementById('stats-meta-cmd');
+    this.elStatsMetaMultLbl = document.getElementById('stats-meta-mult-lbl');
+    this.elStatsMetaMult = document.getElementById('stats-meta-mult');
+    this.elStatsSummaryMode = document.getElementById('stats-summary-mode');
     this.elStatsTabSub = document.getElementById('stats-tab-sub');
     this.elStatsBreakdownList = document.getElementById('stats-breakdown-list');
     this.elStatsTabBtns = Array.from(document.querySelectorAll('[data-stats-tab]'));
+    this._statsRowMap = new Map();
     this.elBtnOpenBestiary = document.getElementById('btn-open-bestiary');
     this.elBadgeBestiary = document.getElementById('badge-bestiary');
     this.elModalBestiaryProgress = document.getElementById('modal-bestiary-progress');
@@ -1208,7 +1228,7 @@ export class UIController {
     const cmdWaveTargetFactor = isBossWave
       ? (0.35 * cmdMultiTarget + 0.65 * (bonuses.bossDmgMult || 1))
       : cmdMultiTarget;
-    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor * 0.86);
+    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor * 0.72);
     const rawTotalDps = scaledTurretDps + cmdDps;
     barricadeReachDps += cmdDps;
     const barricadeReachShare = rawTotalDps > 0 ? barricadeReachDps / rawTotalDps : 1;
@@ -1646,7 +1666,7 @@ export class UIController {
       this.refreshWaveControls();
     }
     this.refreshBarricadeHud();
-    if (this.activeModalId === 'modal-combat-stats' && (force || nowTs - this._lastStatsFlushTs >= 220)) {
+    if (this.activeModalId === 'modal-combat-stats' && (force || (this.combatStatsTab === 'live' && nowTs - this._lastStatsFlushTs >= 220))) {
       this._lastStatsFlushTs = nowTs;
       this.renderCombatStatsModal();
     }
@@ -3149,7 +3169,21 @@ export class UIController {
         this._setText(this.elModalCrateLiveClock, 'modalCrateLiveClock', compactTime);
         this._setWidth(this.elModalCrateProgFill, 'modalCrateProgW', `${pct.toFixed(1)}%`);
         this._setText(this.elModalCrateProgText, 'modalCrateProgTxt', `%${Math.round(pct)}`);
-        this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', `GELİŞTİRİLİYOR • ${compactTime}`);
+        const cores = this.state.bossCores || 0;
+        const totalSec = Math.max(60, Math.round((this.state.crateUpgradeDuration || remainingMs) / 1000));
+        const shaveSec = getBossCoreCrateRushSec(totalSec);
+        if (cores >= 1) {
+          this.elBtnUpgradeCrate.disabled = false;
+          this.elBtnUpgradeCrate.classList.add('is-core-rush');
+          const txt = remSec <= shaveSec
+            ? '⚡ 1 🔷 İLE HEMEN BİTİR'
+            : `⚡ 1 🔷 İLE HIZLANDIR (-${formatDuration(shaveSec)})`;
+          this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', txt);
+        } else {
+          this.elBtnUpgradeCrate.disabled = true;
+          this.elBtnUpgradeCrate.classList.remove('is-core-rush');
+          this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', `GELİŞTİRİLİYOR • ${compactTime}`);
+        }
       }
     }
 
@@ -3346,26 +3380,48 @@ export class UIController {
     if (this.elStatsRecDps) {
       this.elStatsRecDps.textContent = `${fmtVal(recDps)} DPS`;
     }
-    if (this.elStatsReadinessFill) {
-      const fillPct = Math.max(6, Math.min(100, Math.round((readiness.ratio / 1.6) * 100)));
-      this.elStatsReadinessFill.style.width = `${fillPct}%`;
-      this.elStatsReadinessFill.className = `stats-readiness-fill is-${readiness.tier}`;
+    if (this.elStatsReadinessGauge) {
+      const gaugePos = computeReadinessGaugePos(readiness.ratio);
+      this.elStatsReadinessGauge.style.setProperty('--gauge-pos', String(gaugePos));
+      this.elStatsReadinessGauge.setAttribute('aria-valuenow', String(Math.min(165, readiness.pct)));
+      this.elStatsReadinessGauge.setAttribute('aria-valuetext', `${readiness.label} %${readiness.pct}`);
+    }
+    for (const seg of this.elStatsGaugeSegs || []) {
+      seg.classList.toggle('is-active', seg.getAttribute('data-gauge-tier') === readiness.tier);
     }
     if (this.elStatsReadinessPill) {
-      const icon = readiness.tier === 'good'
-        ? '✓'
-        : readiness.tier === 'balanced'
-          ? '⚖'
-          : readiness.tier === 'warn'
-            ? '▲'
-            : '⚠';
-      this.elStatsReadinessPill.textContent = `${icon} ${readiness.label} • %${readiness.pct}`;
       this.elStatsReadinessPill.className = `stats-readiness-pill is-${readiness.tier}`;
     }
-    if (this.elStatsArmyMeta) {
-      this.elStatsArmyMeta.textContent = stats.defenseMult > 1.02
-        ? `Silahlar: ${fmtVal(stats.scaledTurretDps)} • Komutan: ${fmtVal(stats.cmdDps)} • Kontrol ×${stats.defenseMult.toFixed(2)}`
-        : `Silahlar: ${fmtVal(stats.scaledTurretDps)} • Komutan: ${fmtVal(stats.cmdDps)} • Ordu ×${stats.armyMult.toFixed(2)}`;
+    if (this.elStatsReadinessPillText) {
+      this.elStatsReadinessPillText.textContent = `${readiness.label} • %${readiness.pct}`;
+    }
+    if (this.elStatsPowerDelta) {
+      const diff = Math.round(stats.totalDps - recDps);
+      if (diff > 0) {
+        this.elStatsPowerDelta.textContent = `+${fmtVal(diff)} DPS`;
+        this.elStatsPowerDelta.className = 'stats-power-delta is-ahead';
+      } else if (diff < 0) {
+        this.elStatsPowerDelta.textContent = `-${fmtVal(Math.abs(diff))} DPS`;
+        this.elStatsPowerDelta.className = 'stats-power-delta is-behind';
+      } else {
+        this.elStatsPowerDelta.textContent = 'Eşit';
+        this.elStatsPowerDelta.className = 'stats-power-delta is-even';
+      }
+    }
+    if (this.elStatsMetaWeapons) {
+      this.elStatsMetaWeapons.textContent = fmtVal(stats.scaledTurretDps);
+    }
+    if (this.elStatsMetaCmd) {
+      this.elStatsMetaCmd.textContent = fmtVal(stats.cmdDps);
+    }
+    if (this.elStatsMetaMultLbl && this.elStatsMetaMult) {
+      if (stats.defenseMult > 1.02) {
+        this.elStatsMetaMultLbl.textContent = 'Kontrol';
+        this.elStatsMetaMult.textContent = `×${stats.defenseMult.toFixed(2)}`;
+      } else {
+        this.elStatsMetaMultLbl.textContent = 'Ordu';
+        this.elStatsMetaMult.textContent = `×${stats.armyMult.toFixed(2)}`;
+      }
     }
 
     for (const btn of this.elStatsTabBtns || []) {
@@ -3380,14 +3436,30 @@ export class UIController {
     if (this.combatStatsTab === 'live') {
       const activeLive = this.engine?.waveDamageStats?.total > 0 ? this.engine.waveDamageStats : null;
       const sourceStats = activeLive || this.engine?.lastWaveDamageStats || null;
+      const elapsed = sourceStats?.elapsed || 0;
+      const dpsTxt = elapsed > 0.5 ? ` • ${fmtVal(Math.round(sourceStats.total / elapsed))}/sn` : '';
+
+      if (this.elStatsSummaryMode) {
+        if (activeLive) {
+          this.elStatsSummaryMode.textContent = 'CANLI';
+          this.elStatsSummaryMode.className = 'stats-summary-mode is-live';
+        } else if (sourceStats) {
+          this.elStatsSummaryMode.textContent = `D.${sourceStats.wave} SONU`;
+          this.elStatsSummaryMode.className = 'stats-summary-mode';
+        } else {
+          this.elStatsSummaryMode.textContent = 'BEKLİYOR';
+          this.elStatsSummaryMode.className = 'stats-summary-mode';
+        }
+      }
       if (this.elStatsTabSub) {
-        const elapsed = sourceStats?.elapsed || 0;
-        const dpsTxt = elapsed > 0.5 ? ` • ${fmtVal(Math.round(sourceStats.total / elapsed))}/sn` : '';
-        this.elStatsTabSub.textContent = activeLive
-          ? `Dalga ${sourceStats.wave} • Canlı (${fmtVal(sourceStats.total)}${dpsTxt})`
-          : sourceStats
-            ? `Dalga ${sourceStats.wave} • Son Dalga (${fmtVal(sourceStats.total)}${dpsTxt})`
-            : 'Dalga Başlayınca Dolar';
+        if (activeLive) {
+          const wavePrefix = sourceStats.wave !== wave ? `D.${sourceStats.wave} • ` : '';
+          this.elStatsTabSub.textContent = `${wavePrefix}Toplam ${fmtVal(sourceStats.total)}${dpsTxt}`;
+        } else if (sourceStats) {
+          this.elStatsTabSub.textContent = `Toplam ${fmtVal(sourceStats.total)}${dpsTxt}`;
+        } else {
+          this.elStatsTabSub.textContent = 'Dalga Başlayınca Dolar';
+        }
       }
 
       if (sourceStats && sourceStats.total > 0) {
@@ -3421,10 +3493,14 @@ export class UIController {
         }
       }
     } else {
+      if (this.elStatsSummaryMode) {
+        this.elStatsSummaryMode.textContent = 'TEORİK';
+        this.elStatsSummaryMode.className = 'stats-summary-mode';
+      }
       if (this.elStatsTabSub) {
         this.elStatsTabSub.textContent = stats.defenseMult > 1.02
-          ? `Silah+Komutan: ${fmtVal(stats.rawTotalDps)} • Kontrol ×${stats.defenseMult.toFixed(2)} = ${fmtVal(stats.totalDps)}`
-          : `Anlık Ordu DPS (${fmtVal(stats.totalDps)})`;
+          ? `Ham ${fmtVal(stats.rawTotalDps)} • ×${stats.defenseMult.toFixed(2)} = ${fmtVal(stats.totalDps)}/sn`
+          : `Ham ${fmtVal(stats.rawTotalDps)} • ${fmtVal(stats.totalDps)}/sn`;
       }
       for (const item of stats.weaponEntries) {
         rows.push({
@@ -3450,9 +3526,9 @@ export class UIController {
 
     rows.sort((a, b) => b.value - a.value);
     const totalVal = rows.reduce((s, r) => s + r.value, 0) || 1;
-    const maxVal = rows[0]?.value || 1;
 
     if (rows.length === 0) {
+      this._statsRowMap.clear();
       const empty = document.createElement('div');
       empty.className = 'stats-empty';
       empty.textContent = 'Henüz canlı hasar kaydı yok. Dalgayı başlattığında silahların ve Komutanın vurduğu net hasar burada sıralanacak.';
@@ -3460,61 +3536,108 @@ export class UIController {
       return;
     }
 
-    const frag = document.createDocumentFragment();
-    const unitSuffix = this.combatStatsTab === 'dps' ? ' DPS' : '';
-    for (const r of rows) {
-      const rowEl = document.createElement('div');
-      rowEl.className = 'stats-row';
-      rowEl.style.setProperty('--rar-color', r.color);
+    const existingEmpty = this.elStatsBreakdownList.querySelector('.stats-empty');
+    if (existingEmpty) existingEmpty.remove();
 
-      const iconWrap = document.createElement('div');
-      iconWrap.className = 'stats-row-icon';
-      const img = document.createElement('img');
-      img.alt = r.name;
-      if (r.isCommander) {
-        img.src = isArcade
-          ? getArcadeCommanderPortraitUrl(r.bonuses?.helmetSetId, r.bonuses?.armorSetId)
-          : './assets/units/commander.png?v=67';
-      } else {
-        img.src = this.getWeaponUiSrc(r.def);
+    const activeIds = new Set(rows.map((r) => r.id));
+    for (const [id, entry] of this._statsRowMap.entries()) {
+      if (!activeIds.has(id)) {
+        entry.el.remove();
+        this._statsRowMap.delete(id);
       }
-      iconWrap.appendChild(img);
-
-      const mid = document.createElement('div');
-      mid.className = 'stats-row-mid';
-      const top = document.createElement('div');
-      top.className = 'stats-row-top';
-      const nameEl = document.createElement('span');
-      nameEl.className = 'stats-row-name';
-      nameEl.textContent = r.name;
-      const lvEl = document.createElement('span');
-      lvEl.className = 'stats-row-lv';
-      lvEl.textContent = r.lvText;
-      top.append(nameEl, lvEl);
-
-      const track = document.createElement('div');
-      track.className = 'stats-row-bar-track';
-      const fill = document.createElement('div');
-      fill.className = 'stats-row-bar-fill';
-      fill.style.width = `${Math.max(4, Math.round((r.value / maxVal) * 100))}%`;
-      track.appendChild(fill);
-      mid.append(top, track);
-
-      const vals = document.createElement('div');
-      vals.className = 'stats-row-vals';
-      const dmgEl = document.createElement('span');
-      dmgEl.className = 'stats-row-dmg';
-      dmgEl.textContent = `${fmtVal(r.value)}${unitSuffix}`;
-      const pctEl = document.createElement('span');
-      pctEl.className = 'stats-row-pct';
-      const sharePct = (r.value / totalVal) * 100;
-      pctEl.textContent = `%${sharePct >= 10 ? sharePct.toFixed(1) : sharePct.toFixed(1)}`;
-      vals.append(dmgEl, pctEl);
-
-      rowEl.append(iconWrap, mid, vals);
-      frag.appendChild(rowEl);
     }
-    this.elStatsBreakdownList.replaceChildren(frag);
+
+    const unitSuffix = this.combatStatsTab === 'dps' ? ' DPS' : '';
+    const container = this.elStatsBreakdownList;
+    rows.forEach((r, idx) => {
+      const rank = idx + 1;
+      const isLeader = idx === 0;
+      const showMvp = isLeader && rows.length >= 2;
+      const sharePct = (r.value / totalVal) * 100;
+      const barPct = Math.max(3, Math.min(100, Number(sharePct.toFixed(1))));
+      const imgSrc = r.isCommander
+        ? (isArcade
+          ? getArcadeCommanderPortraitUrl(r.bonuses?.helmetSetId, r.bonuses?.armorSetId)
+          : './assets/units/commander.png?v=67')
+        : this.getWeaponUiSrc(r.def);
+
+      let entry = this._statsRowMap.get(r.id);
+      if (!entry) {
+        const el = document.createElement('div');
+        el.className = 'stats-row';
+
+        const iconWrap = document.createElement('div');
+        iconWrap.className = 'stats-row-icon-wrap';
+        const iconBox = document.createElement('div');
+        iconBox.className = 'stats-row-icon';
+        const img = document.createElement('img');
+        img.decoding = 'async';
+        iconBox.appendChild(img);
+        const rankEl = document.createElement('span');
+        rankEl.className = 'stats-row-rank';
+        iconWrap.append(iconBox, rankEl);
+
+        const mid = document.createElement('div');
+        mid.className = 'stats-row-mid';
+        const top = document.createElement('div');
+        top.className = 'stats-row-top';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'stats-row-name';
+        const lvEl = document.createElement('span');
+        lvEl.className = 'stats-row-lv';
+        const mvpEl = document.createElement('span');
+        mvpEl.className = 'stats-row-mvp';
+        mvpEl.textContent = 'MVP';
+        top.append(nameEl, lvEl, mvpEl);
+
+        const track = document.createElement('div');
+        track.className = 'stats-row-bar-track';
+        const fillEl = document.createElement('div');
+        fillEl.className = 'stats-row-bar-fill';
+        track.appendChild(fillEl);
+        mid.append(top, track);
+
+        const vals = document.createElement('div');
+        vals.className = 'stats-row-vals';
+        const dmgEl = document.createElement('span');
+        dmgEl.className = 'stats-row-dmg';
+        const pctEl = document.createElement('span');
+        pctEl.className = 'stats-row-pct';
+        vals.append(dmgEl, pctEl);
+
+        el.append(iconWrap, mid, vals);
+        entry = { el, rankEl, img, nameEl, lvEl, mvpEl, fillEl, dmgEl, pctEl, lastSrc: '', lastColor: '' };
+        this._statsRowMap.set(r.id, entry);
+      }
+
+      if (entry.lastColor !== r.color) {
+        entry.lastColor = r.color;
+        entry.el.style.setProperty('--rar-color', r.color);
+      }
+      entry.el.classList.toggle('is-leader', isLeader);
+      const rankTxt = String(rank);
+      if (entry.rankEl.textContent !== rankTxt) entry.rankEl.textContent = rankTxt;
+      if (entry.lastSrc !== imgSrc) {
+        entry.lastSrc = imgSrc;
+        entry.img.src = imgSrc;
+      }
+      if (entry.img.alt !== r.name) entry.img.alt = r.name;
+      if (entry.nameEl.textContent !== r.name) entry.nameEl.textContent = r.name;
+      if (entry.lvEl.textContent !== r.lvText) entry.lvEl.textContent = r.lvText;
+      entry.mvpEl.classList.toggle('hidden', !showMvp);
+
+      const widthStr = `${barPct}%`;
+      if (entry.fillEl.style.width !== widthStr) entry.fillEl.style.width = widthStr;
+      const dmgTxt = `${fmtVal(r.value)}${unitSuffix}`;
+      if (entry.dmgEl.textContent !== dmgTxt) entry.dmgEl.textContent = dmgTxt;
+      const pctTxt = `%${sharePct.toFixed(1)}`;
+      if (entry.pctEl.textContent !== pctTxt) entry.pctEl.textContent = pctTxt;
+
+      const currentAtIdx = container.children[idx];
+      if (entry.el !== currentAtIdx) {
+        container.insertBefore(entry.el, currentAtIdx || null);
+      }
+    });
   }
 
   onAutoCrateBtnClick() {
@@ -4113,18 +4236,20 @@ export class UIController {
       this.elModalCrateUpgProgress?.classList.remove('hidden');
       if (this.elModalCrateCostKicker) this.elModalCrateCostKicker.textContent = 'HIZLANDIRMA';
       if (this.elModalCrateCostBadge) {
+        const cores = this.state.bossCores || 0;
         const tip = document.createElement('span');
         tip.className = 'crate-speed-tip';
-        tip.textContent = 'Dalga: -%1 • Boss: -%5';
+        tip.textContent = `🔷 ${cores} Çekirdek • Dalga -%1 / Boss -%5`;
         this.elModalCrateCostBadge.replaceChildren(tip);
       }
-      this.elBtnUpgradeCrate.disabled = true;
       this.tickCrateTimer();
     } else if (isMaxLv || !step) {
       this.elCrateSocketsRow?.classList.add('hidden');
+      this.elBtnUpgradeCrate.classList.remove('is-core-rush');
       this.elBtnUpgradeCrate.disabled = true;
       this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', '★ MAKSİMUM SEVİYE');
     } else {
+      this.elBtnUpgradeCrate.classList.remove('is-core-rush');
       this.elCrateSocketsRow?.classList.remove('hidden');
       this.elModalCrateReqValues?.classList.remove('hidden');
       this.elModalCrateUpgProgress?.classList.add('hidden');
@@ -4194,11 +4319,31 @@ export class UIController {
     }
   }
 
+  rushCrateWithBossCore() {
+    if ((this.state.crateUpgradeEndsAt || 0) <= Date.now()) return;
+    if ((this.state.bossCores || 0) < 1) {
+      this.showToast('🔷 Hızlandırmak için en az 1 Boss Çekirdeği gerekli!');
+      return;
+    }
+    const totalSec = Math.max(60, Math.round((this.state.crateUpgradeDuration || 0) / 1000));
+    const shaveSec = getBossCoreCrateRushSec(totalSec);
+    this.state.bossCores -= 1;
+    this.shaveCrateTimer(shaveSec * 1000);
+    saveState(this.state);
+    sound.playMerge();
+    this.showToast(`⚡ 1 Boss Çekirdeği harcandı! Süre -${formatDuration(shaveSec)} kısaldı!`);
+    this.tickCrateTimer();
+    this.refreshAll();
+  }
+
   upgradeCrateLevel() {
     const lv = this.state.crateLevel || 1;
     const step = getCrateUpgradeStep(lv);
     if (lv >= MAX_CRATE_LEVEL || !step) return;
-    if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) return;
+    if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
+      this.rushCrateWithBossCore();
+      return;
+    }
     const unlockedWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
     if (unlockedWave < step.reqWave) {
       this.showToast(`🔒 Cephane Sv.${lv + 1} için önce Dalga ${step.reqWave}'e ulaş!`);

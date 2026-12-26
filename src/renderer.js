@@ -13,11 +13,11 @@ import {
   PET_DEFS,
   PETS_BY_ID,
   WEAPONS_BY_ID,
-} from './data.js?v=167';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=167';
+} from './data.js?v=169';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=169';
 import { getArcadeWeaponSprite } from './arcadeWeapons.js?v=133';
 import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, computeArcadeEnemyPose } from './arcadeEnemies.js?v=139';
-import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=140';
+import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=141';
 import {
   BASE_WEAPON_SPRITES,
   BENCH_CORNER_OVERLAP,
@@ -27,7 +27,7 @@ import {
   LegacyCanvasRenderer,
   TERRAIN_SHAKE_BLEED,
   WEAPON_DRAW_WIDTH,
-} from './rendererLegacy.js?v=172';
+} from './rendererLegacy.js?v=175';
 import {
   bakeCommanderBodyTexture,
   bakeCommanderRifleTexture,

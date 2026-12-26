@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Gun Army</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=155" />
+  <link rel="stylesheet" href="./styles.css?v=158" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -513,7 +513,7 @@
           <h2 id="title-workshop">Atölye • Silah Uzmanlığı</h2>
         </div>
         <div class="sheet-header-right">
-          <span id="workshop-core-badge" class="workshop-core-pill" title="Boss Çekirdeği">
+          <span id="workshop-core-badge" class="workshop-core-pill" title="Boss Çekirdeği • Cephane süresini hızlandırır (1 Çekirdek = -%25 / en az 15dk)">
             <svg class="inline-core-img ico-arcade" viewBox="0 0 40 40" fill="none" aria-hidden="true">
               <polygon points="20,3 34.5,11.5 34.5,28.5 20,37 5.5,28.5 5.5,11.5" fill="#f0ae26" stroke="#0d0f14" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke fill" />
               <polygon points="20,9.5 28.4,14.6 28.4,25.4 20,30.5 11.6,25.4 11.6,14.6" fill="#38d4ff" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
@@ -809,24 +809,64 @@
       </div>
       <div class="sheet-body stats-modal-body">
         <div class="stats-power-card">
-          <div class="stats-power-cols">
-            <div class="stats-power-col">
-              <span class="stats-col-kicker">MEVCUT GÜÇ</span>
-              <strong id="stats-cur-dps" class="stats-col-val is-cur">0 DPS</strong>
+          <div class="stats-power-head">
+            <span id="stats-readiness-pill" class="stats-readiness-pill is-good">
+              <span class="stats-pill-dot" aria-hidden="true"></span>
+              <span id="stats-readiness-pill-text">RAHAT • %100</span>
+            </span>
+            <span id="stats-power-delta" class="stats-power-delta is-even">Eşit</span>
+          </div>
+          <div class="stats-power-body">
+            <div class="stats-power-cols">
+              <div class="stats-power-col">
+                <span class="stats-col-kicker">MEVCUT GÜÇ</span>
+                <strong id="stats-cur-dps" class="stats-col-val is-cur">0 DPS</strong>
+              </div>
+              <div class="stats-power-vs" aria-hidden="true">VS</div>
+              <div class="stats-power-col is-right">
+                <span class="stats-col-kicker">ÖNERİLEN</span>
+                <strong id="stats-rec-dps" class="stats-col-val is-rec">0 DPS</strong>
+              </div>
             </div>
-            <div class="stats-power-vs" aria-hidden="true">VS</div>
-            <div class="stats-power-col is-right">
-              <span class="stats-col-kicker">ÖNERİLEN GÜÇ</span>
-              <strong id="stats-rec-dps" class="stats-col-val is-rec">0 DPS</strong>
+            <div class="stats-gauge-wrap">
+              <div
+                id="stats-readiness-gauge"
+                class="stats-gauge-track"
+                role="meter"
+                aria-valuemin="0"
+                aria-valuemax="165"
+                aria-valuenow="100"
+                aria-label="Güç Hazırlık Göstergesi"
+                style="--gauge-pos: 50"
+              >
+                <span class="stats-gauge-seg is-danger" data-gauge-tier="danger" aria-hidden="true"></span>
+                <span class="stats-gauge-seg is-warn" data-gauge-tier="warn" aria-hidden="true"></span>
+                <span class="stats-gauge-seg is-balanced" data-gauge-tier="balanced" aria-hidden="true"></span>
+                <span class="stats-gauge-seg is-good" data-gauge-tier="good" aria-hidden="true"></span>
+                <span class="stats-gauge-target" aria-hidden="true"></span>
+                <div id="stats-readiness-needle" class="stats-gauge-needle" aria-hidden="true"></div>
+              </div>
+              <div class="stats-gauge-scale" aria-hidden="true">
+                <span>Zor</span>
+                <span class="is-target">%100 Hedef</span>
+                <span class="is-end">Rahat</span>
+              </div>
             </div>
           </div>
-          <div class="stats-readiness-row">
-            <div class="stats-readiness-track">
-              <div id="stats-readiness-fill" class="stats-readiness-fill is-good" style="width: 50%"></div>
+          <div class="stats-meta-chips">
+            <div class="stats-meta-chip">
+              <span class="stats-meta-chip-lbl">Silahlar</span>
+              <strong id="stats-meta-weapons" class="stats-meta-chip-val">0</strong>
             </div>
-            <span id="stats-readiness-pill" class="stats-readiness-pill is-good">RAHAT • %100</span>
+            <div class="stats-meta-chip">
+              <span class="stats-meta-chip-lbl">Komutan</span>
+              <strong id="stats-meta-cmd" class="stats-meta-chip-val">0</strong>
+            </div>
+            <div class="stats-meta-chip">
+              <span id="stats-meta-mult-lbl" class="stats-meta-chip-lbl">Ordu</span>
+              <strong id="stats-meta-mult" class="stats-meta-chip-val">×1.00</strong>
+            </div>
           </div>
-          <div id="stats-army-meta" class="stats-army-meta">Silahlar: 0 • Komutan: 0 • Ordu ×1.00</div>
         </div>
 
         <div class="stats-tabs-bar">
@@ -834,7 +874,11 @@
             <button type="button" class="stats-tab-btn active" data-stats-tab="live" role="tab" aria-selected="true">Canlı Dalga</button>
             <button type="button" class="stats-tab-btn" data-stats-tab="dps" role="tab" aria-selected="false">Teorik DPS</button>
           </div>
-          <span id="stats-tab-sub" class="stats-tab-sub">Dalga Bekleniyor</span>
+        </div>
+
+        <div class="stats-summary-strip">
+          <span id="stats-summary-mode" class="stats-summary-mode">BEKLİYOR</span>
+          <span id="stats-tab-sub" class="stats-tab-sub">Dalga Başlayınca Dolar</span>
         </div>
 
         <div id="stats-breakdown-list" class="stats-breakdown-list"></div>
@@ -1056,6 +1100,6 @@
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=172"></script>
+  <script type="module" src="./src/main.js?v=177"></script>
 </body>
 </html>

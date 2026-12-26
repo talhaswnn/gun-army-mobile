@@ -33,7 +33,7 @@ import {
   SLOT_START_Y,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=167';
+} from './data.js?v=169';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -53,6 +53,20 @@ function clampDropX(x) {
 
 function clampDropY(y) {
   return Math.max(DROP_MIN_Y, Math.min(DROP_MAX_Y, y));
+}
+
+export function pointToSegmentClosest(px, py, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lenSq = abx * abx + aby * aby;
+  const t = lenSq > 1e-6
+    ? Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq))
+    : 1;
+  const cx = ax + abx * t;
+  const cy = ay + aby * t;
+  const dx = px - cx;
+  const dy = py - cy;
+  return { distSq: dx * dx + dy * dy, t, cx, cy };
 }
 
 function formatCompactCombatNumber(val) {
@@ -715,7 +729,7 @@ export class GameEngine {
     c.vy = 0;
     c.moveBlend = 0;
     c.carryingColor = null;
-    c.cooldown = Math.max(0, (c.cooldown || 0) - dt);
+    c.cooldown = (c.cooldown || 0) - dt;
     c.recoil = Math.max(0, (c.recoil || 0) - dt * 26);
     c.flash = Math.max(0, (c.flash || 0) - dt * 15);
 
@@ -732,77 +746,91 @@ export class GameEngine {
     c.aimAngle = (c.aimAngle ?? -Math.PI / 2) + diff * Math.min(1, dt * 16);
     c.facing = c.aimAngle;
 
-    if (target && c.cooldown <= 0) {
+    if (!target) {
+      c.cooldown = Math.max(0, c.cooldown);
+    } else if (c.cooldown <= 0) {
       const bonuses = this.getFrameBonuses();
-      const effRate = bonuses.cmdFireRate * bonuses.armyFireRateMult;
-      c.cooldown = 1 / Math.max(1, effRate);
-      c.recoil = 5.5;
-      c.flash = 1;
-      c.flashSeed = Math.random();
-
+      const effRate = Math.max(1, bonuses.cmdFireRate * bonuses.armyFireRateMult);
+      const period = 1 / effRate;
       const dmg = getCommanderBarricadeShotDamage(this.state, bonuses);
-      // Exact world-space barrel tip matching drawCommander's rotated rifle (origin y-3, local x=25.5, y=8.1)
-      const cosA = Math.cos(c.aimAngle);
-      const sinA = Math.sin(c.aimAngle);
-      const fwd = 25.5;
-      const side = 8.1;
-      const muzzleX = c.x + cosA * fwd - sinA * side;
-      const muzzleY = (c.y - 3) + sinA * fwd + cosA * side;
-      // Recompute exact firing vector from muzzle to predicted target to eliminate lateral barrel-offset misses
-      const shotLead = this.computeLeadAim(muzzleX, muzzleY, target, 560);
-      const shotCos = Math.cos(shotLead.angle);
-      const shotSin = Math.sin(shotLead.angle);
       const isCrystal = bonuses.weaponSetId === 'crystal' || bonuses.cmdSplash > 0;
       const projColor = isCrystal ? '#5bf0ff' : bonuses.weaponSetId === 'canyon' ? '#fb923c' : '#fde047';
       const cmdSplash = bonuses.cmdSplash || 0;
+      let shots = 0;
 
-      sound.playShot(isCrystal ? 'carbine' : 'ak47');
+      while (c.cooldown <= 0 && shots < 3) {
+        const shotTarget = shots === 0 ? target : this.selectTargetEnemy(c, Infinity, cmdMode);
+        if (!shotTarget) {
+          c.cooldown = 0;
+          break;
+        }
+        c.cooldown += period;
+        shots += 1;
+        c.recoil = 5.5;
+        c.flash = 1;
+        c.flashSeed = Math.random();
 
-      this.projectiles.push({
-        x: muzzleX,
-        y: muzzleY,
-        vx: shotCos * 560,
-        vy: shotSin * 560,
-        angle: shotLead.angle,
-        damage: dmg,
-        color: projColor,
-        ammoType: isCrystal ? 'railgun' : 'rifle',
-        weaponId: 'commander_rifle',
-        sourceId: 'commander',
-        att: null,
-        splash: cmdSplash,
-        pierceLeft: bonuses.cmdPierce || 0,
-        hitIds: (bonuses.cmdPierce || 0) > 0 ? new Set() : null,
-        isRocket: cmdSplash > 0,
-        detonateDist: cmdSplash > 0 ? Math.max(24, Math.hypot(shotLead.aimX - muzzleX, shotLead.aimY - muzzleY)) : 0,
-        traveled: 0,
-        age: 0,
-        smokeTimer: 0,
-        life: 1.25,
-      });
+        // Exact world-space barrel tip matching drawCommander's rotated rifle (origin y-3, local x=25.5, y=8.1)
+        const cosA = Math.cos(c.aimAngle);
+        const sinA = Math.sin(c.aimAngle);
+        const fwd = 25.5;
+        const side = 8.1;
+        const muzzleX = c.x + cosA * fwd - sinA * side;
+        const muzzleY = (c.y - 3) + sinA * fwd + cosA * side;
+        // Recompute exact firing vector from muzzle to predicted target to eliminate lateral barrel-offset misses
+        const shotLead = this.computeLeadAim(muzzleX, muzzleY, shotTarget, 560);
+        const shotCos = Math.cos(shotLead.angle);
+        const shotSin = Math.sin(shotLead.angle);
 
-      if (!this.isLowFx() && this.particles.length < 150) {
-        const ejectAng = c.aimAngle + Math.PI * 0.52 + (Math.random() - 0.5) * 0.35;
-        const shellFwd = 11.5;
-        const shellSide = 8.6;
-        this.particles.push({
-          x: c.x + cosA * shellFwd - sinA * shellSide,
-          y: (c.y - 3) + sinA * shellFwd + cosA * shellSide,
-          vx: Math.cos(ejectAng) * 42,
-          vy: Math.sin(ejectAng) * 42,
-          z: 8,
-          vz: 48,
-          bounces: 0,
-          size: 3.1,
-          color: '#e0b054',
-          isShell: true,
-          isShotgunHull: false,
-          rot: Math.random() * Math.PI * 2,
-          vrot: 15,
-          life: 0.72,
-          maxLife: 0.72,
+        sound.playShot(isCrystal ? 'carbine' : 'ak47');
+
+        this.projectiles.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: shotCos * 560,
+          vy: shotSin * 560,
+          angle: shotLead.angle,
+          damage: dmg,
+          color: projColor,
+          ammoType: isCrystal ? 'railgun' : 'rifle',
+          weaponId: 'commander_rifle',
+          sourceId: 'commander',
+          att: null,
+          splash: cmdSplash,
+          pierceLeft: bonuses.cmdPierce || 0,
+          hitIds: (bonuses.cmdPierce || 0) > 0 ? new Set() : null,
+          isRocket: cmdSplash > 0,
+          detonateDist: cmdSplash > 0 ? Math.max(24, Math.hypot(shotLead.aimX - muzzleX, shotLead.aimY - muzzleY)) : 0,
+          traveled: 0,
+          age: 0,
+          smokeTimer: 0,
+          life: 1.25,
         });
+
+        if (!this.isLowFx() && this.particles.length < 150) {
+          const ejectAng = c.aimAngle + Math.PI * 0.52 + (Math.random() - 0.5) * 0.35;
+          const shellFwd = 11.5;
+          const shellSide = 8.6;
+          this.particles.push({
+            x: c.x + cosA * shellFwd - sinA * shellSide,
+            y: (c.y - 3) + sinA * shellFwd + cosA * shellSide,
+            vx: Math.cos(ejectAng) * 42,
+            vy: Math.sin(ejectAng) * 42,
+            z: 8,
+            vz: 48,
+            bounces: 0,
+            size: 3.1,
+            color: '#e0b054',
+            isShell: true,
+            isShotgunHull: false,
+            rot: Math.random() * Math.PI * 2,
+            vrot: 15,
+            life: 0.72,
+            maxLife: 0.72,
+          });
+        }
       }
+      if (c.cooldown < -period) c.cooldown = 0;
     }
   }
 
@@ -1522,24 +1550,40 @@ export class GameEngine {
       const target = this.selectTargetEnemy(pos, effRange, mode);
 
       if (target) {
-        const lead = this.computeLeadAim(pos.x, pos.y, target, def.projectileSpeed);
+        let lead = this.computeLeadAim(pos.x, pos.y, target, def.projectileSpeed);
         rt.angle = lead.angle;
         if (rt.cooldown <= 0) {
           const cmdBonuses = this.getFrameBonuses();
-          const effRate = getWeaponFireRate(def, slot.level, this.state.weaponSpecs) * cmdBonuses.armyFireRateMult;
-          rt.cooldown = 1 / effRate;
+          const effRate = Math.max(0.1, getWeaponFireRate(def, slot.level, this.state.weaponSpecs) * cmdBonuses.armyFireRateMult);
+          const period = 1 / effRate;
           const ammoType = def.ammoType || 'pistol';
-          rt.recoil = ammoType === 'rocket' || ammoType === 'thermobaric' ? 11.5
-            : ammoType === 'sniper' || ammoType === 'railgun' ? 10.5
-            : ammoType === 'buckshot' || ammoType === 'slug_buck' ? 9.4
-            : ammoType === 'rifle' ? 6.2
-            : ammoType === 'minigun' || ammoType === 'cosmic' ? 3.5
-            : 4.2;
-          rt.flash = 1;
-          rt.flashSeed = Math.random();
-          this.fireWeapon(pos, lead.angle, def, slot.level, spec, { aimX: lead.aimX, aimY: lead.aimY });
+          let shots = 0;
+          while (rt.cooldown <= 0 && shots < 4) {
+            const shotTarget = shots === 0 ? target : this.selectTargetEnemy(pos, effRange, mode);
+            if (!shotTarget) {
+              rt.cooldown = 0;
+              break;
+            }
+            if (shots > 0) {
+              lead = this.computeLeadAim(pos.x, pos.y, shotTarget, def.projectileSpeed);
+              rt.angle = lead.angle;
+            }
+            rt.cooldown += period;
+            shots += 1;
+            rt.recoil = ammoType === 'rocket' || ammoType === 'thermobaric' ? 11.5
+              : ammoType === 'sniper' || ammoType === 'railgun' ? 10.5
+              : ammoType === 'buckshot' || ammoType === 'slug_buck' ? 9.4
+              : ammoType === 'rifle' ? 6.2
+              : ammoType === 'minigun' || ammoType === 'cosmic' ? 3.5
+              : 4.2;
+            rt.flash = 1;
+            rt.flashSeed = Math.random();
+            this.fireWeapon(pos, lead.angle, def, slot.level, spec, { aimX: lead.aimX, aimY: lead.aimY });
+          }
+          if (rt.cooldown < -period) rt.cooldown = 0;
         }
       } else {
+        rt.cooldown = Math.max(0, rt.cooldown);
         rt.angle = slot.side === 'left' ? 0 : Math.PI;
       }
     }
@@ -1687,6 +1731,8 @@ export class GameEngine {
   updateProjectiles(dt) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      const prevX = p.x;
+      const prevY = p.y;
       const stepX = p.vx * dt;
       const stepY = p.vy * dt;
       p.x += stepX;
@@ -1721,47 +1767,64 @@ export class GameEngine {
         continue;
       }
 
-      let consumed = false;
+      // Segment-circle collision with fast AABB reject & travel-order sorting (eliminates tunneling at 2x / low FPS)
+      const hitPad = p.isRocket ? 8 : 5;
+      const minX = Math.min(prevX, p.x) - hitPad;
+      const maxX = Math.max(prevX, p.x) + hitPad;
+      const minY = Math.min(prevY, p.y) - hitPad;
+      const maxY = Math.max(prevY, p.y) + hitPad;
+      const hits = [];
       for (let j = this.enemies.length - 1; j >= 0; j--) {
         const e = this.enemies[j];
         if (e.isEntering || (p.hitIds && p.hitIds.has(e.id))) continue;
-        const dist = Math.hypot(e.x - p.x, e.y - p.y);
-        if (dist <= e.radius + (p.isRocket ? 8 : 5)) {
-          if (p.hitIds) p.hitIds.add(e.id);
-          const srcId = p.sourceId || (p.weaponId === 'commander_rifle' ? 'commander' : p.weaponId) || null;
-          if (p.splash > 0) {
-            this.applySplashDamage(p.x, p.y, p.splash, p.damage, null, srcId, p.spec || null);
+        const hitR = e.radius + hitPad;
+        if (e.x + hitR < minX || e.x - hitR > maxX || e.y + hitR < minY || e.y - hitR > maxY) continue;
+        const res = pointToSegmentClosest(e.x, e.y, prevX, prevY, p.x, p.y);
+        if (res.distSq <= hitR * hitR) {
+          hits.push({ enemy: e, t: res.t, cx: res.cx, cy: res.cy });
+        }
+      }
+      if (hits.length > 1) hits.sort((a, b) => a.t - b.t);
+
+      let consumed = false;
+      const srcId = p.sourceId || (p.weaponId === 'commander_rifle' ? 'commander' : p.weaponId) || null;
+      for (let hIdx = 0; hIdx < hits.length; hIdx++) {
+        const h = hits[hIdx];
+        const eIdx = this.enemies.indexOf(h.enemy);
+        if (eIdx === -1) continue;
+        if (p.hitIds) p.hitIds.add(h.enemy.id);
+        if (p.splash > 0) {
+          this.applySplashDamage(h.cx, h.cy, p.splash, p.damage, null, srcId, p.spec || null);
+          consumed = true;
+          break;
+        } else {
+          this.applyWorkshopOnHit(eIdx, p.damage, h.cx, h.cy, p.color, null, true, srcId, p.spec || null);
+          // Crisp ballistic impact sparks
+          if (this.particles.length < 130) {
+            const sparkColor = p.ammoType === 'cosmic' ? '#5eead4'
+              : p.ammoType === 'railgun' ? '#fed7aa'
+              : '#fde68a';
+            for (let s = 0; s < 2; s++) {
+              const sAng = p.angle + Math.PI + (Math.random() - 0.5) * 1.5;
+              const sSpd = 65 + Math.random() * 85;
+              this.particles.push({
+                x: h.cx,
+                y: h.cy,
+                vx: Math.cos(sAng) * sSpd,
+                vy: Math.sin(sAng) * sSpd,
+                size: 2.0,
+                color: sparkColor,
+                isSpark: true,
+                life: 0.14 + Math.random() * 0.08,
+                maxLife: 0.22,
+              });
+            }
+          }
+          if (p.pierceLeft > 0) {
+            p.pierceLeft -= 1;
+          } else {
             consumed = true;
             break;
-          } else {
-            this.applyWorkshopOnHit(j, p.damage, e.x, e.y, p.color, null, true, srcId, p.spec || null);
-            // Crisp ballistic impact sparks
-            if (this.particles.length < 130) {
-              const sparkColor = p.ammoType === 'cosmic' ? '#5eead4'
-                : p.ammoType === 'railgun' ? '#fed7aa'
-                : '#fde68a';
-              for (let s = 0; s < 2; s++) {
-                const sAng = p.angle + Math.PI + (Math.random() - 0.5) * 1.5;
-                const sSpd = 65 + Math.random() * 85;
-                this.particles.push({
-                  x: p.x,
-                  y: p.y,
-                  vx: Math.cos(sAng) * sSpd,
-                  vy: Math.sin(sAng) * sSpd,
-                  size: 2.0,
-                  color: sparkColor,
-                  isSpark: true,
-                  life: 0.14 + Math.random() * 0.08,
-                  maxLife: 0.22,
-                });
-              }
-            }
-            if (p.pierceLeft > 0) {
-              p.pierceLeft -= 1;
-            } else {
-              consumed = true;
-              break;
-            }
           }
         }
       }

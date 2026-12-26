@@ -723,7 +723,7 @@ const CRATE_EVO_PALETTES = {
   },
 };
 
-const READY_CRATE_PNG_TIERS = new Set();
+const READY_CRATE_PNG_TIERS = new Set([1, 2, 3, 4, 5, 6, 7]);
 
 function buildCrateStarPolygonPoints(cx, cy, outerR, innerR) {
   const pts = [];
@@ -778,7 +778,7 @@ export function createArcadeCrateEvoSvg(level = 1, className = 'crate-hero-svg')
         </linearGradient>
       </defs>
       <ellipse cx="56" cy="79" rx="40" ry="5.5" fill="rgba(0,0,0,0.36)" />
-      <image href="./assets/ui/crate_tier_${tier.id}.png?v=2" x="6" y="4" width="100" height="82" preserveAspectRatio="xMidYMid meet" />
+      <image href="./assets/ui/crate_tier_${tier.id}.png?v=3" x="6" y="4" width="100" height="82" preserveAspectRatio="xMidYMid meet" />
       ${buildCrateProgressStarsSvg(sub, uid)}
     `;
     return svg;
