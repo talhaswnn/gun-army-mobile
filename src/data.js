@@ -412,6 +412,7 @@ export const TARGET_PRIORITY_BY_ID = Object.fromEntries(
 
 export const DEFAULT_TARGET_PRIORITY = 'first';
 export const MAX_FORMATION_PRESETS = 5;
+export const FORMATION_UNLOCK_WAVE = 50;
 
 export function getActiveFormationPreset(state) {
   const f = state?.formations;
@@ -819,11 +820,16 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
   const critMult = Math.max(1.8, cmdBonuses?.critDmgMult || 1.8) + (spec.critDmgPct || 0);
   const critFactor = totalCritChance > 0 ? 1 + totalCritChance * (critMult - 1) : 1;
 
-  // Realistic pellet hit factor for wide-cone spreads (shotguns / heavy bullet hoses)
-  const spread = weaponDef.spread || 0;
-  const spreadHitFactor = spread > 0.06 ? Math.max(0.46, 1 - (spread - 0.06) * 2.1) : 1;
-
   const w = Math.max(1, Math.floor(wave || 1));
+  const isBossWave = w % 10 === 0;
+  const count = 6 + Math.min(34, Math.floor(w * 2.3));
+  const density = Math.max(0.2, Math.min(1, (count - 4) / 36));
+
+  // Realistic pellet hit factor for wide-cone spreads (closer cluster & boss hitbox improve accuracy)
+  const spread = weaponDef.spread || 0;
+  const spreadPenalty = isBossWave ? 1.15 : (1.45 - density * 0.25);
+  const spreadHitFactor = spread > 0.06 ? Math.max(0.64, 1 - (spread - 0.06) * spreadPenalty) : 1;
+
   const stageProf = getStageWaveProfile(w);
   const regMix = stageProf.regInfo.region.enemyMix;
   const pArmoredWave = regMix ? (regMix.armored || 0) : (w >= 4 ? 0.24 : 0);
@@ -832,7 +838,7 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
 
   // 4-stack additive burn discounted for magma fire immunity and ~2.1s average target burn lifetime
   const effBurnStacks = Math.min(4, Math.max(1, rate * pellets * 1.5));
-  const burnFactor = 1 + Math.min(0.40, ((spec.burnPct || 0) * effBurnStacks * 0.72 * fireActiveShare) / (3.0 * Math.max(0.5, rate * pellets)));
+  const burnFactor = 1 + Math.min(0.55, ((spec.burnPct || 0) * effBurnStacks * 0.72 * fireActiveShare) / (3.0 * Math.max(0.5, rate * pellets)));
   const execFactor = (spec.executePct || 0) > 0 ? 1 / (0.65 + 0.35 / (1 + spec.executePct)) : 1;
 
   // Real wave armor reduction discounted by weapon armorIgnore
@@ -840,7 +846,7 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
   const effArmorMitigation = weightedArmorShare * Math.max(0, 1 - (spec.armorIgnore || 0));
   const armorFactor = Math.max(0.55, 1 - effArmorMitigation);
 
-  // Depth-weighted 3-lane road coverage uptime (upper lane sees far more live targets than rear Rows 5-6)
+  // Depth-weighted 3-lane road coverage uptime (rear Rows 5-6 stay active when enemies press the barricade)
   const slotRow = Number.isFinite(opts?.slotRow)
     ? opts.slotRow
     : (WEAPON_SLOT_LAYOUT.find((s) => s.weaponId === weaponDef.id)?.row ?? 3);
@@ -855,24 +861,21 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
     const minY = Math.max(0, slotY - dy);
     const maxY = Math.min(LANE_BASE_Y, slotY + dy);
     const wCov = (
-      overlapLen(minY, maxY, 0, yUp) * 1.30 +
+      overlapLen(minY, maxY, 0, yUp) * 1.28 +
       overlapLen(minY, maxY, yUp, yMid) * 1.00 +
-      overlapLen(minY, maxY, yMid, LANE_BASE_Y) * 0.50
-    ) / (LANE_BASE_Y * 0.995);
+      overlapLen(minY, maxY, yMid, LANE_BASE_Y) * 0.56
+    ) / (LANE_BASE_Y * 1.003);
     weightedCovSum += Math.min(1, wCov);
   }
   const roadCoverage = weightedCovSum / 3;
-  const uptimeFactor = 0.08 + 0.84 * roadCoverage;
+  const uptimeFactor = 0.12 + 0.82 * roadCoverage;
 
-  const count = 6 + Math.min(34, Math.floor(w * 2.3));
-  const density = Math.max(0.2, Math.min(1, (count - 4) / 36));
   const effSplash = weaponDef.splash > 0 ? weaponDef.splash * (1 + (spec.splashPct || 0)) : 0;
-  const splashMult = effSplash > 0 ? 1 + Math.min(1.45, (effSplash / 54) * density) : 1;
+  const splashMult = effSplash > 0 ? 1 + Math.min(3.50, (effSplash / 22) * density) : 1;
   const totalPierce = (weaponDef.pierce || 0) + (spec.extraPierce || 0);
-  const pierceMult = totalPierce > 0 ? 1 + Math.min(1.25, Math.sqrt(totalPierce) * 0.38 * density) : 1;
+  const pierceMult = totalPierce > 0 ? 1 + Math.min(2.10, Math.sqrt(totalPierce) * 0.62 * density) : 1;
   const multiTargetFactor = effSplash > 0 ? splashMult : pierceMult;
 
-  const isBossWave = w % 10 === 0;
   const fullBossMult = (cmdBonuses?.bossDmgMult || 1) * (1 + (spec.bossDmgPct || 0));
   const waveTargetFactor = isBossWave
     ? (0.35 * multiTargetFactor + 0.65 * fullBossMult)
@@ -906,17 +909,18 @@ function getWaveTravelMetrics(wave = 1) {
     pWalker = Math.max(0, 1 - pRunner - pArmored);
   }
 
-  const armoredEffHp = (ENEMY_TYPES.armored?.hp || 60) / (1 - (ENEMY_TYPES.armored?.armorPct || 0) / 100);
+  // Raw HP (do NOT divide by armor here — armorFactor in getWeaponEffectiveWaveDps already accounts for armor!)
+  const armoredEffHp = ENEMY_TYPES.armored?.hp || 60;
   const baseMixHp =
     pWalker * (ENEMY_TYPES.walker?.hp || 26) +
     pRunner * (ENEMY_TYPES.runner?.hp || 18) +
     pArmored * armoredEffHp;
 
   const SIG_EFF_MULT = {
-    crystal_shield: 1.52,
-    bio_carrier: 1.36,
-    magma_brute: 1.50,
-    cosmic_shifter: 1.48,
+    crystal_shield: 1.22,
+    bio_carrier: 1.20,
+    magma_brute: 1.00,
+    cosmic_shifter: 1.35,
   };
   const sigDef = signatureType ? ENEMY_TYPES[signatureType] : null;
   const sigEffHp = sigDef ? (sigDef.hp || 50) * (SIG_EFF_MULT[signatureType] || 1.25) : 0;
@@ -1062,8 +1066,32 @@ export function computeTeamDefenseWindowMult(state, wave = 1, bonuses = null, re
 
   const barricadeEhp = (b.barricadeMaxHp || 100) / (1 - Math.min(0.60, (b.barricadeArmorPct || 0) / 100));
   const cycleMult = travel.regInfo.cycle > 1 ? 1 + (travel.regInfo.cycle - 1) * 0.15 : 1;
-  const ehpRatio = barricadeEhp / (100 * cycleMult);
-  const rawBarricadeSec = Math.min(isBossWave ? 6.0 : 3.4, Math.max(0, ehpRatio - 1) * (isBossWave ? 1.8 : 1.15));
+  let siegeDpsBase = 34 * cycleMult;
+  if (isBossWave) {
+    const bossDef = ENEMY_TYPES[travel.regInfo.bossTypeId] || ENEMY_TYPES.boss;
+    const roleMult = travel.regInfo.isRegionLord ? 1.0 : 0.82;
+    siegeDpsBase = ((bossDef?.damage || 34) / Math.max(0.7, bossDef?.attackInterval || 1.35) * roleMult + 12) * cycleMult;
+  }
+  // Model siege-ramped survival seconds (first 2 hits 1.0x, then +12%/hit capped at 2.20x)
+  const estimateSiegeSec = (ehp) => {
+    let hpLeft = Math.max(0, ehp);
+    let sec = 0;
+    let hitIdx = 0;
+    while (hpLeft > 0 && sec < 20) {
+      hitIdx += 1;
+      const ramp = 1 + Math.min(1.20, Math.max(0, hitIdx - 2) * 0.12);
+      hpLeft -= siegeDpsBase * ramp;
+      sec += 1;
+    }
+    return sec;
+  };
+  const baseSurvival = estimateSiegeSec(100);
+  const curSurvival = estimateSiegeSec(barricadeEhp);
+  const maxExtra = isBossWave ? 11.5 : 7.5;
+  const rawBarricadeSec = Math.min(
+    maxExtra,
+    Math.max(0, curSurvival - baseSurvival) * 0.90 + Math.min(2.2, baseSurvival * 0.35)
+  );
   const extraBarricadeSec = rawBarricadeSec * barricadeReachShare;
 
   const mult = (spawnDur + baseTravel * ccWalkMult + extraBarricadeSec) / (spawnDur + baseTravel);
@@ -1458,36 +1486,104 @@ export function getSpecialCraftCost(att, currentRank = 0) {
   };
 }
 
-export const BOSS_TIERS = {
-  1: {
-    tier: 1,
-    enemyTypeId: 'boss',
-    code: 'KADEME I',
-    stamp: 'KADEME I • SINIF-X',
-    name: 'Kanyon Dev Zombisi',
-    shortLabel: 'Kademe I',
-    difficultyTag: 'STANDART',
-    sprite: './assets/units/boss.png?v=67',
-    keyCost: 1,
-    escortBonus: 0,
-    coreBonus: 0,
-    theme: 't1',
+export const BOSS_HUNT_DAILY_ATTEMPTS = 2;
+export const BOSS_HUNT_DURATION_SEC = 60;
+export const BOSS_HUNT_SWEEP_POWER_RATIO = 1.25;
+
+export const BOSS_HUNT_BOSSES = [
+  {
+    id: 'bone_lord',
+    name: 'Kemik Lordu',
+    subtitle: 'Kemik Çukuru Muhafızı',
+    biomeId: 'bone',
+    enemyTypeId: 'boss_bone',
+    portrait: './assets/units/arcade_rigs/boss_bone_portrait.png?v=1',
+    accent: '#7fffe0',
+    unlockWave: 70,
+    maxStage: 10,
+    baseBoneReward: 25,
+    boneRewardStep: 5,
+    durationSec: BOSS_HUNT_DURATION_SEC,
+    description: 'Yerden kırılabilir dikenli kemik sütunları yükseltir. 60 sn içinde devir!',
   },
-  2: {
-    tier: 2,
-    enemyTypeId: 'boss_t2',
-    code: 'KADEME II',
-    stamp: 'KADEME II • ELİT',
-    name: 'Kristal Kuşatma Devi',
-    shortLabel: 'Kademe II',
-    difficultyTag: 'ZOR • +ÖDÜL',
-    sprite: './assets/units/boss_t2.png?v=67',
-    keyCost: 1,
-    escortBonus: 2,
-    coreBonus: 2,
-    theme: 't2',
-  },
-};
+];
+
+export const BOSS_HUNT_BOSSES_BY_ID = Object.fromEntries(BOSS_HUNT_BOSSES.map((b) => [b.id, b]));
+
+export function getLocalDateKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getMsUntilLocalMidnight(now = new Date()) {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  return Math.max(0, next.getTime() - now.getTime());
+}
+
+export function syncBossHuntDailyReset(state, now = new Date()) {
+  if (!state || typeof state !== 'object') return false;
+  const todayKey = getLocalDateKey(now);
+  let changed = false;
+  if (!state.bossHunt || typeof state.bossHunt !== 'object') {
+    state.bossHunt = { dateKey: todayKey, attemptsUsed: 0, bosses: {} };
+    changed = true;
+  }
+  if (!state.bossHunt.bosses || typeof state.bossHunt.bosses !== 'object') {
+    state.bossHunt.bosses = {};
+    changed = true;
+  }
+  for (const b of BOSS_HUNT_BOSSES) {
+    const entry = state.bossHunt.bosses[b.id];
+    if (!entry || typeof entry !== 'object') {
+      state.bossHunt.bosses[b.id] = { maxClearedStage: 0 };
+      changed = true;
+    } else {
+      const clamped = Number.isFinite(entry.maxClearedStage)
+        ? Math.max(0, Math.min(b.maxStage, Math.floor(entry.maxClearedStage)))
+        : 0;
+      if (clamped !== entry.maxClearedStage) {
+        entry.maxClearedStage = clamped;
+        changed = true;
+      }
+    }
+  }
+  if (state.bossHunt.dateKey !== todayKey) {
+    state.bossHunt.dateKey = todayKey;
+    state.bossHunt.attemptsUsed = 0;
+    changed = true;
+  } else {
+    const clampedUsed = Number.isFinite(state.bossHunt.attemptsUsed)
+      ? Math.max(0, Math.min(BOSS_HUNT_DAILY_ATTEMPTS, Math.floor(state.bossHunt.attemptsUsed)))
+      : 0;
+    if (clampedUsed !== state.bossHunt.attemptsUsed) {
+      state.bossHunt.attemptsUsed = clampedUsed;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+export function getBossHuntStageConfig(bossId = 'bone_lord', stage = 1) {
+  const boss = BOSS_HUNT_BOSSES_BY_ID[bossId] || BOSS_HUNT_BOSSES[0];
+  const s = Math.max(1, Math.min(boss.maxStage, Math.floor(stage || 1)));
+  const rewardBones = boss.baseBoneReward + (s - 1) * boss.boneRewardStep;
+  const anchorWave = boss.unlockWave + (s - 1) * 8;
+  const recommendedDps = Math.max(100, Math.round(getRecommendedWaveDps(anchorWave) * 1.05));
+  const bossHp = Math.max(5000, Math.round(recommendedDps * 36));
+  const bossDamage = Math.round(26 + s * 5);
+  return {
+    boss,
+    stage: s,
+    anchorWave,
+    rewardBones,
+    recommendedDps,
+    bossHp,
+    bossDamage,
+    durationSec: boss.durationSec || BOSS_HUNT_DURATION_SEC,
+  };
+}
 
 export const CAMPAIGN_REGIONS = [
   {
@@ -1580,8 +1676,7 @@ export const CAMPAIGN_REGIONS = [
 export const CAMPAIGN_REGIONS_BY_ID = Object.fromEntries(CAMPAIGN_REGIONS.map((r) => [r.id, r]));
 
 export const FIRST_CLEAR_LORD_REWARD = {
-  bossCores: 3,
-  bones: 5,
+  bones: 8,
 };
 
 export function isRegionLordWave(wave = 1) {
@@ -1645,24 +1740,6 @@ export function getRegionProgressForWave(wave = 1) {
   };
 }
 
-export function getCampaignBossCoreDropCount(wave = 1, isRegionLord = false) {
-  const w = Math.max(1, Math.floor(wave || 1));
-  const base = 3 + Math.min(3, Math.floor(w / 25));
-  const lordBonus = isRegionLord ? 2 + Math.min(2, Math.floor(w / 40)) : 0;
-  return base + lordBonus;
-}
-
-export function getBossTierConfig(tier = 1) {
-  return BOSS_TIERS[Number(tier) >= 2 ? 2 : 1];
-}
-
-export function getBossHuntCoreDropCount(wave = 1, tier = 1) {
-  const cfg = getBossTierConfig(tier);
-  const base = 3 + Math.min(3, Math.floor((wave || 1) / 25));
-  const tierExtra = cfg.coreBonus + (cfg.tier >= 2 ? Math.min(2, Math.floor((wave || 1) / 30)) : 0);
-  return base + tierExtra;
-}
-
 // Piecewise damped exponential scaling:
 // - D.1–90: untouched early/mid curve (earlyBase^(w-1))
 // - D.91–150: damped to 1.045^ per wave
@@ -1716,20 +1793,20 @@ export function getRecommendedWaveDps(wave = 1) {
   const totalNormalHp = count * avgBaseHp * normalScale;
   const spawnDur = count * Math.max(0.28, 1.0 - w * 0.035);
 
-  // Blend average walk time with fast-unit arrival pressure (runners / bio-haste / cosmic shifters)
-  const effNormalWindow = spawnDur + 0.62 * avgTravelSec + 0.30 * fastTravelSec;
-  const normalReq = Math.max(10, Math.round((totalNormalHp * 1.06) / effNormalWindow));
+  // Calibrated clear window matched to headless combat boundary (avgTravel + barricade soak)
+  const effNormalWindow = spawnDur + 1.15 * avgTravelSec + 0.15 * fastTravelSec;
+  const normalReq = Math.max(10, Math.round(totalNormalHp / effNormalWindow));
 
   if (w % 10 === 0) {
     const bossDef = ENEMY_TYPES[regInfo.bossTypeId] || ENEMY_TYPES.boss;
     const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.12 : 1;
     const roleMult = regInfo.isRegionLord ? 1.0 : 0.86;
     const bossHp = (bossDef?.hp || 420) * bossScale * roleMult * cycleMult;
-    const BOSS_PHASE_MULT = { boss: 1.18, boss_t2: 1.24, boss_bio: 1.38, boss_magma: 1.36, boss_cosmic: 1.38 };
-    const basePhaseEff = BOSS_PHASE_MULT[bossDef?.id] || 1.18;
+    const BOSS_PHASE_MULT = { boss: 1.12, boss_t2: 1.18, boss_bio: 1.26, boss_magma: 1.24, boss_cosmic: 1.24 };
+    const basePhaseEff = BOSS_PHASE_MULT[bossDef?.id] || 1.12;
     const bossPhaseEff = regInfo.isRegionLord
       ? basePhaseEff
-      : (bossDef?.id === 'boss_t2' ? 1.20 : 1 + (basePhaseEff - 1) * 0.72);
+      : (bossDef?.id === 'boss_t2' ? 1.15 : 1 + (basePhaseEff - 1) * 0.72);
     const br = bossDef?.radius || 28;
     const walkDist = Math.max(
       120,
@@ -1738,8 +1815,8 @@ export function getRecommendedWaveDps(wave = 1) {
     );
     const bossEffSpeed = Math.max(10, (bossDef?.speed || 15) * LANE_WALK_SPEED_SCALE * (regInfo.isRegionLord ? 1.11 : 1.0));
     const bossTravelSec = (walkDist / bossEffSpeed) + 0.30;
-    const bossReq = Math.round((totalNormalHp * 0.94 + bossHp * bossPhaseEff) / (spawnDur * 0.85 + bossTravelSec));
-    const minBossFloor = Math.round(normalReq * (regInfo.isRegionLord ? 1.14 : 1.08));
+    const bossReq = Math.round((totalNormalHp * 0.92 + bossHp * bossPhaseEff) / (spawnDur + bossTravelSec + 10.5));
+    const minBossFloor = Math.round(normalReq * (regInfo.isRegionLord ? 1.12 : 1.06));
     return Math.max(minBossFloor, bossReq);
   }
   return normalReq;
@@ -1777,27 +1854,6 @@ export function getGoldAttachmentBonus(level = 1, specialRank = 0) {
   const isSpecial = (specialRank || 0) > 0;
   const goldPowerMult = isSpecial ? 1.25 + (specialRank - 1) * 0.10 : 1.0;
   return Math.min(1.0, (0.06 + lv * 0.05) * goldPowerMult);
-}
-
-export function getSummonedBossPreview(wave = 1, tier = 1) {
-  const w = Math.max(1, Math.floor(wave || 1));
-  const cfg = getBossTierConfig(tier);
-  const enemyDef = ENEMY_TYPES[cfg.enemyTypeId] || ENEMY_TYPES.boss;
-  const bossScale = getWaveBossScale(w);
-  const hp = Math.round(enemyDef.hp * bossScale);
-  const escort = 4 + Math.min(8, Math.floor(w / 2)) + cfg.escortBonus;
-  const coreDrops = getBossHuntCoreDropCount(w, cfg.tier);
-  const nextKeyWave = w % 10 === 0 ? w : Math.ceil(w / 10) * 10;
-  return {
-    wave: w,
-    tier: cfg.tier,
-    config: cfg,
-    hp,
-    escort,
-    coreDrops,
-    keyCost: cfg.keyCost,
-    nextKeyWave,
-  };
 }
 
 export function getWeaponAttachmentState() {
@@ -2078,6 +2134,36 @@ export const ENEMY_TYPES = {
     bossTier: 5,
     bossArchetype: 'cosmic',
   },
+  boss_bone: {
+    id: 'boss_bone',
+    name: 'Kemik Lordu',
+    radius: 32,
+    speed: 9.5,
+    hp: 1000,
+    reward: 0,
+    damage: 30,
+    attackInterval: 1.25,
+    color: '#7fffe0',
+    shirtColor: '#2c3038',
+    isBoss: true,
+    bossTier: 5,
+    bossArchetype: 'bone',
+  },
+  bone_pillar: {
+    id: 'bone_pillar',
+    name: 'Kemik Dikeni',
+    radius: 16,
+    speed: 0,
+    hp: 100,
+    reward: 0,
+    damage: 0,
+    armorPct: 10,
+    color: '#e4dac4',
+    shirtColor: '#2c3038',
+    isBoss: false,
+    isObstacle: true,
+    isBonePillar: true,
+  },
 };
 
 export const ONBOARDING_MISSIONS = [
@@ -2085,20 +2171,18 @@ export const ONBOARDING_MISSIONS = [
   { id: 'reach_wave_3', title: "Dalga 3'e Ulaş", target: 3, reward: { bones: 2 }, hint: 'wave' },
   { id: 'crate_lv_2', title: 'Cephane Sv.2 Yap', target: 2, reward: { gold: 300 }, hint: 'crate-level' },
   { id: 'upgrade_weapon_1', title: '1 Silah Seviye Yükselt', target: 1, reward: { bones: 3 }, hint: 'arsenal' },
-  { id: 'reach_wave_5', title: "Dalga 5'e Ulaş", target: 5, reward: { keys: 1 }, hint: 'wave' },
+  { id: 'reach_wave_5', title: "Dalga 5'e Ulaş", target: 5, reward: { bones: 3 }, hint: 'wave' },
   { id: 'win_boss_1', title: '1 Dalga Bossunu Yen', target: 1, reward: { gold: 1500 }, hint: 'wave' },
   { id: 'unlock_workshop_1', title: "Atölye'de 1 Uzmanlık Aç", target: 1, reward: { bones: 5 }, hint: 'workshop' },
   { id: 'unlock_weapons_4', title: '4 Farklı Silah Aç', target: 4, reward: { gold: 2500 }, hint: 'crate' },
-  { id: 'reach_wave_10', title: "Dalga 10 Bölge Lordu'nu Geç", target: 11, reward: { bossCores: 2 }, hint: 'wave' },
-  { id: 'reach_wave_20', title: "Dalga 20'ye Ulaş", target: 20, reward: { keys: 1, bones: 5 }, hint: 'wave' },
+  { id: 'reach_wave_10', title: "Dalga 10 Bölge Lordu'nu Geç", target: 11, reward: { bones: 5 }, hint: 'wave' },
+  { id: 'reach_wave_20', title: "Dalga 20'ye Ulaş", target: 20, reward: { bones: 8 }, hint: 'wave' },
 ];
 
 export function formatMissionRewardLabel(reward = {}) {
   const parts = [];
   if (reward.gold) parts.push(`+${reward.gold.toLocaleString('tr-TR')} 🪙`);
   if (reward.bones) parts.push(`+${reward.bones} 🦴`);
-  if (reward.keys) parts.push(`+${reward.keys} 🔑`);
-  if (reward.bossCores) parts.push(`+${reward.bossCores} 🔷`);
   return parts.join(' ');
 }
 
@@ -2180,7 +2264,7 @@ export function getActiveMissionState(state) {
     title = '1 Dalga Bossunu Yen';
     current = Math.max(0, (stats.bossHuntsWon || 0) - (base.bossHuntsWon || 0));
     target = 1;
-    reward = { bossCores: 2 };
+    reward = { bones: 5, gold: waveMultGold(200) };
     hint = 'wave';
   }
 
@@ -2203,16 +2287,6 @@ export function getActiveMissionState(state) {
 // ============================================================================
 export const MAX_COMMANDER_RANK = 11;
 export const MAX_GEAR_LEVEL = 5;
-
-export const BOSS_CORE_CRATE_RUSH_PCT = 0.25;
-export const BOSS_CORE_CRATE_RUSH_MIN_SEC = 900;
-
-export function getBossCoreCrateRushSec(totalDurationSec = 0) {
-  return Math.max(
-    BOSS_CORE_CRATE_RUSH_MIN_SEC,
-    Math.round(Math.max(0, totalDurationSec || 0) * BOSS_CORE_CRATE_RUSH_PCT)
-  );
-}
 
 export const COMMANDER_RANKS = [
   { rank: 0, title: 'Er', armyDmgPct: 0, firePowerMult: 1.00 },
@@ -2250,7 +2324,7 @@ export const COMMANDER_GEAR_SETS = {
   canyon: {
     id: 'canyon',
     name: 'Kanyon Avcısı',
-    sourceLabel: 'Kademe I Boss Avı (%18)',
+    sourceLabel: '10. Dalga Bossları (%18)',
     dropBossTier: 1,
     dropChance: 0.18,
     accent: '#d9772b',
@@ -2272,7 +2346,7 @@ export const COMMANDER_GEAR_SETS = {
   crystal: {
     id: 'crystal',
     name: 'Kristal Kuşatma',
-    sourceLabel: 'Kademe II Boss Avı (%35)',
+    sourceLabel: 'D.30+ Bölge Lordları (%35)',
     dropBossTier: 2,
     dropChance: 0.35,
     accent: '#38d4ff',

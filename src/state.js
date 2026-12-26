@@ -1,10 +1,13 @@
 import {
   BESTIARY_ENTRIES,
+  BOSS_HUNT_BOSSES,
+  BOSS_HUNT_DAILY_ATTEMPTS,
   CAMPAIGN_REGIONS_BY_ID,
   COMMANDER_GEAR_BY_ID,
   COMMANDER_GEAR_SLOTS,
   computeLegacyWorkshopRefund,
   CRATE_UPGRADE_STEPS,
+  getLocalDateKey,
   MAX_COMMANDER_RANK,
   MAX_CRATE_LEVEL,
   MAX_GEAR_LEVEL,
@@ -13,6 +16,7 @@ import {
   PETS_BY_ID,
   RARITY_ORDER,
   sanitizeAutoCrateMulti,
+  syncBossHuntDailyReset,
   WEAPON_SLOT_LAYOUT,
   DEFAULT_TARGET_PRIORITY,
   MAX_FORMATION_PRESETS,
@@ -20,7 +24,7 @@ import {
   WEAPON_SPEC_TIERS,
   WEAPON_SPECIALIZATIONS,
   WEAPONS_BY_ID,
-} from './data.js?v=169';
+} from './data.js?v=188';
 
 const SAVE_KEY = 'gun_army_mobile_save_v2';
 
@@ -180,6 +184,18 @@ export function createDefaultPetsState() {
   };
 }
 
+export function createDefaultBossHuntState(now = new Date()) {
+  const bosses = {};
+  for (const b of BOSS_HUNT_BOSSES) {
+    bosses[b.id] = { maxClearedStage: 0 };
+  }
+  return {
+    dateKey: getLocalDateKey(now),
+    attemptsUsed: 0,
+    bosses,
+  };
+}
+
 export function createDefaultState() {
   const slots = createDedicatedSlots();
   // Starter weapon: Taktik Tabanca unlocked at Lv. 1 in its dedicated bay
@@ -187,11 +203,9 @@ export function createDefaultState() {
   slots[0].level = 1;
 
   return {
-    schemaVersion: 15,
+    schemaVersion: 16,
     gold: 50,
     bones: 3,
-    keys: 0,
-    bossCores: 0,
     wave: 1,
     maxWave: 1,
     isFarmingWave: false,
@@ -205,6 +219,7 @@ export function createDefaultState() {
     autoStopRarity: 'epic',
     pendingRoll: null,
     mission: createDefaultMissionState(),
+    bossHunt: createDefaultBossHuntState(),
     autoWave: true,
     speedMult: 1,
     muted: false,
@@ -510,13 +525,41 @@ export function loadState() {
       }
     }
 
+    // One-time conversion of removed legacy resources (keys * 3 bones, bossCores * 2 bones) in v16
+    let legacyBonesBonus = 0;
+    if ((parsed.schemaVersion || 0) < 16) {
+      const legacyKeys = Number.isFinite(parsed.keys) ? Math.max(0, Math.floor(parsed.keys)) : 0;
+      legacyBonesBonus = legacyKeys * 3 + bossCores * 2;
+    }
+
+    const bossHunt = createDefaultBossHuntState();
+    if (parsed.bossHunt && typeof parsed.bossHunt === 'object') {
+      if (typeof parsed.bossHunt.dateKey === 'string') {
+        bossHunt.dateKey = parsed.bossHunt.dateKey;
+      }
+      if (Number.isFinite(parsed.bossHunt.attemptsUsed)) {
+        bossHunt.attemptsUsed = Math.max(
+          0,
+          Math.min(BOSS_HUNT_DAILY_ATTEMPTS, Math.floor(parsed.bossHunt.attemptsUsed))
+        );
+      }
+      if (parsed.bossHunt.bosses && typeof parsed.bossHunt.bosses === 'object') {
+        for (const b of BOSS_HUNT_BOSSES) {
+          const entry = parsed.bossHunt.bosses[b.id];
+          if (entry && typeof entry === 'object' && Number.isFinite(entry.maxClearedStage)) {
+            bossHunt.bosses[b.id] = {
+              maxClearedStage: Math.max(0, Math.min(b.maxStage, Math.floor(entry.maxClearedStage))),
+            };
+          }
+        }
+      }
+    }
+
     const migrated = {
       ...base,
-      schemaVersion: 15,
+      schemaVersion: 16,
       gold: baseGold + migratedRefund + workshopGoldRefund,
-      bones: Number.isFinite(parsed.bones) ? Math.max(0, Math.floor(parsed.bones)) : base.bones,
-      keys: Number.isFinite(parsed.keys) ? Math.max(0, Math.floor(parsed.keys)) : base.keys,
-      bossCores,
+      bones: (Number.isFinite(parsed.bones) ? Math.max(0, Math.floor(parsed.bones)) : base.bones) + legacyBonesBonus,
       wave: waveNum,
       maxWave,
       isFarmingWave,
@@ -530,6 +573,7 @@ export function loadState() {
       autoStopRarity: RARITY_ORDER.slice(1).includes(parsed.autoStopRarity) ? parsed.autoStopRarity : 'epic',
       pendingRoll,
       mission,
+      bossHunt,
       autoWave: typeof parsed.autoWave === 'boolean' ? parsed.autoWave : base.autoWave,
       speedMult: parsed.speedMult === 2 ? 2 : 1,
       muted: Boolean(parsed.muted),
@@ -563,8 +607,9 @@ export function loadState() {
       formations,
       slots: freshSlots,
     };
+    syncBossHuntDailyReset(migrated);
     applyActiveFormation(migrated);
-    if ((parsed.schemaVersion || 0) < 15) {
+    if ((parsed.schemaVersion || 0) < 16) {
       saveState(migrated);
     }
     return migrated;

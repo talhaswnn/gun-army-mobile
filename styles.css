@@ -473,12 +473,34 @@ input:focus-visible {
 
 /* Upper Live Arena */
 .arena-wrap {
+  --arena-fab-size: 36px;
+  --arena-fab-x: 5px;
+  --arena-fab-top: 6px;
+  --arena-fab-gap: 9px;
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   background: #b98b54;
   contain: layout paint style;
+}
+
+@media (max-width: 360px), (max-height: 650px) {
+  .arena-wrap {
+    --arena-fab-size: 33px;
+    --arena-fab-x: 4px;
+    --arena-fab-top: 5px;
+    --arena-fab-gap: 7px;
+  }
+}
+
+@media (min-width: 440px) {
+  .arena-wrap {
+    --arena-fab-size: 38px;
+    --arena-fab-x: 7px;
+    --arena-fab-top: 6px;
+    --arena-fab-gap: 10px;
+  }
 }
 
 #game-canvas {
@@ -4769,15 +4791,15 @@ input:focus-visible {
   animation-play-state: paused !important;
 }
 
-/* Top-Right Arena Floating Missions Button & Drawer */
-.arena-stats-btn {
+/* Arena Floating Action Buttons (Unified Left/Right Columns) */
+.arena-stats-btn,
+.arena-bestiary-btn,
+.arena-farm-btn {
   position: absolute;
-  top: 48px;
-  right: 2px;
   z-index: 12;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
+  width: var(--arena-fab-size);
+  height: var(--arena-fab-size);
+  min-height: var(--arena-fab-size);
   padding: 0;
   border-radius: 10px;
   border: none;
@@ -4791,103 +4813,61 @@ input:focus-visible {
   transition: transform 0.08s ease;
 }
 
-.arena-stats-btn:active {
-  transform: translateY(1.5px) scale(0.95);
-}
-
-.arena-stats-btn:focus-visible {
-  outline: 2.5px solid #fde047;
-  outline-offset: 2px;
-}
-
-.arena-stats-ico {
-  width: 38px;
-  height: 38px;
-  display: block;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+.arena-stats-btn {
+  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
+  right: var(--arena-fab-x);
 }
 
 .arena-bestiary-btn {
-  position: absolute;
-  top: 92px;
-  right: 2px;
-  z-index: 12;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.08s ease;
-}
-
-.arena-bestiary-btn:active {
-  transform: translateY(1.5px) scale(0.95);
-}
-
-.arena-bestiary-ico {
-  width: 38px;
-  height: 38px;
-  display: block;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
-  transition: filter 0.16s ease;
-}
-
-.arena-bestiary-btn.is-claimable .arena-bestiary-ico {
-  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
-}
-
-.stats-power-dot {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.8px solid #0d0f14;
-  background: #22c55e;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  top: calc(var(--arena-fab-top) + (var(--arena-fab-size) + var(--arena-fab-gap)) * 2);
+  right: var(--arena-fab-x);
 }
 
 .arena-farm-btn {
-  position: absolute;
-  top: 4px;
-  left: 2px;
-  z-index: 12;
-  width: 40px;
-  height: 42px;
-  min-height: 42px;
-  padding: 0;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: #11151b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.08s ease;
+  top: var(--arena-fab-top);
+  left: var(--arena-fab-x);
 }
 
+.arena-stats-btn:active,
+.arena-bestiary-btn:active,
 .arena-farm-btn:active {
   transform: translateY(1.5px) scale(0.95);
 }
 
+.arena-stats-btn:focus-visible,
+.arena-bestiary-btn:focus-visible,
 .arena-farm-btn:focus-visible {
   outline: 2.5px solid #fde047;
   outline-offset: 2px;
+}
+
+.arena-stats-ico,
+.arena-bestiary-ico,
+.arena-farm-ico {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
+  transition: filter 0.16s ease;
+}
+
+.arena-bestiary-btn.is-claimable .arena-bestiary-ico {
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
+}
+
+.stats-power-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.8px solid #0e1116;
+  background: #22c55e;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
 }
 
 .arena-farm-btn:disabled {
@@ -4902,15 +4882,6 @@ input:focus-visible {
   animation: none;
 }
 
-.arena-farm-ico {
-  width: 38px;
-  height: 38px;
-  display: block;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
-}
-
 .arena-farm-ico-return {
   transform: scaleX(-1);
 }
@@ -4921,23 +4892,17 @@ input:focus-visible {
 
 @keyframes farmReturnGlow {
   0%, 100% {
-    filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.65)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+    filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.65)) drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
   }
   50% {
-    filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.98)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+    filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.98)) drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
   }
-}
-
-.arena-farm-svg {
-  width: 19px;
-  height: 19px;
-  display: block;
 }
 
 .arena-farm-wave {
   position: absolute;
   left: 50%;
-  bottom: -1px;
+  bottom: -4px;
   transform: translateX(-50%);
   min-width: 24px;
   padding: 1.5px 5px;
@@ -4961,12 +4926,12 @@ input:focus-visible {
 }
 
 .arena-farm-badge {
-  top: -5px;
-  right: -5px;
-  min-width: 16px;
-  height: 16px;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
   padding: 0 3px;
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .stats-power-dot.is-good {
@@ -5599,12 +5564,12 @@ input:focus-visible {
 
 .arena-missions-btn {
   position: absolute;
-  top: 4px;
-  right: 2px;
+  top: var(--arena-fab-top);
+  right: var(--arena-fab-x);
   z-index: 12;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
+  width: var(--arena-fab-size);
+  height: var(--arena-fab-size);
+  min-height: var(--arena-fab-size);
   padding: 0;
   border-radius: 10px;
   border: none;
@@ -5634,50 +5599,38 @@ input:focus-visible {
 }
 
 .arena-missions-ico {
-  width: 38px;
-  height: 38px;
+  width: 100%;
+  height: 100%;
   display: block;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
   transition: filter 0.16s ease;
 }
 
 .arena-missions-btn.is-claimable .arena-missions-ico {
-  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
-}
-
-.arena-missions-svg {
-  width: 19px;
-  height: 19px;
-  display: block;
-}
-
-.arena-missions-lbl {
-  font-size: 8px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  color: #f1f5f9;
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
 }
 
 .arena-fab-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 99px;
-  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
-  border: 1.5px solid #dcfce7;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #48b84e;
+  border: 1.8px solid #0e1116;
   color: #ffffff;
-  font-size: 9.5px;
+  font-size: 8.5px;
   font-weight: 900;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 1.5px 0 #0e1116;
+  pointer-events: none;
 }
 
 .missions-modal {
@@ -6543,32 +6496,6 @@ input:focus-visible {
   background: var(--arcade-biome-bg, #e3aa4d);
 }
 
-:root[data-theme="arcade"] .arena-missions-btn {
-  background: transparent;
-  border: none;
-  border-radius: 10px;
-  color: #1a1e24;
-  box-shadow: none;
-}
-
-:root[data-theme="arcade"] .arena-missions-lbl {
-  color: #1a1e24;
-}
-
-:root[data-theme="arcade"] .arena-missions-btn.is-claimable {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-}
-
-:root[data-theme="arcade"] .arena-fab-badge {
-  background: #3eb354;
-  border: 2px solid #1a1e24;
-  color: #ffffff;
-  border-radius: 5px;
-  box-shadow: 0 1px 0 #1a1e24;
-}
-
 /* Warm Cream Parchment Arcade Command Bench */
 :root[data-theme="arcade"] .crate-station {
   background: #e6dcc4;
@@ -7107,14 +7034,16 @@ input:focus-visible {
   }
 }
 
-/* --- TOP-RIGHT MISSIONS BUTTON PARITY --- */
+/* --- ARENA FLOATING ACTION BUTTON PARITY (UNIFIED LEFT/RIGHT COLUMNS) --- */
 
-:root[data-theme="arcade"] .arena-farm-btn {
-  top: 4px;
-  left: 2px;
-  width: 40px;
-  height: 42px;
-  min-height: 42px;
+:root[data-theme="arcade"] .arena-farm-btn,
+:root[data-theme="arcade"] .arena-formation-btn,
+:root[data-theme="arcade"] .arena-missions-btn,
+:root[data-theme="arcade"] .arena-stats-btn,
+:root[data-theme="arcade"] .arena-bestiary-btn {
+  width: var(--arena-fab-size);
+  height: var(--arena-fab-size);
+  min-height: var(--arena-fab-size);
   padding: 0;
   border: none;
   border-radius: 10px;
@@ -7122,126 +7051,64 @@ input:focus-visible {
   box-shadow: none;
 }
 
-:root[data-theme="arcade"] .arena-farm-btn.is-farming {
-  background: transparent;
-  border: none;
-  box-shadow: none;
+:root[data-theme="arcade"] .arena-farm-btn {
+  top: var(--arena-fab-top);
+  left: var(--arena-fab-x);
 }
 
-:root[data-theme="arcade"] .arena-farm-badge {
-  top: -2px;
-  right: -2px;
-  min-width: 15px;
-  height: 15px;
-  border-radius: 5px;
-  background: #48b84e;
-  border: 2px solid #161a20;
-  color: #ffffff;
-  box-shadow: 0 1.5px 0 #161a20;
+:root[data-theme="arcade"] .arena-formation-btn {
+  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
+  left: var(--arena-fab-x);
+}
+
+:root[data-theme="arcade"] .arena-farm-btn.hidden + .arena-formation-btn {
+  top: var(--arena-fab-top);
 }
 
 :root[data-theme="arcade"] .arena-missions-btn {
-  top: 4px;
-  right: 2px;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-:root[data-theme="arcade"] .arena-missions-btn .arena-fab-badge {
-  top: -2px;
-  right: -1px;
-}
-
-:root[data-theme="arcade"] .arena-missions-svg {
-  width: 18px;
-  height: 18px;
-}
-
-:root[data-theme="arcade"] .arena-missions-lbl {
-  display: none;
-}
-
-:root[data-theme="arcade"] .arena-fab-badge {
-  top: -5px;
-  right: -3px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  font-size: 8.5px;
-  border-radius: 4px;
-  background: #48b84e;
-  border: 1.8px solid #161a20;
-  color: #ffffff;
-  box-shadow: 0 1.5px 0 #161a20;
+  top: var(--arena-fab-top);
+  right: var(--arena-fab-x);
 }
 
 :root[data-theme="arcade"] .arena-stats-btn {
-  top: 48px;
-  right: 2px;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-:root[data-theme="arcade"] .arena-stats-btn .arena-missions-svg {
-  width: 18px;
-  height: 18px;
-}
-
-:root[data-theme="arcade"] .arena-stats-btn .arena-missions-lbl {
-  display: none;
+  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
+  right: var(--arena-fab-x);
 }
 
 :root[data-theme="arcade"] .arena-bestiary-btn {
-  top: 92px;
-  right: 2px;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 10px;
-  box-shadow: none;
+  top: calc(var(--arena-fab-top) + (var(--arena-fab-size) + var(--arena-fab-gap)) * 2);
+  right: var(--arena-fab-x);
 }
 
-:root[data-theme="arcade"] .arena-bestiary-btn .arena-fab-badge {
-  top: -2px;
-  right: -1px;
-}
-
-:root[data-theme="arcade"] .arena-bestiary-btn .arena-missions-svg {
-  width: 18px;
-  height: 18px;
-}
-
-:root[data-theme="arcade"] .arena-bestiary-btn .arena-missions-lbl {
-  display: none;
-}
-
+:root[data-theme="arcade"] .arena-farm-btn.is-farming,
+:root[data-theme="arcade"] .arena-missions-btn.is-claimable,
 :root[data-theme="arcade"] .arena-bestiary-btn.is-claimable {
   background: transparent;
   border: none;
   box-shadow: none;
 }
 
+:root[data-theme="arcade"] .arena-fab-badge,
+:root[data-theme="arcade"] .arena-farm-badge {
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  font-size: 8.5px;
+  border-radius: 5px;
+  background: #48b84e;
+  border: 1.8px solid #0e1116;
+  color: #ffffff;
+  box-shadow: 0 1.5px 0 #0e1116;
+}
+
 :root[data-theme="arcade"] .stats-power-dot {
-  top: -1px;
-  right: -1px;
+  top: -2px;
+  right: -2px;
   width: 10px;
   height: 10px;
-  border: 1.8px solid #0d0f14;
+  border: 1.8px solid #0e1116;
 }
 
 /* --- COMMAND BENCH PARITY (TACTICAL #3) --- */
@@ -8031,7 +7898,7 @@ input:focus-visible {
 
 /* Keep bottom nav clean like references: hide noisy fraction counters on Arsenal/Workshop */
 :root[data-theme="arcade"] #badge-arsenal:not(.is-ready),
-:root[data-theme="arcade"] #badge-workshop {
+:root[data-theme="arcade"] #badge-workshop:not(.is-actionable) {
   display: none !important;
 }
 
@@ -8057,6 +7924,72 @@ input:focus-visible {
   color: #fff8de;
   border: 1.8px solid #0d0f14;
   box-shadow: 0 2px 0 #0d0f14;
+}
+
+:root[data-theme="arcade"] #badge-workshop.is-actionable,
+#badge-workshop.is-actionable {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #fffbe6;
+  border: 1.8px solid #0d0f14;
+  box-shadow: 0 2px 0 #0d0f14;
+}
+
+#nav-workshop.is-spec-flash {
+  animation: workshopSlotPulse 0.95s ease-in-out 1;
+}
+
+#nav-workshop.is-spec-flash .nav-svg {
+  animation: workshopIconPulse 0.95s ease-in-out 1;
+  transform-origin: center center;
+}
+
+#nav-workshop.is-spec-flash .nav-text {
+  color: #fde047;
+}
+
+#nav-workshop.is-spec-flash #badge-workshop.is-actionable {
+  animation: workshopBadgePulse 0.95s ease-in-out 1;
+}
+
+@keyframes workshopIconPulse {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 2.5px 0 rgba(10, 12, 16, 0.45)) brightness(1);
+  }
+  50% {
+    transform: scale(1.11);
+    filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.92)) drop-shadow(0 0 4px rgba(253, 224, 71, 0.85)) brightness(1.18);
+  }
+}
+
+@keyframes workshopBadgePulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.14);
+    filter: brightness(1.18);
+  }
+}
+
+@keyframes workshopSlotPulse {
+  0%, 100% {
+    box-shadow: inset 0 0 0 rgba(56, 189, 248, 0);
+  }
+  50% {
+    box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.44), inset 0 2px 0 rgba(253, 224, 71, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #nav-workshop.is-spec-flash,
+  #nav-workshop.is-spec-flash .nav-svg,
+  #nav-workshop.is-spec-flash #badge-workshop.is-actionable {
+    animation: none;
+  }
+  #nav-workshop.is-spec-flash .nav-svg {
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85)) drop-shadow(0 2.5px 0 rgba(10, 12, 16, 0.45));
+  }
 }
 
 :root[data-theme="arcade"] .arcade-inline-ico,
@@ -14071,12 +14004,12 @@ input:focus-visible {
    ========================================================================== */
 .arena-formation-btn {
   position: absolute;
-  top: 52px;
-  left: 2px;
+  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
+  left: var(--arena-fab-x);
   z-index: 12;
-  width: 40px;
-  height: 44px;
-  min-height: 44px;
+  width: var(--arena-fab-size);
+  height: var(--arena-fab-size);
+  min-height: var(--arena-fab-size);
   padding: 0;
   border-radius: 10px;
   border: none;
@@ -14086,10 +14019,11 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.08s ease;
 }
 
 .arena-farm-btn.hidden + .arena-formation-btn {
-  top: 6px;
+  top: var(--arena-fab-top);
 }
 
 .arena-formation-btn:active {
@@ -14102,28 +14036,32 @@ input:focus-visible {
 }
 
 .arena-formation-ico {
-  width: 38px;
-  height: 42px;
+  width: 100%;
+  height: 100%;
   display: block;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2.5px 0 rgba(13, 15, 20, 0.72));
+  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
 }
 
 .arena-formation-badge {
   position: absolute;
-  right: -1px;
-  bottom: 0;
+  right: -3px;
+  bottom: -3px;
   min-width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 900;
   line-height: 1;
-  padding: 2px 4px;
-  border-radius: 999px;
+  padding: 0 3px;
+  border-radius: 5px;
   background: #f5bc30;
   color: #1a1404;
-  border: 1.6px solid #0e1116;
+  border: 1.8px solid #0e1116;
   box-shadow: 0 1.5px 0 #0e1116;
   pointer-events: none;
 }
@@ -15822,3 +15760,807 @@ html[data-low-fx="true"] .stats-row-bar-fill {
     font-size: 12.5px;
   }
 }
+
+/* ==========================================================================
+   MODULAR BOSS AVI (DAILY RESOURCE BOSSES — KEMİK LORDU & SWEEP)
+   ========================================================================== */
+.region-hud-strip.is-boss-hunt {
+  --region-accent: #7fffe0;
+  border-color: rgba(127, 255, 224, 0.55);
+  background: linear-gradient(90deg, rgba(16, 36, 40, 0.92), rgba(20, 26, 34, 0.92));
+}
+
+.region-hud-strip.is-boss-hunt .region-next-boss.is-urgent {
+  color: #fb7185;
+  animation: bhPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes bhPulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.boss-hunt-exit-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 2px solid #0d0f14;
+  background: linear-gradient(180deg, #334155, #1e293b);
+  color: #f8fafc;
+  font-weight: 800;
+  font-size: 11px;
+  box-shadow: 0 3px 0 #0d0f14;
+  cursor: pointer;
+}
+
+.boss-hunt-exit-btn.is-confirming {
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  color: #fff;
+  animation: bhPulse 0.45s ease-in-out infinite alternate;
+}
+
+.boss-hunt-exit-btn:focus-visible,
+.bh-boss-card:focus-visible,
+.bh-stage-btn:focus-visible,
+.bh-sweep-btn:focus-visible,
+.bh-fight-btn:focus-visible {
+  outline: 2px solid #7fffe0;
+  outline-offset: 2px;
+}
+
+/* Konsept A — 2 Ekranlı Baskın Lobisi → Boss Odası */
+#modal-dungeon.bh-v2,
+:root[data-theme="arcade"] #modal-dungeon.bh-v2 {
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  max-height: 92%;
+  padding: 0;
+  border-radius: 18px;
+  border: 3px solid #0b0e14;
+  background: #10151f;
+  color: #f8fafc;
+  overflow: hidden;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72), 0 5px 0 #0b0e14;
+}
+
+#modal-dungeon.bh-v2 .sheet-body,
+:root[data-theme="arcade"] #modal-dungeon.bh-v2 .sheet-body {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+#modal-dungeon.bh-v2 .bh-view {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(92vh - 6px);
+}
+
+#modal-dungeon.bh-v2 .bh-view.hidden {
+  display: none;
+}
+
+.bh-ico {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Header & Tokens */
+.bh-lobby-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #273140 0%, #171d27 100%);
+  border-bottom: 2.5px solid #0b0e14;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+}
+
+.bh-lobby-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bh-lobby-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 2px 0 #0b0e14;
+}
+
+.bh-reset-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bh-reset-timer {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.bh-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bh-token-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bh-token {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #1b2029;
+  border: 2px solid #0b0e14;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+
+.bh-token.is-on {
+  background: #112a2b;
+  box-shadow: 0 0 8px rgba(127, 255, 224, 0.42);
+}
+
+#modal-dungeon.bh-v2 .bh-close-btn,
+:root[data-theme="arcade"] #modal-dungeon.bh-v2 .bh-close-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: #334155;
+  border: 2px solid #0b0e14;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 #0b0e14;
+}
+
+/* Ekran 1: Lobby Raid Banner Cards */
+.bh-lobby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bh-banner-card {
+  position: relative;
+  width: 100%;
+  height: 128px;
+  padding: 0;
+  border-radius: 15px;
+  border: 2.5px solid #5eead4;
+  overflow: hidden;
+  display: block;
+  text-align: left;
+  cursor: pointer;
+  background: #0f141c;
+  box-shadow: 0 4px 0 #0b0e14, 0 0 18px rgba(94, 234, 212, 0.2);
+  transition: transform 0.08s ease, filter 0.14s ease;
+}
+
+.bh-banner-card:hover {
+  filter: brightness(1.06);
+}
+
+.bh-banner-card:active {
+  transform: translateY(2px);
+}
+
+.bh-banner-card.is-locked {
+  border-color: #475569;
+  box-shadow: 0 4px 0 #0b0e14;
+}
+
+.bh-banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.72);
+}
+
+.bh-banner-card.is-locked .bh-banner-bg {
+  filter: brightness(0.36);
+}
+
+.bh-banner-vig {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8,12,18,0.92) 0%, rgba(8,12,18,0.72) 55%, rgba(8,12,18,0.18) 100%);
+}
+
+.bh-banner-boss {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 128px;
+  height: 128px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgba(127, 255, 224, 0.42));
+  animation: bhBossFloat 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bh-banner-card.is-locked .bh-banner-boss {
+  filter: grayscale(0.85) brightness(0.62);
+}
+
+.bh-banner-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  max-width: 68%;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.bh-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  background: #0f3c3a;
+  border: 1.5px solid #7fffe0;
+  color: #b8fff3;
+}
+
+.bh-banner-pill.is-locked {
+  background: #3b2506;
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.bh-banner-name {
+  display: block;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 2px 0 #0b0e14;
+}
+
+.bh-banner-sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.bh-banner-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bh-banner-prog {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #0b0e14;
+  border: 1px solid #334155;
+  overflow: hidden;
+}
+
+.bh-banner-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #14b8a6, #7fffe0);
+}
+
+.bh-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 900;
+  background: linear-gradient(180deg, #5eead4, #0d9488);
+  color: #042f2e;
+  border: 1.8px solid #0b0e14;
+}
+
+.bh-banner-card.is-locked .bh-banner-cta {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+/* Future Teaser Banners */
+.bh-teaser-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 15px;
+  height: 80px;
+}
+
+.bh-teaser-card.is-gold {
+  background: linear-gradient(90deg, #241d11 0%, #15120d 100%);
+  border: 2px dashed #5c4b28;
+}
+
+.bh-teaser-card.is-gear {
+  background: linear-gradient(90deg, #122033 0%, #0f1520 100%);
+  border: 2px dashed #2e486d;
+}
+
+.bh-teaser-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bh-teaser-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.bh-teaser-card.is-gold .bh-teaser-badge {
+  background: #2e230d;
+  color: #fde68a;
+  border: 1px solid #8a6c2d;
+}
+
+.bh-teaser-card.is-gear .bh-teaser-badge {
+  background: #10253f;
+  color: #93c5fd;
+  border: 1px solid #3b6399;
+}
+
+.bh-teaser-meta strong {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.bh-teaser-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.bh-teaser-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+
+.bh-teaser-card.is-gold .bh-teaser-icon {
+  background: #2d2414;
+  border: 2px solid #5c4b28;
+}
+
+.bh-teaser-card.is-gear .bh-teaser-icon {
+  background: #152840;
+  border: 2px solid #2e486d;
+}
+
+/* Ekran 2: Seçili Boss Odası */
+.bh-room-arena {
+  position: relative;
+  height: 184px;
+  overflow: hidden;
+  border-bottom: 2.5px solid #0b0e14;
+  flex-shrink: 0;
+}
+
+.bh-room-biome {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.68);
+}
+
+.bh-room-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8,12,18,0.82) 0%, rgba(8,12,18,0.12) 45%, rgba(16,21,31,0.98) 100%);
+}
+
+.bh-room-topbar {
+  position: relative;
+  z-index: 3;
+  padding: 10px 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bh-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 36, 0.92);
+  border: 2px solid #0b0e14;
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.bh-room-rune {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  width: 136px;
+  height: 34px;
+  margin-left: -68px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse, rgba(127, 255, 224, 0.55), transparent 70%);
+  animation: bhRunePulse 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bh-room-boss {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 116px;
+  height: 116px;
+  margin-left: -58px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.85));
+  animation: bhBossFloat 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bh-room-boss.is-locked {
+  filter: grayscale(0.85) brightness(0.62) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.85));
+}
+
+.bh-room-titlebar {
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  right: 12px;
+  bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bh-room-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 0 #0b0e14;
+}
+
+.bh-room-clock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1.5px solid #f5be38;
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.bh-room-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bh-lock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f59e0b;
+  border: 2px solid #0b0e14;
+  color: #271500;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* Horizontal Stage Medallions */
+.bh-medallion-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 5px;
+  scrollbar-width: none;
+}
+
+.bh-medallion-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.bh-medallion {
+  flex: 0 0 49px;
+  height: 49px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: #242e3f;
+  border: 2.2px solid #0b0e14;
+  box-shadow: 0 3px 0 #0b0e14;
+  color: #f8fafc;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.bh-medallion.is-cleared {
+  background: #16423d;
+  border-color: #2dd4bf;
+}
+
+.bh-medallion.is-selected {
+  background: linear-gradient(180deg, #f6c844, #d98a12);
+  border-color: #fff3b0;
+  color: #1d1200;
+}
+
+.bh-medallion.is-locked {
+  background: #131822;
+  color: #475569;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.bh-med-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.bh-med-rew {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #7fffe0;
+  line-height: 1;
+}
+
+.bh-medallion.is-selected .bh-med-rew {
+  color: #2d1a00;
+}
+
+.bh-medallion.is-locked .bh-med-rew {
+  color: #475569;
+}
+
+/* Readiness Gauge Card */
+.bh-gauge-card {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: #17202e;
+  border: 2px solid #0b0e14;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bh-gauge-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bh-gauge-dps {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.bh-gauge-dps strong {
+  color: #fff;
+  font-weight: 900;
+}
+
+.bh-power-badge {
+  display: inline-block;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  border: 1.5px solid #0b0e14;
+  white-space: nowrap;
+}
+
+.bh-power-badge.is-good { background: #22c55e; color: #052e16; }
+.bh-power-badge.is-balanced { background: #38bdf8; color: #082f49; }
+.bh-power-badge.is-warn { background: #f59e0b; color: #451a03; }
+.bh-power-badge.is-danger { background: #ef4444; color: #fff; }
+
+.bh-gauge-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #0b0e14;
+  background: linear-gradient(90deg, #ef4444 0% 28%, #f59e0b 28% 50%, #38bdf8 50% 72%, #22c55e 72% 100%);
+  box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.35);
+}
+
+.bh-gauge-needle {
+  position: absolute;
+  top: -3px;
+  width: 6px;
+  height: 12px;
+  border-radius: 2px;
+  background: #fffdf5;
+  border: 1.8px solid #0b0e14;
+  transform: translateX(-50%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  transition: left 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bh-gauge-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.bh-mech-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bh-penalty-note {
+  white-space: nowrap;
+}
+
+/* Glossy 3D Extruded Action Row */
+.bh-room-actions {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 8px;
+}
+
+.bh-gloss-btn {
+  position: relative;
+  border-radius: 12px;
+  border: 2.5px solid #0b0e14;
+  padding: 11px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.42), inset 0 -3px 0 rgba(0,0,0,0.28), 0 4px 0 #0b0e14;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+}
+
+.bh-gloss-btn::before {
+  content: "";
+  position: absolute;
+  inset: 1px 2px auto 2px;
+  height: 44%;
+  border-radius: 9px 9px 6px 6px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0));
+  pointer-events: none;
+}
+
+.bh-gloss-btn:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), 0 1.5px 0 #0b0e14;
+}
+
+.bh-fight-btn {
+  background: linear-gradient(180deg, #f9d34e, #d98212);
+  color: #1f1200;
+}
+
+.bh-fight-btn:disabled {
+  background: linear-gradient(180deg, #475569, #334155);
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.bh-sweep-btn {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #042235;
+}
+
+.bh-sweep-btn:disabled {
+  background: #293241;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.bh-banner-card:focus-visible,
+.bh-back-btn:focus-visible,
+.bh-medallion:focus-visible,
+.bh-gloss-btn:focus-visible,
+#modal-dungeon.bh-v2 .bh-close-btn:focus-visible {
+  outline: 2px solid #7fffe0;
+  outline-offset: 2px;
+}
+
+@keyframes bhBossFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.02); }
+}
+
+@keyframes bhRunePulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+
+:root[data-low-fx="true"] .bh-banner-boss,
+:root[data-low-fx="true"] .bh-room-boss,
+:root[data-low-fx="true"] .bh-room-rune {
+  animation: none;
+}
+
+.nav-badge.is-ready-count {
+  background: #14b8a6;
+  color: #042f2e;
+}
+

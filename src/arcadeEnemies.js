@@ -4,7 +4,7 @@
 // with rigid-body torso joint attachment, 3/4 stepping & Boss cape wave
 // ============================================================================
 
-export const ARCADE_RIG_IDS = ['walker', 'runner', 'armored', 'boss', 'boss_t2', 'boss_bio', 'boss_magma', 'boss_cosmic'];
+export const ARCADE_RIG_IDS = ['walker', 'runner', 'armored', 'boss', 'boss_t2', 'boss_bio', 'boss_magma', 'boss_cosmic', 'boss_bone'];
 
 export const ARCADE_RIG_SPECS = {
   walker: {
@@ -95,6 +95,17 @@ export const ARCADE_RIG_SPECS = {
     arm_r: { wFrac: 0.3553, hFrac: 0.4237, px: 0.22, py: 0.24, ax: 0.2235, ay: -0.0174, sx: 161, sy: 4, sw: 68, sh: 100 },
     leg_l: { wFrac: 0.2456, hFrac: 0.4237, px: 0.5, py: 0.19, ax: -0.1087, ay: 0.3383, soleGapFrac: 0.0, sx: 233, sy: 4, sw: 47, sh: 100 },
     leg_r: { wFrac: 0.2299, hFrac: 0.4237, px: 0.5, py: 0.19, ax: 0.1016, ay: 0.3383, soleGapFrac: 0.0, sx: 284, sy: 4, sw: 44, sh: 100 },
+  },
+  boss_bone: {
+    aspect: 0.9765,
+    bodyCenterY: -0.6124,
+    atlasW: 320,
+    atlasH: 158,
+    torso: { wFrac: 0.433, hFrac: 0.7752, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 4, sy: 4, sw: 82, sh: 150 },
+    arm_l: { wFrac: 0.3553, hFrac: 0.5914, px: 0.78, py: 0.26, ax: -0.2231, ay: -0.1187, sx: 90, sy: 4, sw: 67, sh: 114 },
+    arm_r: { wFrac: 0.3542, hFrac: 0.5914, px: 0.22, py: 0.26, ax: 0.2235, ay: -0.1187, sx: 161, sy: 4, sw: 67, sh: 114 },
+    leg_l: { wFrac: 0.2101, hFrac: 0.3846, px: 0.5, py: 0.16, ax: -0.1751, ay: 0.2893, soleGapFrac: 0.0, sx: 232, sy: 4, sw: 40, sh: 74 },
+    leg_r: { wFrac: 0.2101, hFrac: 0.3846, px: 0.5, py: 0.16, ax: 0.1751, ay: 0.2893, soleGapFrac: 0.0, sx: 276, sy: 4, sw: 40, sh: 74 },
   },
 };
 
@@ -243,6 +254,24 @@ export const ARCADE_GAIT_PROFILES = {
     plantSquash: 0.028,
     swayX: 0.022,
     roll: 0.036,
+  },
+  boss_bone: {
+    dwell: 2.1,
+    limp: 0.0,
+    limpLean: 0.0,
+    lift: 0.036,
+    strideY: 0.017,
+    strideDepthScale: 0.068,
+    kneeBendShrink: 0.11,
+    legRot: 0.105,
+    outwardFlare: 0.03,
+    armRot: 0.13,
+    armReach: 0.014,
+    armScale: 0.042,
+    bounce: 0.028,
+    plantSquash: 0.046,
+    swayX: 0.026,
+    roll: 0.042,
   },
 };
 
@@ -548,7 +577,9 @@ export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, t
         ? { key: 'magma_reactor', inner: 'rgba(255, 165, 50, 0.95)', outer: 'rgba(249, 115, 22, 0)', oy: 0.04 }
         : e.typeId === 'boss_cosmic'
           ? { key: 'cosmic_reactor', inner: 'rgba(216, 132, 252, 0.92)', outer: 'rgba(168, 85, 247, 0)', oy: 0.02 }
-          : { key: 't2_reactor', inner: 'rgba(140, 248, 255, 0.9)', outer: 'rgba(34, 211, 238, 0)', oy: 0.04 };
+          : e.typeId === 'boss_bone'
+            ? { key: 'bone_reactor', inner: 'rgba(127, 255, 224, 0.92)', outer: 'rgba(94, 234, 212, 0)', oy: 0.05 }
+            : { key: 't2_reactor', inner: 'rgba(140, 248, 255, 0.9)', outer: 'rgba(34, 211, 238, 0)', oy: 0.04 };
     const pulse = 0.5 + 0.5 * Math.sin(time * 4.8);
     const glow = _getEnemyGlowCanvas(chestGlowMeta.key, chestGlowMeta.inner, chestGlowMeta.outer);
     if (glow) {

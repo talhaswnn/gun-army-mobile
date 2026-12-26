@@ -1,8 +1,9 @@
-import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=169';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=169';
+import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=188';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=188';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=133';
-import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=139';
-import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=141';
+import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=188';
+import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=184';
+import { drawCommanderRankInsignia } from './rendererTextures.js?v=188';
 
 export const ENEMY_ASPECT = {
   walker: 128 / 127,
@@ -13,6 +14,7 @@ export const ENEMY_ASPECT = {
   boss_bio: 0.9367,
   boss_magma: 0.9802,
   boss_cosmic: 0.811,
+  boss_bone: 0.9765,
 };
 
 export const TERRAIN_SHAKE_BLEED = 18;
@@ -165,6 +167,26 @@ export const BIOME_ARCADE_PALETTES = {
     bagShadow: 'rgba(10, 8, 24, 0.52)',
     dock: { rim: '#c084fc', glow: 'rgba(192, 132, 252, 0.28)', shadow: 'rgba(12, 8, 28, 0.64)' },
   },
+  bone: {
+    fallbackBg: '#1c2028',
+    ground: ['#353a44', '#272b34', '#161920'],
+    duneL: ['#282c36', '#232730', '#1e222a'],
+    duneR: ['#282c36', '#232730', '#1e222a'],
+    duneDeep: ['rgba(10, 12, 16, 0.42)', 'rgba(8, 10, 14, 0.42)', 'rgba(6, 8, 12, 0.46)'],
+    ripple: 'rgba(127, 255, 224, 0.12)',
+    crest: 'rgba(228, 218, 196, 0.32)',
+    speckDark: 'rgba(10, 12, 16, 0.28)',
+    speckLight: 'rgba(228, 218, 196, 0.24)',
+    roadShadow: 'rgba(6, 8, 12, 0.40)',
+    road: ['#2a2e36', '#333842', '#3d434f'],
+    curbDust: 'rgba(228, 218, 196, 0.18)',
+    curb: '#9a9386',
+    curbHi: 'rgba(228, 218, 196, 0.32)',
+    dash: '#cfc5b2',
+    bag: ['#6c6f78', '#52555f', '#393c44'],
+    bagShadow: 'rgba(6, 8, 12, 0.54)',
+    dock: { rim: '#7fffe0', glow: 'rgba(127, 255, 224, 0.24)', shadow: 'rgba(8, 14, 18, 0.64)' },
+  },
 };
 
 const PAD_RARITY_PALETTES = {
@@ -218,7 +240,7 @@ export class LegacyCanvasRenderer {
     this.arcadeRigSprites = {};
     for (const id of ARCADE_RIG_IDS) {
       const img = new Image();
-      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=134`;
+      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=188`;
       this.arcadeRigSprites[id] = img;
     }
 
@@ -255,12 +277,12 @@ export class LegacyCanvasRenderer {
 
     // Preload high-detail illustrated biome maps
     this.biomeSprites = {};
-    for (const id of ['desert', 'crystal', 'radioactive', 'magma', 'cosmic']) {
+    for (const id of ['desert', 'crystal', 'radioactive', 'magma', 'cosmic', 'bone']) {
       const img = new Image();
       img.onload = () => {
         this.terrainCacheDirty = true;
       };
-      img.src = `./assets/biomes/${id}.webp?v=142`;
+      img.src = `./assets/biomes/${id}.webp?v=188`;
       this.biomeSprites[id] = img;
     }
 
@@ -720,7 +742,7 @@ export class LegacyCanvasRenderer {
       this._appliedDesktopImg = next;
       document.documentElement.style.setProperty(
         '--desktop-biome-img',
-        `url('./assets/biomes/${next}.webp?v=142')`
+        `url('./assets/biomes/${next}.webp?v=188')`
       );
     }
     if (this.biomeId === next) return;
@@ -767,7 +789,7 @@ export class LegacyCanvasRenderer {
     if (!this.viewW || !this.viewH) {
       this.resize();
     }
-    const activeBiome = this.previewBiomeId || getRegionProgressForWave(engine.state?.wave || 1).region.id;
+    const activeBiome = engine.bossHunt?.biomeId || this.previewBiomeId || getRegionProgressForWave(engine.state?.wave || 1).region.id;
     this.setBiome(activeBiome);
     this.ensureTerrainCache();
     const ctx = this.ctx;
@@ -2143,6 +2165,28 @@ export class LegacyCanvasRenderer {
     for (let i = 0; i < engine.enemies.length; i++) {
       sorted.push(engine.enemies[i]);
     }
+    if (Array.isArray(engine.boneSpikeTelegraphs) && engine.boneSpikeTelegraphs.length > 0) {
+      for (let t = 0; t < engine.boneSpikeTelegraphs.length; t++) {
+        const tg = engine.boneSpikeTelegraphs[t];
+        const frac = 1 - Math.max(0, Math.min(1, tg.timer / Math.max(0.01, tg.maxTimer || 1)));
+        const rx = tg.radius * (0.95 + Math.sin(engine.time * 24) * 0.08);
+        ctx.save();
+        ctx.fillStyle = `rgba(127, 255, 224, ${(0.14 + frac * 0.24).toFixed(2)})`;
+        ctx.strokeStyle = `rgba(244, 63, 94, ${(0.6 + frac * 0.4).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(tg.x, tg.y + 4, rx, rx * 0.46, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const innerR = rx * (0.2 + frac * 0.72);
+        ctx.strokeStyle = 'rgba(228, 218, 196, 0.8)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(tg.x, tg.y + 4, innerR, innerR * 0.46, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     if (sorted.length > 1) {
       sorted.sort((a, b) => a.y - b.y);
     }
@@ -2270,9 +2314,11 @@ export class LegacyCanvasRenderer {
             ? { key: 'boss_aura_magma', fill: 'rgba(251, 126, 60, 0.38)', stroke: 'rgba(253, 186, 116, 0.86)', dir: -1.1 }
             : arch === 'cosmic'
               ? { key: 'boss_aura_cosmic', fill: 'rgba(192, 132, 252, 0.38)', stroke: 'rgba(232, 121, 249, 0.86)', dir: 1.55 }
-              : isT2
-                ? { key: 'boss_aura_t2', fill: 'rgba(34, 211, 238, 0.36)', stroke: 'rgba(103, 232, 249, 0.8)', dir: 1.4 }
-                : { key: 'boss_aura_t1', fill: 'rgba(239, 68, 68, 0.34)', stroke: 'rgba(248, 113, 113, 0.72)', dir: -1.0 };
+              : arch === 'bone'
+                ? { key: 'boss_aura_bone', fill: 'rgba(127, 255, 224, 0.34)', stroke: 'rgba(228, 218, 196, 0.86)', dir: -1.25 }
+                : isT2
+                  ? { key: 'boss_aura_t2', fill: 'rgba(34, 211, 238, 0.36)', stroke: 'rgba(103, 232, 249, 0.8)', dir: 1.4 }
+                  : { key: 'boss_aura_t1', fill: 'rgba(239, 68, 68, 0.34)', stroke: 'rgba(248, 113, 113, 0.72)', dir: -1.0 };
         ctx.save();
         ctx.translate(e.x, footY);
         ctx.scale(1, 0.46);
@@ -2363,6 +2409,46 @@ export class LegacyCanvasRenderer {
         ctx.arc(0, 0, rx * 0.86, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
+      }
+
+      if (e.isBonePillar) {
+        const eruptScale = Math.max(0.15, 1 - (e.eruptAnim || 0));
+        ctx.save();
+        ctx.translate(e.x, footY);
+        ctx.fillStyle = 'rgba(6, 8, 12, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 18, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.scale(1, eruptScale);
+        const drawSpike = (xb, h, w, tilt, shade) => {
+          ctx.save();
+          ctx.translate(xb, 1);
+          ctx.rotate(tilt);
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.5, 0);
+          ctx.lineTo(-w * 0.24, -h * 0.55);
+          ctx.lineTo(0, -h);
+          ctx.lineTo(w * 0.32, -h * 0.48);
+          ctx.lineTo(w * 0.5, 0);
+          ctx.closePath();
+          ctx.fillStyle = e.hitFlash > 0.2 ? '#ffffff' : shade;
+          ctx.fill();
+          ctx.strokeStyle = '#0d0f14';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawSpike(-9.5, 24, 9.5, -0.26, '#c7b89c');
+        drawSpike(9.5, 22, 9.2, 0.28, '#bfb094');
+        drawSpike(0, 38, 12.5, 0.02, '#e4dac4');
+        ctx.restore();
+        const barW = 30;
+        const pct = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+        ctx.fillStyle = '#0d0f14';
+        ctx.fillRect(e.x - barW / 2 - 1, footY - 46, barW + 2, 5.5);
+        ctx.fillStyle = '#7fffe0';
+        ctx.fillRect(e.x - barW / 2, footY - 45, barW * pct, 3.5);
+        continue;
       }
 
       // 5. Enemy Character Sprite (Arcade Vektör articulated concept rig)
@@ -2789,8 +2875,12 @@ export class LegacyCanvasRenderer {
 
     const moving = Math.hypot(p.vx || 0, p.vy || 0) > 4;
     const isHappy = p.celebrateTimer > 0 || p.heartTimer > 0;
+    const turnT = p.turnTimer > 0 ? Math.sin((p.turnTimer / (p.turnDuration || 0.14)) * Math.PI) : 0;
+    const turnHop = turnT * 3.2;
+    const turnSquashX = 1 - turnT * 0.22;
+    const turnStretchY = 1 + turnT * 0.08;
     const walkBounce = moving ? Math.abs(Math.sin(p.walkPhase)) * 5.2 : 0;
-    const hopY = walkBounce + (p.joyHop || 0);
+    const hopY = walkBounce + (p.joyHop || 0) + turnHop;
     const breath = isHappy
       ? Math.sin(p.bobPhase * 2.3) * 0.08
       : moving
@@ -2819,7 +2909,7 @@ export class LegacyCanvasRenderer {
     ctx.translate(p.x, p.y + 4 - hopY);
     if (tilt) ctx.rotate(tilt);
     if (p.dir === 'side' && p.flipX) ctx.scale(-1, 1);
-    ctx.scale(1 - breath * 0.55, 1 + breath);
+    ctx.scale((1 - breath * 0.55) * turnSquashX, (1 + breath) * turnStretchY);
     ctx.drawImage(sprite, -drawW / 2, -drawH + 2, drawW, drawH);
     ctx.restore();
   }
@@ -3080,6 +3170,8 @@ export class LegacyCanvasRenderer {
         ctx.fill();
         ctx.stroke();
       }
+
+      drawCommanderRankInsignia(ctx, bonuses.rankInfo?.rank || 0, hy);
 
       ctx.restore();
       return;

@@ -398,14 +398,81 @@ const CMD_THEME_PALETTES = {
   },
 };
 
-export function getArcadeCommanderPortraitUrl(helmetSetId = 'default', armorSetId = 'default') {
+function _svgStarPoints(cx, cy, outerR, innerR) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(`${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+function _buildPortraitRankSvg(rank = 0) {
+  const r = Math.max(0, Math.min(11, Math.floor(rank || 0)));
+  if (r <= 0) return { helmetSvg: '', chestSvg: '', isGeneral: false };
+
+  const starEl = (cx, cy, oR, iR, fill) =>
+    `<polygon points="${_svgStarPoints(cx, cy, oR, iR)}" fill="${fill}" stroke="#0d0f14" stroke-width="1.7" stroke-linejoin="round" />`;
+  const chevEl = (cx, cy, hw, dh, fill) =>
+    `<path d="M${cx - hw} ${cy + dh} L${cx} ${cy} L${cx + hw} ${cy + dh}" stroke="#0d0f14" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />` +
+    `<path d="M${cx - hw} ${cy + dh} L${cx} ${cy} L${cx + hw} ${cy + dh}" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />`;
+
+  let chestSvg = '';
+  let helmetSvg = '';
+  if (r === 1) {
+    chestSvg = chevEl(39, 95.5, 4.4, 3.0, '#e2a856');
+  } else if (r === 2) {
+    chestSvg = chevEl(39, 92.5, 4.4, 2.8, '#e2a856') + chevEl(39, 97.5, 4.4, 2.8, '#e2a856');
+  } else if (r === 3) {
+    chestSvg = chevEl(39, 90.5, 4.4, 2.6, '#e2e8f0') + chevEl(39, 95.0, 4.4, 2.6, '#e2e8f0') + chevEl(39, 99.5, 4.4, 2.6, '#e2e8f0');
+  } else if (r === 4) {
+    chestSvg = starEl(39, 91.5, 3.6, 1.65, '#f1f5f9') + chevEl(39, 96.5, 4.3, 2.6, '#e2e8f0') + chevEl(39, 100.8, 4.3, 2.6, '#e2e8f0');
+  } else if (r === 5) {
+    chestSvg = starEl(39, 97, 5.2, 2.35, '#f1f5f9');
+    helmetSvg = starEl(60, 26.5, 4.2, 1.9, '#f1f5f9');
+  } else if (r === 6) {
+    chestSvg = starEl(39, 92.8, 4.2, 1.9, '#f1f5f9') + starEl(39, 102.2, 4.2, 1.9, '#f1f5f9');
+    helmetSvg = starEl(54.5, 26.5, 3.8, 1.7, '#f1f5f9') + starEl(65.5, 26.5, 3.8, 1.7, '#f1f5f9');
+  } else if (r === 7) {
+    chestSvg = starEl(39, 90.2, 3.5, 1.6, '#f1f5f9') + starEl(39, 98.0, 3.5, 1.6, '#f1f5f9') + starEl(39, 105.8, 3.5, 1.6, '#f1f5f9');
+    helmetSvg = starEl(50, 27.2, 3.4, 1.55, '#f1f5f9') + starEl(60, 25.5, 3.7, 1.68, '#f1f5f9') + starEl(70, 27.2, 3.4, 1.55, '#f1f5f9');
+  } else if (r === 8) {
+    chestSvg = starEl(39, 97, 5.5, 2.5, '#ffd94a');
+    helmetSvg = starEl(60, 26.5, 4.5, 2.05, '#ffd94a');
+  } else if (r === 9) {
+    chestSvg = starEl(39, 92.6, 4.3, 1.95, '#ffd94a') + starEl(39, 102.4, 4.3, 1.95, '#ffd94a');
+    helmetSvg = starEl(54.2, 26.5, 4.0, 1.8, '#ffd94a') + starEl(65.8, 26.5, 4.0, 1.8, '#ffd94a');
+  } else if (r === 10) {
+    chestSvg = starEl(39, 90.0, 3.6, 1.62, '#ffd94a') + starEl(39, 98.0, 3.6, 1.62, '#ffd94a') + starEl(39, 106.0, 3.6, 1.62, '#ffd94a');
+    helmetSvg = starEl(49.5, 27.4, 3.5, 1.58, '#ffd94a') + starEl(60, 25.5, 3.9, 1.75, '#ffd94a') + starEl(70.5, 27.4, 3.5, 1.58, '#ffd94a');
+  } else {
+    chestSvg =
+      starEl(39, 88.2, 3.1, 1.4, '#ffe566') +
+      starEl(39, 94.6, 3.1, 1.4, '#ffe566') +
+      starEl(39, 101.0, 3.1, 1.4, '#ffe566') +
+      starEl(39, 107.4, 3.1, 1.4, '#ffe566');
+    helmetSvg =
+      `<path d="M27 43.2 C43 46.2 77 46.2 93 43.2" stroke="#ffd94a" stroke-width="2.4" stroke-linecap="round" />` +
+      starEl(45.5, 27.8, 3.1, 1.4, '#ffe566') +
+      starEl(55.2, 25.4, 3.3, 1.5, '#ffe566') +
+      starEl(64.8, 25.4, 3.3, 1.5, '#ffe566') +
+      starEl(74.5, 27.8, 3.1, 1.4, '#ffe566');
+  }
+
+  return { helmetSvg, chestSvg, isGeneral: r === 11 };
+}
+
+export function getArcadeCommanderPortraitUrl(helmetSetId = 'default', armorSetId = 'default', rank = 0) {
   const hKey = CMD_THEME_PALETTES[helmetSetId] ? helmetSetId : 'default';
   const aKey = CMD_THEME_PALETTES[armorSetId] ? armorSetId : 'default';
-  const cacheKey = `${hKey}|${aKey}`;
+  const r = Math.max(0, Math.min(11, Math.floor(rank || 0)));
+  const cacheKey = `${hKey}|${aKey}|r${r}`;
   if (_cmdPortraitCache.has(cacheKey)) return _cmdPortraitCache.get(cacheKey);
 
   const h = CMD_THEME_PALETTES[hKey];
   const a = CMD_THEME_PALETTES[aKey];
+  const rankArt = _buildPortraitRankSvg(r);
   const crystalCrown = hKey === 'crystal'
     ? `<polygon points="60,5 68,22 52,22" fill="#5bf0ff" stroke="#0d0f14" stroke-width="4" stroke-linejoin="round" paint-order="stroke fill" />`
     : '';
@@ -440,7 +507,7 @@ export function getArcadeCommanderPortraitUrl(helmetSetId = 'default', armorSetI
   <rect x="75" y="83" width="12" height="31" rx="2" fill="${a.strap}" stroke="#0d0f14" stroke-width="3" />
   <path d="M44 80 L60 93 L76 80" fill="${a.strap}" stroke="#0d0f14" stroke-width="3.6" stroke-linejoin="round" />
   <line x1="60" y1="93" x2="60" y2="114" stroke="#0d0f14" stroke-width="3" />
-  <polygon points="39,93 40.8,97 45,97.4 41.8,100 42.8,104 39,101.8 35.2,104 36.2,100 33,97.4 37.2,97" fill="${a.star}" stroke="#0d0f14" stroke-width="1.6" stroke-linejoin="round" />
+  ${rankArt.chestSvg}
   <path d="M35 53 H85 V65 C85 78 74 86 60 86 C46 86 35 78 35 65 Z" fill="url(#cpF)" stroke="#0d0f14" stroke-width="5.2" stroke-linejoin="round" paint-order="stroke fill" />
   <circle cx="49" cy="65" r="2.9" fill="#0d0f14" />
   <circle cx="71" cy="65" r="2.9" fill="#0d0f14" />
@@ -457,6 +524,7 @@ export function getArcadeCommanderPortraitUrl(helmetSetId = 'default', armorSetI
   <line x1="40" y1="38.5" x2="48" y2="38.5" stroke="${h.visorHi}" stroke-width="2.2" stroke-linecap="round" />
   <line x1="68" y1="38.5" x2="76" y2="38.5" stroke="${h.visorHi}" stroke-width="2.2" stroke-linecap="round" />
   <path d="M38 26 C45 21 56 19.5 68 20.5" stroke="${h.helmHi}" stroke-width="3.2" stroke-linecap="round" opacity="0.72" />
+  ${rankArt.helmetSvg}
 </svg>`;
 
   const url = svgToDataUrl(svg);

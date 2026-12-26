@@ -2,6 +2,10 @@ import {
   AUTO_CRATE_UNLOCK_LEVEL,
   BESTIARY_BY_ID,
   BESTIARY_ENTRIES,
+  BOSS_HUNT_BOSSES,
+  BOSS_HUNT_BOSSES_BY_ID,
+  BOSS_HUNT_DAILY_ATTEMPTS,
+  BOSS_HUNT_SWEEP_POWER_RATIO,
   CAMPAIGN_REGIONS,
   CAMPAIGN_REGIONS_BY_ID,
   COMMANDER_GEAR_BY_ID,
@@ -22,8 +26,7 @@ import {
   getActiveFormationPreset,
   getActiveMissionState,
   getActiveWeaponSpecs,
-  getBossCoreCrateRushSec,
-  getBossHuntCoreDropCount,
+  getBossHuntStageConfig,
   getCommanderBarricadeShotDamage,
   getCommanderRankCost,
   getCommanderRankInfo,
@@ -32,11 +35,13 @@ import {
   getCratePercentages,
   getCrateStageGoldCost,
   getCrateUpgradeStep,
+  getCrateWaveShaveSec,
   getCrateWeightsForLevel,
   getEquippedWeaponCount,
   getGearUpgradeRequirement,
   getMaxCrateMultiForLevel,
   getMaxWeaponOverflowGold,
+  getMsUntilLocalMidnight,
   getNextCrateMultiUnlock,
   getPetCollectionStats,
   getPetStatsAtLevel,
@@ -44,7 +49,6 @@ import {
   getPowerReadinessState,
   getRecommendedWaveDps,
   getRegionProgressForWave,
-  getSummonedBossPreview,
   getTotalActiveWeaponSpecCount,
   getTotalUnlockedWeaponSpecSlots,
   getTotalUnpickedWeaponSpecCount,
@@ -78,6 +82,7 @@ import {
   sanitizeAutoCrateMulti,
   SLOT_SPACING_Y,
   SLOT_START_Y,
+  syncBossHuntDailyReset,
   TARGET_PRIORITY_MODES,
   WEAPON_SHORT_LABELS,
   WEAPON_SLOT_LAYOUT,
@@ -86,7 +91,8 @@ import {
   WEAPON_SPECIALIZATIONS,
   WEAPONS,
   WEAPONS_BY_ID,
-} from './data.js?v=169';
+  FORMATION_UNLOCK_WAVE,
+} from './data.js?v=188';
 import { sound } from './sound.js?v=136';
 import {
   applyActiveFormation,
@@ -97,7 +103,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=169';
+} from './state.js?v=188';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=133';
 import {
   createArcadeAttachmentSvg,
@@ -112,15 +118,14 @@ import {
   getArcadeCoinDataUrl,
   getArcadeCommanderPortraitUrl,
   getArcadeCoreDataUrl,
-  getArcadeKeyDataUrl,
   getCrateVisualTier,
-} from './arcadeUiArt.js?v=141';
+} from './arcadeUiArt.js?v=184';
 import {
   createBenchAutoImg,
   createBenchCrateImg,
   createBenchWeaponChestNodes,
   renderWorkbenchCanvas,
-} from './benchArt.js?v=3';
+} from './benchArt.js?v=184';
 
 export function computeReadinessGaugePos(ratio) {
   const r = Math.max(0, Number.isFinite(ratio) ? ratio : 0);
@@ -560,7 +565,6 @@ export class UIController {
     this.elApp = document.getElementById('app');
     this.elGold = document.getElementById('hud-gold');
     this.elBones = document.getElementById('hud-bones');
-    this.elKeys = document.getElementById('hud-keys');
     this.elWave = document.getElementById('hud-wave');
     this.elTotalDps = document.getElementById('hud-total-dps');
     this.elWaveProgText = document.getElementById('hud-wave-prog');
@@ -601,6 +605,7 @@ export class UIController {
     this.elToastContainer = document.getElementById('toast-container');
     this.elBadgeArsenal = document.getElementById('badge-arsenal');
     this.elBadgeWorkshop = document.getElementById('badge-workshop');
+    this.elNavWorkshop = document.getElementById('nav-workshop');
     this.elBadgeDungeon = document.getElementById('badge-dungeon');
     this.elBadgeSkins = document.getElementById('badge-skins');
 
@@ -756,8 +761,6 @@ export class UIController {
     this.elBtnQwUpgrade = document.getElementById('btn-qw-upgrade');
     this.elBtnQwOpenArsenal = document.getElementById('btn-qw-open-arsenal');
     this.elBtnQwOpenWorkshop = document.getElementById('btn-qw-open-workshop');
-    this.elWorkshopCoreBadge = document.getElementById('workshop-core-badge');
-    this.elWorkshopCoreVal = document.getElementById('workshop-core-val');
     this.elWorkshopWeaponBar = document.getElementById('workshop-weapon-bar');
     this.elWorkshopSelectedHero = document.getElementById('workshop-selected-hero');
     this.elWorkshopList = document.getElementById('workshop-list');
@@ -771,9 +774,35 @@ export class UIController {
     this.commanderTab = 'bag';
     this._cmdPrevKey = '';
     this._lastPetHatchResult = null;
-    this.elDungeonKeyOwned = document.getElementById('dungeon-key-owned');
+    this.bossHuntView = 'lobby';
+    this.selectedBossHuntId = BOSS_HUNT_BOSSES[0]?.id || 'bone_lord';
+    this.selectedBossHuntStage = null;
+    this._bossExitConfirmArmed = false;
+    this._bossExitConfirmTimer = null;
+    this.elBhViewLobby = document.getElementById('bh-view-lobby');
+    this.elBhViewRoom = document.getElementById('bh-view-room');
+    this.elDungeonResetTimer = document.getElementById('dungeon-reset-timer');
+    this.elDungeonLobbyTokens = document.getElementById('dungeon-lobby-tokens');
+    this.elDungeonRoomTokens = document.getElementById('dungeon-room-tokens');
+    this.elDungeonBossList = document.getElementById('dungeon-boss-list');
+    this.elDungeonRoomBiome = document.getElementById('dungeon-room-biome');
+    this.elBtnBhBack = document.getElementById('btn-bh-back');
+    this.elDungeonBossImg = document.getElementById('dungeon-boss-img');
+    this.elDungeonBossName = document.getElementById('dungeon-boss-name');
+    this.elDungeonRoomTimerTxt = document.getElementById('dungeon-room-timer-txt');
+    this.elDungeonLockBanner = document.getElementById('dungeon-lock-banner');
+    this.elDungeonStageGrid = document.getElementById('dungeon-stage-grid');
+    this.elDungeonMyDps = document.getElementById('dungeon-my-dps');
+    this.elDungeonRecDps = document.getElementById('dungeon-rec-dps');
+    this.elDungeonPowerBadge = document.getElementById('dungeon-power-badge');
+    this.elDungeonGaugeNeedle = document.getElementById('dungeon-gauge-needle');
+    this.elDungeonRoomMech = document.getElementById('dungeon-room-mech');
     this.elBtnSummonBoss = document.getElementById('btn-summon-boss');
     this.elBtnSummonBossText = document.getElementById('btn-summon-boss-text');
+    this.elBtnSweepBoss = document.getElementById('btn-sweep-boss');
+    this.elBtnSweepBossText = document.getElementById('btn-sweep-boss-text');
+    this.elBtnBossHuntExit = document.getElementById('btn-boss-hunt-exit');
+    this.elBtnBossHuntExitText = document.getElementById('btn-boss-hunt-exit-text');
     this.elBtnResetSave = document.getElementById('btn-reset-save');
     this.elModalAutoMultiBadge = document.getElementById('modal-auto-multi-badge');
     this.elCrateAutoTierGrid = document.getElementById('crate-auto-tier-grid');
@@ -989,7 +1018,14 @@ export class UIController {
       }
     });
     this.elBtnOpenMissions?.addEventListener('click', () => this.openModal('modal-missions'));
-    this.elBtnOpenFormation?.addEventListener('click', () => this.openModal('modal-formation'));
+    this.elBtnOpenFormation?.addEventListener('click', () => {
+      if (!this.isFormationUnlocked()) {
+        sound.playError();
+        this.showToast(`🔒 Dizilim & Taktik Dalga ${FORMATION_UNLOCK_WAVE}'de açılır!`);
+        return;
+      }
+      this.openModal('modal-formation');
+    });
     this.elFormationPresetBtns?.forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-preset-idx'));
@@ -1142,8 +1178,26 @@ export class UIController {
     window.addEventListener('pagehide', () => this.flushQueuedSave());
     window.addEventListener('beforeunload', () => this.flushQueuedSave());
 
-    this.elBtnSummonBoss?.addEventListener('click', () => {
-      this.showToast('🔒 Boss Avı yenileniyor — yakında yepyeni bir modla açılacak!');
+    this.elBtnBhBack?.addEventListener('click', () => {
+      sound.playLatchClick();
+      this.bossHuntView = 'lobby';
+      this.refreshDungeonModal();
+    });
+    this.elBtnSummonBoss?.addEventListener('click', () => this.startSelectedBossHunt());
+    this.elBtnSweepBoss?.addEventListener('click', () => this.sweepSelectedBossHunt());
+    this.elBtnBossHuntExit?.addEventListener('click', () => {
+      if (!this.engine.bossHunt) return;
+      if (!this._bossExitConfirmArmed) {
+        this._bossExitConfirmArmed = true;
+        this.elBtnBossHuntExit.classList.add('is-confirming');
+        if (this.elBtnBossHuntExitText) this.elBtnBossHuntExitText.textContent = 'Emin misin? (Hak yanar)';
+        if (this._bossExitConfirmTimer) clearTimeout(this._bossExitConfirmTimer);
+        this._bossExitConfirmTimer = setTimeout(() => this.disarmBossExitConfirm(), 4000);
+        return;
+      }
+      this.disarmBossExitConfirm();
+      this.engine.abortBossHunt();
+      this.refreshAll();
     });
 
     this.elBtnResetSave.addEventListener('click', () => {
@@ -1228,7 +1282,7 @@ export class UIController {
     const cmdWaveTargetFactor = isBossWave
       ? (0.35 * cmdMultiTarget + 0.65 * (bonuses.bossDmgMult || 1))
       : cmdMultiTarget;
-    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor * 0.72);
+    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor * 0.76);
     const rawTotalDps = scaledTurretDps + cmdDps;
     barricadeReachDps += cmdDps;
     const barricadeReachShare = rawTotalDps > 0 ? barricadeReachDps / rawTotalDps : 1;
@@ -1672,7 +1726,16 @@ export class UIController {
     }
   }
 
+  isFormationUnlocked() {
+    return Math.max(this.state.wave || 1, this.state.maxWave || 1) >= FORMATION_UNLOCK_WAVE;
+  }
+
   openModal(modalId) {
+    if (modalId === 'modal-formation' && !this.isFormationUnlocked()) {
+      sound.playError();
+      this.showToast(`🔒 Dizilim & Taktik Dalga ${FORMATION_UNLOCK_WAVE}'de açılır!`);
+      return;
+    }
     this.closeQuickWeaponCard(modalId !== 'modal-arsenal' || this.activeSlotIndex === null);
     this.closeModal(false);
     this.activeModalId = modalId;
@@ -1690,7 +1753,10 @@ export class UIController {
     if (modalId === 'modal-arsenal') this.renderArsenal();
     if (modalId === 'modal-workshop') this.renderWorkshop();
     if (modalId === 'modal-skins') this.renderCommanderUpgrades();
-    if (modalId === 'modal-dungeon') this.refreshDungeonModal();
+    if (modalId === 'modal-dungeon') {
+      this.bossHuntView = 'lobby';
+      this.refreshDungeonModal();
+    }
     if (modalId === 'modal-crate-level') this.renderCrateLevelModal();
     if (modalId === 'modal-crate-auto') this.renderCrateAutoModal();
     if (modalId === 'modal-combat-stats') this.renderCombatStatsModal();
@@ -1810,7 +1876,6 @@ export class UIController {
   refreshHud() {
     this._setText(this.elGold, 'gold', this.state.gold.toLocaleString('tr-TR'));
     this._setText(this.elBones, 'bones', String(this.state.bones || 0));
-    this._setText(this.elKeys, 'keys', String(this.state.keys));
     this._setText(this.elWave, 'wave', String(this.state.wave));
 
     const totalDps = this.getTotalEquippedDps();
@@ -1836,46 +1901,87 @@ export class UIController {
     }
 
     if (this.elHudRegionStrip) {
-      const previewReg = this.previewBiomeId ? CAMPAIGN_REGIONS_BY_ID[this.previewBiomeId] : null;
-      const regInfo = previewReg
-        ? {
-            region: previewReg,
-            regionIndex: Math.max(0, CAMPAIGN_REGIONS.findIndex((r) => r.id === previewReg.id)),
-            cycle: 1,
-            isNightmare: false,
-            isBossWave: false,
-            isRegionLord: true,
-            nextBossWave: previewReg.endWave,
-            nextBossLabel: 'Bölge Lordu',
+      const bh = this.engine?.bossHunt;
+      if (bh) {
+        const secsLeft = Math.max(0, Math.ceil(bh.timeLeft || 0));
+        const urgent = secsLeft <= 15;
+        this._setText(
+          this.elHudRegionName,
+          'regionName',
+          `🦴 BOSS AVI • ${bh.bossName.toLocaleUpperCase('tr-TR')} (AŞAMA ${bh.stage})`
+        );
+        if (this._hudCache.regionBossHunt !== true) {
+          this._hudCache.regionBossHunt = true;
+          this.elHudRegionStrip.classList.add('is-boss-hunt');
+        }
+        if (this._hudCache.regionAccent !== '#7fffe0') {
+          this._hudCache.regionAccent = '#7fffe0';
+          this.elHudRegionStrip.style.setProperty('--region-accent', '#7fffe0');
+        }
+        if (this.elHudRegionCycle) {
+          this._hudCache.regionNightmare = false;
+          this.elHudRegionCycle.classList.add('hidden');
+        }
+        if (this.elHudNextBoss) {
+          this._setText(this.elHudNextBoss, 'nextBossTxt', `⏱ ${secsLeft} sn`);
+          this.elHudNextBoss.classList.toggle('is-boss-now', true);
+          this.elHudNextBoss.classList.toggle('is-urgent', urgent);
+        }
+      } else {
+        if (this._hudCache.regionBossHunt) {
+          this._hudCache.regionBossHunt = false;
+          this.elHudRegionStrip.classList.remove('is-boss-hunt');
+          this.elHudNextBoss?.classList.remove('is-urgent');
+        }
+        const previewReg = this.previewBiomeId ? CAMPAIGN_REGIONS_BY_ID[this.previewBiomeId] : null;
+        const regInfo = previewReg
+          ? {
+              region: previewReg,
+              regionIndex: Math.max(0, CAMPAIGN_REGIONS.findIndex((r) => r.id === previewReg.id)),
+              cycle: 1,
+              isNightmare: false,
+              isBossWave: false,
+              isRegionLord: true,
+              nextBossWave: previewReg.endWave,
+              nextBossLabel: 'Bölge Lordu',
+            }
+          : getRegionProgressForWave(this.state.wave);
+        this._setText(
+          this.elHudRegionName,
+          'regionName',
+          `BÖLGE ${regInfo.regionIndex + 1} • ${regInfo.region.name.toLocaleUpperCase('tr-TR')}`
+        );
+        if (this._hudCache.regionAccent !== regInfo.region.accent) {
+          this._hudCache.regionAccent = regInfo.region.accent;
+          this.elHudRegionStrip.style.setProperty('--region-accent', regInfo.region.accent);
+        }
+        if (this.elHudRegionCycle) {
+          if (this._hudCache.regionNightmare !== regInfo.isNightmare) {
+            this._hudCache.regionNightmare = regInfo.isNightmare;
+            this.elHudRegionCycle.classList.toggle('hidden', !regInfo.isNightmare);
           }
-        : getRegionProgressForWave(this.state.wave);
-      this._setText(
-        this.elHudRegionName,
-        'regionName',
-        `BÖLGE ${regInfo.regionIndex + 1} • ${regInfo.region.name.toLocaleUpperCase('tr-TR')}`
-      );
-      if (this._hudCache.regionAccent !== regInfo.region.accent) {
-        this._hudCache.regionAccent = regInfo.region.accent;
-        this.elHudRegionStrip.style.setProperty('--region-accent', regInfo.region.accent);
-      }
-      if (this.elHudRegionCycle) {
-        if (this._hudCache.regionNightmare !== regInfo.isNightmare) {
-          this._hudCache.regionNightmare = regInfo.isNightmare;
-          this.elHudRegionCycle.classList.toggle('hidden', !regInfo.isNightmare);
+          if (regInfo.isNightmare) {
+            this._setText(this.elHudRegionCycle, 'regionCycle', `KÂBUS ${regInfo.cycle}`);
+          }
         }
-        if (regInfo.isNightmare) {
-          this._setText(this.elHudRegionCycle, 'regionCycle', `KÂBUS ${regInfo.cycle}`);
+        if (this.elHudNextBoss) {
+          const nextBossTxt = regInfo.isBossWave
+            ? `★ ${regInfo.isRegionLord ? 'BÖLGE LORDU' : 'ÖNCÜ BOSS'}`
+            : `${regInfo.nextBossLabel}: D.${regInfo.nextBossWave}`;
+          this._setText(this.elHudNextBoss, 'nextBossTxt', nextBossTxt);
+          if (this._hudCache.nextBossNow !== regInfo.isBossWave) {
+            this._hudCache.nextBossNow = regInfo.isBossWave;
+            this.elHudNextBoss.classList.toggle('is-boss-now', regInfo.isBossWave);
+          }
         }
       }
-      if (this.elHudNextBoss) {
-        const nextBossTxt = regInfo.isBossWave
-          ? `★ ${regInfo.isRegionLord ? 'BÖLGE LORDU' : 'ÖNCÜ BOSS'}`
-          : `${regInfo.nextBossLabel}: D.${regInfo.nextBossWave}`;
-        this._setText(this.elHudNextBoss, 'nextBossTxt', nextBossTxt);
-        if (this._hudCache.nextBossNow !== regInfo.isBossWave) {
-          this._hudCache.nextBossNow = regInfo.isBossWave;
-          this.elHudNextBoss.classList.toggle('is-boss-now', regInfo.isBossWave);
-        }
+    }
+    if (this.elBtnBossHuntExit) {
+      const showExit = Boolean(this.engine?.bossHunt);
+      if (this._hudCache.showBossExit !== showExit) {
+        this._hudCache.showBossExit = showExit;
+        this.elBtnBossHuntExit.classList.toggle('hidden', !showExit);
+        if (!showExit) this.disarmBossExitConfirm();
       }
     }
 
@@ -1939,12 +2045,24 @@ export class UIController {
     }
 
     if (this.elBadgeDungeon) {
-      if (!this._hudCache.badgeDungeonSoon) {
-        this._hudCache.badgeDungeonSoon = true;
-        this.elBadgeDungeon.classList.remove('hidden');
-        this.elBadgeDungeon.classList.add('is-soon');
+      if (syncBossHuntDailyReset(this.state)) {
+        saveState(this.state);
       }
-      this._setText(this.elBadgeDungeon, 'badgeDungeonTxt', 'YAKINDA');
+      const peakWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+      const minUnlock = BOSS_HUNT_BOSSES[0]?.unlockWave || 70;
+      const rem = Math.max(0, BOSS_HUNT_DAILY_ATTEMPTS - (this.state.bossHunt?.attemptsUsed || 0));
+      if (peakWave < minUnlock) {
+        this.elBadgeDungeon.classList.remove('hidden', 'is-ready-count');
+        this.elBadgeDungeon.classList.add('is-soon');
+        this._setText(this.elBadgeDungeon, 'badgeDungeonTxt', `D.${minUnlock}`);
+      } else if (rem > 0) {
+        this.elBadgeDungeon.classList.remove('hidden', 'is-soon');
+        this.elBadgeDungeon.classList.add('is-ready-count');
+        this._setText(this.elBadgeDungeon, 'badgeDungeonTxt', `${rem}/${BOSS_HUNT_DAILY_ATTEMPTS}`);
+      } else {
+        this.elBadgeDungeon.classList.add('hidden');
+        this.elBadgeDungeon.classList.remove('is-soon', 'is-ready-count');
+      }
     }
 
     if (this.elBadgeSkins) {
@@ -1992,8 +2110,9 @@ export class UIController {
     const wave = this.state.wave || 1;
     const maxWave = Math.max(wave, this.state.maxWave || wave);
     const isFarming = Boolean(this.state.isFarmingWave) && wave < maxWave;
-    const hidden = maxWave <= 1;
-    const disabled = Boolean(this.engine.isSummonedBoss);
+    const isBossHunt = Boolean(this.engine.isSummonedBoss);
+    const hidden = maxWave <= 1 || isBossHunt;
+    const disabled = isBossHunt;
     const key = `${hidden ? 1 : 0}|${isFarming ? 1 : 0}|${wave}|${maxWave}|${disabled ? 1 : 0}`;
     if (this._hudCache.farmKey === key) return;
     this._hudCache.farmKey = key;
@@ -2330,8 +2449,6 @@ export class UIController {
     const entries = [];
     if (reward.gold) entries.push({ txt: `+${reward.gold.toLocaleString('tr-TR')}`, src: getArcadeCoinDataUrl() });
     if (reward.bones) entries.push({ txt: `+${reward.bones}`, src: getArcadeBoneDataUrl() });
-    if (reward.keys) entries.push({ txt: `+${reward.keys}`, src: getArcadeKeyDataUrl() });
-    if (reward.bossCores) entries.push({ txt: `+${reward.bossCores}`, src: getArcadeCoreDataUrl() });
 
     entries.forEach((entry, idx) => {
       if (idx > 0) nodes.push(document.createTextNode(' '));
@@ -2560,8 +2677,6 @@ export class UIController {
       const r = m.reward || {};
       if (r.gold) this.state.gold += r.gold;
       if (r.bones) this.state.bones = (this.state.bones || 0) + r.bones;
-      if (r.keys) this.state.keys = (this.state.keys || 0) + r.keys;
-      if (r.bossCores) this.state.bossCores = (this.state.bossCores || 0) + r.bossCores;
 
       if (!this.state.mission) {
         this.state.mission = { index: 0, stats: {}, repeatBase: {} };
@@ -2635,10 +2750,19 @@ export class UIController {
       if (isBoss) {
         btnModeClass = 'is-boss-combat';
         sideModeClass = 'is-boss';
-        kicker = isSummonedBoss ? 'BOSS AVI' : waveKicker;
-        main = `${remaining} KALAN`;
-        sub = '';
-        ariaLabel = `${kicker} devam ediyor, ${remaining} düşman kaldı`;
+        if (isSummonedBoss && this.engine.bossHunt) {
+          const secs = Math.max(0, Math.ceil(this.engine.bossHunt.timeLeft || 0));
+          kicker = `BOSS AVI • A.${this.engine.bossHunt.stage}`;
+          main = `${secs} sn`;
+          sub = '';
+          progPct = Math.max(0, Math.min(100, ((this.engine.bossHunt.maxTime - secs) / Math.max(1, this.engine.bossHunt.maxTime)) * 100));
+          ariaLabel = `${kicker} devam ediyor, ${secs} saniye kaldı`;
+        } else {
+          kicker = isSummonedBoss ? 'BOSS AVI' : waveKicker;
+          main = `${remaining} KALAN`;
+          sub = '';
+          ariaLabel = `${kicker} devam ediyor, ${remaining} düşman kaldı`;
+        }
       } else {
         btnModeClass = 'is-combat';
         sideModeClass = 'is-combat';
@@ -2701,6 +2825,11 @@ export class UIController {
     }
     this._setWidth(this.elWaveBtnProgFill, 'waveBtnProgWidth', `${progPct.toFixed(1)}%`);
     this.refreshFarmButton();
+    const formUnlocked = this.isFormationUnlocked();
+    if (this._hudCache.formUnlocked !== formUnlocked) {
+      this._hudCache.formUnlocked = formUnlocked;
+      this.elBtnOpenFormation?.classList.toggle('hidden', !formUnlocked);
+    }
     this._setText(this.elBadgeFormationPreset, 'formPresetBadge', String((this.state.formations?.activeIndex || 0) + 1));
     if (this.activeModalId === 'modal-formation' && this._hudCache.formWaveLocked !== busy) {
       this._hudCache.formWaveLocked = busy;
@@ -3159,31 +3288,28 @@ export class UIController {
       const totalMs = Math.max(1000, this.state.crateUpgradeDuration || remainingMs);
       const pct = Math.max(0, Math.min(100, ((totalMs - remainingMs) / totalMs) * 100));
       const remSec = remainingMs / 1000;
-      const shortTime = formatDuration(remSec);
       const compactTime = formatCompactClock(remSec);
 
       this._setWidth(this.elCrateTimerFill, 'crateTimerW', `${pct.toFixed(1)}%`);
-      this._setText(this.elCrateLvStatus, 'crateLvStatus', shortTime);
+      this._setText(this.elCrateLvStatus, 'crateLvStatus', `Sv. ${this.state.crateLevel || 1}`);
 
       if (this.activeModalId === 'modal-crate-level') {
         this._setText(this.elModalCrateLiveClock, 'modalCrateLiveClock', compactTime);
         this._setWidth(this.elModalCrateProgFill, 'modalCrateProgW', `${pct.toFixed(1)}%`);
         this._setText(this.elModalCrateProgText, 'modalCrateProgTxt', `%${Math.round(pct)}`);
-        const cores = this.state.bossCores || 0;
-        const totalSec = Math.max(60, Math.round((this.state.crateUpgradeDuration || remainingMs) / 1000));
-        const shaveSec = getBossCoreCrateRushSec(totalSec);
-        if (cores >= 1) {
-          this.elBtnUpgradeCrate.disabled = false;
-          this.elBtnUpgradeCrate.classList.add('is-core-rush');
-          const txt = remSec <= shaveSec
-            ? '⚡ 1 🔷 İLE HEMEN BİTİR'
-            : `⚡ 1 🔷 İLE HIZLANDIR (-${formatDuration(shaveSec)})`;
-          this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', txt);
-        } else {
-          this.elBtnUpgradeCrate.disabled = true;
-          this.elBtnUpgradeCrate.classList.remove('is-core-rush');
-          this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', `GELİŞTİRİLİYOR • ${compactTime}`);
-        }
+        this.elBtnUpgradeCrate.disabled = true;
+        this.elBtnUpgradeCrate.classList.remove('is-core-rush');
+        this._setText(this.elBtnUpgradeCrate, 'btnUpgradeCrateTxt', `GELİŞTİRİLİYOR • ${compactTime}`);
+      }
+    }
+
+    if (this.activeModalId === 'modal-dungeon') {
+      const rolledOver = syncBossHuntDailyReset(this.state);
+      if (rolledOver) {
+        saveState(this.state);
+        this.refreshDungeonModal();
+      } else {
+        this._updateDungeonResetClock();
       }
     }
 
@@ -3256,12 +3382,9 @@ export class UIController {
       this.elCrateLvStatus.classList.toggle('ready', benchMode === 'max' || benchMode === 'ready');
     }
 
+    this._setText(this.elCrateLvStatus, 'crateLvStatus', `Sv. ${lv}`);
     if (isUpgrading) {
       this.tickCrateTimer();
-    } else if (isMaxLv || !step) {
-      this._setText(this.elCrateLvStatus, 'crateLvStatus', `Sv. ${lv}`);
-    } else {
-      this._setText(this.elCrateLvStatus, 'crateLvStatus', `Sv. ${lv}`);
     }
 
     const bones = this.state.bones || 0;
@@ -3557,7 +3680,7 @@ export class UIController {
       const barPct = Math.max(3, Math.min(100, Number(sharePct.toFixed(1))));
       const imgSrc = r.isCommander
         ? (isArcade
-          ? getArcadeCommanderPortraitUrl(r.bonuses?.helmetSetId, r.bonuses?.armorSetId)
+          ? getArcadeCommanderPortraitUrl(r.bonuses?.helmetSetId, r.bonuses?.armorSetId, r.bonuses?.rankInfo?.rank ?? this.state.commander?.rank ?? 0)
           : './assets/units/commander.png?v=67')
         : this.getWeaponUiSrc(r.def);
 
@@ -4236,10 +4359,9 @@ export class UIController {
       this.elModalCrateUpgProgress?.classList.remove('hidden');
       if (this.elModalCrateCostKicker) this.elModalCrateCostKicker.textContent = 'HIZLANDIRMA';
       if (this.elModalCrateCostBadge) {
-        const cores = this.state.bossCores || 0;
         const tip = document.createElement('span');
         tip.className = 'crate-speed-tip';
-        tip.textContent = `🔷 ${cores} Çekirdek • Dalga -%1 / Boss -%5`;
+        tip.textContent = `Dalga -%1 / Boss -%5 süre kırpar`;
         this.elModalCrateCostBadge.replaceChildren(tip);
       }
       this.tickCrateTimer();
@@ -4319,29 +4441,11 @@ export class UIController {
     }
   }
 
-  rushCrateWithBossCore() {
-    if ((this.state.crateUpgradeEndsAt || 0) <= Date.now()) return;
-    if ((this.state.bossCores || 0) < 1) {
-      this.showToast('🔷 Hızlandırmak için en az 1 Boss Çekirdeği gerekli!');
-      return;
-    }
-    const totalSec = Math.max(60, Math.round((this.state.crateUpgradeDuration || 0) / 1000));
-    const shaveSec = getBossCoreCrateRushSec(totalSec);
-    this.state.bossCores -= 1;
-    this.shaveCrateTimer(shaveSec * 1000);
-    saveState(this.state);
-    sound.playMerge();
-    this.showToast(`⚡ 1 Boss Çekirdeği harcandı! Süre -${formatDuration(shaveSec)} kısaldı!`);
-    this.tickCrateTimer();
-    this.refreshAll();
-  }
-
   upgradeCrateLevel() {
     const lv = this.state.crateLevel || 1;
     const step = getCrateUpgradeStep(lv);
     if (lv >= MAX_CRATE_LEVEL || !step) return;
     if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
-      this.rushCrateWithBossCore();
       return;
     }
     const unlockedWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
@@ -4725,10 +4829,14 @@ export class UIController {
 
     this.pendingRoll = null;
     this.state.pendingRoll = null;
+    if (unlockedSpecWeaponId) {
+      this.selectedWorkshopWeaponId = unlockedSpecWeaponId;
+      this.showToast(`★ ${r.weaponDef.name} Sv.${slot.level} uzmanlığı açıldı — Atölye'den seçebilirsin!`);
+    }
     saveState(this.state);
     this.refreshAll();
     if (unlockedSpecWeaponId) {
-      this.openWorkshopForWeapon(unlockedSpecWeaponId);
+      this.triggerWorkshopUnlockFlash();
     }
   }
 
@@ -4753,17 +4861,361 @@ export class UIController {
     }
   }
 
+  disarmBossExitConfirm() {
+    this._bossExitConfirmArmed = false;
+    if (this._bossExitConfirmTimer) {
+      clearTimeout(this._bossExitConfirmTimer);
+      this._bossExitConfirmTimer = null;
+    }
+    if (this.elBtnBossHuntExit) {
+      this.elBtnBossHuntExit.classList.remove('is-confirming');
+    }
+    if (this.elBtnBossHuntExitText) {
+      this.elBtnBossHuntExitText.textContent = 'Çık';
+    }
+  }
+
+  _makeBhSvg(kind, size = 14, color = '#7fffe0') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('bh-ico');
+    const paths = {
+      bone: ['0 0 28 28', `<g transform="translate(14 14) rotate(-32)"><path d="M-6.4 -3.1 C-7.4 -5.9 -11.9 -6.0 -12.3 -2.6 C-12.5 -1.1 -11.5 -0.2 -10.4 0 C-11.5 0.2 -12.5 1.1 -12.3 2.6 C-11.9 6.0 -7.4 5.9 -6.4 3.1 L6.4 3.1 C7.4 5.9 11.9 6.0 12.3 2.6 C12.5 1.1 11.5 0.2 10.4 0 C11.5 -0.2 12.5 -1.1 12.3 -2.6 C11.9 -6.0 7.4 -5.9 6.4 -3.1 Z" fill="#f5efde" stroke="#0b0e14" stroke-width="4.2" stroke-linejoin="round" paint-order="stroke fill"/><line x1="-5.2" y1="-1" x2="5.2" y2="-1" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/></g>`],
+      skull: ['0 0 28 28', `<path d="M14 3.5 C7.8 3.5 4.2 7.6 4.2 13 C4.2 16.4 6 18.8 7.8 20 L8.5 23.8 H19.5 L20.2 20 C22 18.8 23.8 16.4 23.8 13 C23.8 7.6 20.2 3.5 14 3.5 Z" fill="${color}" stroke="#0b0e14" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke fill"/><circle cx="10.4" cy="13.2" r="2.5" fill="#0b0e14"/><circle cx="17.6" cy="13.2" r="2.5" fill="#0b0e14"/><path d="M12.8 17.5 L14 15.6 L15.2 17.5 Z" fill="#0b0e14"/>`],
+      lock: ['0 0 24 24', `<path d="M7.5 10.5V7.5C7.5 5 9.5 3 12 3C14.5 3 16.5 5 16.5 7.5V10.5" stroke="#0b0e14" stroke-width="4.4" stroke-linecap="round"/><path d="M7.5 10.5V7.5C7.5 5 9.5 3 12 3C14.5 3 16.5 5 16.5 7.5V10.5" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="10" width="14" height="11" rx="2.5" fill="${color}" stroke="#0b0e14" stroke-width="2.4"/><circle cx="12" cy="15.2" r="1.7" fill="#0b0e14"/>`],
+      bolt: ['0 0 24 24', `<path d="M13.5 2L4.5 13.5H11.5L10.2 22L19.5 10.2H12.8L13.5 2Z" fill="${color}" stroke="#0b0e14" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke fill"/>`],
+      check: ['0 0 20 20', `<path d="M4.2 10.5L8.2 14.5L16 6.2" stroke="#0b0e14" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.2 10.5L8.2 14.5L16 6.2" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`],
+      arrowR: ['0 0 16 16', `<path d="M5.5 3L11 8L5.5 13" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`],
+      coin: ['0 0 24 24', `<circle cx="12" cy="12" r="9" fill="#f5be38" stroke="#0b0e14" stroke-width="2.6"/><circle cx="12" cy="12" r="6" stroke="#b45309" stroke-width="1.5" fill="#fde047"/>`],
+      shield: ['0 0 24 24', `<path d="M12 2.5L20 5.6V11.8C20 16.5 16.6 20 12 21.8C7.4 20 4 16.5 4 11.8V5.6L12 2.5Z" fill="#60a5fa" stroke="#0b0e14" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 5.4V18.5" stroke="#e0f2fe" stroke-width="1.5" opacity=".7"/>`],
+    };
+    const [vb, body] = paths[kind] || paths.bone;
+    svg.setAttribute('viewBox', vb);
+    svg.innerHTML = body;
+    return svg;
+  }
+
+  _renderBhTokens(el, remaining) {
+    if (!el) return;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < BOSS_HUNT_DAILY_ATTEMPTS; i++) {
+      const on = i < remaining;
+      const tok = document.createElement('span');
+      tok.className = `bh-token${on ? ' is-on' : ''}`;
+      tok.appendChild(this._makeBhSvg('skull', 14, on ? '#7fffe0' : '#475569'));
+      frag.appendChild(tok);
+    }
+    el.replaceChildren(frag);
+  }
+
+  _updateDungeonResetClock() {
+    if (!this.elDungeonResetTimer) return;
+    const ms = getMsUntilLocalMidnight();
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    this.elDungeonResetTimer.textContent = `00:00 • ${hh}:${mm}:${ss}`;
+  }
+
   refreshDungeonModal() {
-    const keys = this.state.keys || 0;
-    if (this.elDungeonKeyOwned) {
-      this.elDungeonKeyOwned.textContent = `×${keys}`;
+    if (syncBossHuntDailyReset(this.state)) {
+      saveState(this.state);
     }
-    if (this.elBtnSummonBoss) {
-      this.elBtnSummonBoss.disabled = true;
+    this._updateDungeonResetClock();
+    const attemptsUsed = this.state.bossHunt?.attemptsUsed || 0;
+    const remaining = Math.max(0, BOSS_HUNT_DAILY_ATTEMPTS - attemptsUsed);
+    this._renderBhTokens(this.elDungeonLobbyTokens, remaining);
+    this._renderBhTokens(this.elDungeonRoomTokens, remaining);
+
+    const view = this.bossHuntView === 'room' ? 'room' : 'lobby';
+    this.elBhViewLobby?.classList.toggle('hidden', view !== 'lobby');
+    this.elBhViewRoom?.classList.toggle('hidden', view !== 'room');
+
+    const peakWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+    const activeBoss = BOSS_HUNT_BOSSES_BY_ID[this.selectedBossHuntId] || BOSS_HUNT_BOSSES[0];
+    this.selectedBossHuntId = activeBoss.id;
+
+    // Ekran 1: Baskın Lobisi afiş kartları
+    if (this.elDungeonBossList) {
+      const frag = document.createDocumentFragment();
+      for (const b of BOSS_HUNT_BOSSES) {
+        const bState = this.state.bossHunt?.bosses?.[b.id] || { maxClearedStage: 0 };
+        const bCleared = Math.max(0, bState.maxClearedStage || 0);
+        const bUnlocked = peakWave >= b.unlockWave;
+        const pct = Math.max(0, Math.min(100, (bCleared / Math.max(1, b.maxStage)) * 100));
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `bh-banner-card${bUnlocked ? '' : ' is-locked'}`;
+
+        const bg = document.createElement('img');
+        bg.className = 'bh-banner-bg';
+        bg.src = `./assets/biomes/${b.biomeId}.webp?v=188`;
+        bg.alt = '';
+        bg.draggable = false;
+
+        const vig = document.createElement('span');
+        vig.className = 'bh-banner-vig';
+        vig.setAttribute('aria-hidden', 'true');
+
+        const port = document.createElement('img');
+        port.className = 'bh-banner-boss';
+        port.src = b.portrait;
+        port.alt = b.name;
+        port.draggable = false;
+
+        const content = document.createElement('div');
+        content.className = 'bh-banner-content';
+
+        const top = document.createElement('div');
+        const pill = document.createElement('span');
+        pill.className = `bh-banner-pill${bUnlocked ? '' : ' is-locked'}`;
+        if (bUnlocked) {
+          pill.append(
+            this._makeBhSvg('bone', 11),
+            document.createTextNode(`${b.baseBoneReward}–${b.baseBoneReward + (b.maxStage - 1) * b.boneRewardStep} KEMİK`)
+          );
+        } else {
+          pill.append(
+            this._makeBhSvg('lock', 10, '#f59e0b'),
+            document.createTextNode(`DALGA ${b.unlockWave}`)
+          );
+        }
+        const nm = document.createElement('strong');
+        nm.className = 'bh-banner-name';
+        nm.textContent = b.name;
+        const sub = document.createElement('span');
+        sub.className = 'bh-banner-sub';
+        sub.textContent = `${b.subtitle} • ${b.maxStage} Aşama`;
+        top.append(pill, nm, sub);
+
+        const bottom = document.createElement('div');
+        bottom.className = 'bh-banner-foot';
+        const track = document.createElement('div');
+        track.className = 'bh-banner-prog';
+        const fill = document.createElement('div');
+        fill.className = 'bh-banner-prog-fill';
+        fill.style.width = `${bUnlocked ? pct : 0}%`;
+        track.appendChild(fill);
+        const cta = document.createElement('span');
+        cta.className = 'bh-banner-cta';
+        cta.append(
+          document.createTextNode(bUnlocked ? 'GİR' : 'İNCELE'),
+          this._makeBhSvg('arrowR', 11, bUnlocked ? '#042f2e' : '#cbd5e1')
+        );
+        bottom.append(track, cta);
+
+        content.append(top, bottom);
+        card.append(bg, vig, port, content);
+        card.addEventListener('click', () => {
+          sound.playLatchClick();
+          this.selectedBossHuntId = b.id;
+          this.selectedBossHuntStage = null;
+          this.bossHuntView = 'room';
+          this.refreshDungeonModal();
+        });
+        frag.appendChild(card);
+      }
+
+      // Gelecek çoklu-boss slotları
+      const teasers = [
+        { cls: 'is-gold', title: 'Altın Hazinesi', sub: 'Toplu altın kaynağı bossu', icon: 'coin', lockCol: '#f5be38' },
+        { cls: 'is-gear', title: 'Zırhlık Muhafızı', sub: 'Komutan ekipmanı bossu', icon: 'shield', lockCol: '#60a5fa' },
+      ];
+      for (const t of teasers) {
+        const tc = document.createElement('div');
+        tc.className = `bh-teaser-card ${t.cls}`;
+        const tLeft = document.createElement('div');
+        tLeft.className = 'bh-teaser-meta';
+        const badge = document.createElement('span');
+        badge.className = 'bh-teaser-badge';
+        badge.append(this._makeBhSvg('lock', 10, t.lockCol), document.createTextNode('YAKINDA'));
+        const tName = document.createElement('strong');
+        tName.textContent = t.title;
+        const tSub = document.createElement('span');
+        tSub.className = 'bh-teaser-sub';
+        tSub.textContent = t.sub;
+        tLeft.append(badge, tName, tSub);
+        const tIcon = document.createElement('div');
+        tIcon.className = 'bh-teaser-icon';
+        tIcon.appendChild(this._makeBhSvg(t.icon, 26));
+        tc.append(tLeft, tIcon);
+        frag.appendChild(tc);
+      }
+      this.elDungeonBossList.replaceChildren(frag);
     }
+
+    // Ekran 2: Seçili Boss Odası
+    const bossState = this.state.bossHunt?.bosses?.[activeBoss.id] || { maxClearedStage: 0 };
+    const maxCleared = Math.max(0, bossState.maxClearedStage || 0);
+    const isUnlocked = peakWave >= activeBoss.unlockWave;
+    const maxAllowedStage = Math.min(activeBoss.maxStage, maxCleared + 1);
+    if (!this.selectedBossHuntStage || this.selectedBossHuntStage < 1 || this.selectedBossHuntStage > maxAllowedStage) {
+      this.selectedBossHuntStage = maxAllowedStage;
+    }
+    const selStage = this.selectedBossHuntStage;
+    const cfg = getBossHuntStageConfig(activeBoss.id, selStage);
+
+    if (this.elDungeonRoomBiome) {
+      const targetSrc = `./assets/biomes/${activeBoss.biomeId}.webp?v=188`;
+      if (this.elDungeonRoomBiome.getAttribute('src') !== targetSrc) {
+        this.elDungeonRoomBiome.setAttribute('src', targetSrc);
+      }
+    }
+    if (this.elDungeonBossImg) {
+      this.elDungeonBossImg.src = activeBoss.portrait;
+      this.elDungeonBossImg.alt = activeBoss.name;
+      this.elDungeonBossImg.classList.toggle('is-locked', !isUnlocked);
+    }
+    if (this.elDungeonBossName) this.elDungeonBossName.textContent = `${activeBoss.name} • Aşama ${selStage}`;
+    if (this.elDungeonRoomTimerTxt) this.elDungeonRoomTimerTxt.textContent = `${cfg.durationSec} sn`;
+    if (this.elDungeonRoomMech) this.elDungeonRoomMech.textContent = 'Kırılabilir Diken Sütunu';
+
+    if (this.elDungeonLockBanner) {
+      this.elDungeonLockBanner.classList.toggle('hidden', isUnlocked);
+      if (!isUnlocked) {
+        this.elDungeonLockBanner.replaceChildren(
+          this._makeBhSvg('lock', 12, '#271500'),
+          document.createTextNode(` Dalga ${activeBoss.unlockWave}'de açılır (Şu an: D.${peakWave})`)
+        );
+      }
+    }
+
+    if (this.elDungeonStageGrid) {
+      const sFrag = document.createDocumentFragment();
+      let selectedEl = null;
+      for (let st = 1; st <= activeBoss.maxStage; st++) {
+        const scfg = getBossHuntStageConfig(activeBoss.id, st);
+        const cleared = st <= maxCleared;
+        const stageOpen = isUnlocked && st <= maxAllowedStage;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `bh-medallion${cleared ? ' is-cleared' : ''}${st === selStage ? ' is-selected' : ''}${stageOpen ? '' : ' is-locked'}`;
+        btn.disabled = !stageOpen;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(st === selStage));
+        const sNum = document.createElement('span');
+        sNum.className = 'bh-med-num';
+        if (cleared) sNum.appendChild(this._makeBhSvg('check', 10, st === selStage ? '#1d1200' : '#86efac'));
+        else if (!stageOpen) sNum.appendChild(this._makeBhSvg('lock', 9, '#64748b'));
+        sNum.appendChild(document.createTextNode(String(st)));
+        const sRew = document.createElement('span');
+        sRew.className = 'bh-med-rew';
+        sRew.textContent = String(scfg.rewardBones);
+        btn.append(sNum, sRew);
+        btn.addEventListener('click', () => {
+          sound.playLatchClick();
+          this.selectedBossHuntStage = st;
+          this.refreshDungeonModal();
+        });
+        if (st === selStage) selectedEl = btn;
+        sFrag.appendChild(btn);
+      }
+      this.elDungeonStageGrid.replaceChildren(sFrag);
+      if (selectedEl && view === 'room') {
+        selectedEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+
+    const myDps = this.getTotalEquippedDps();
+    const readiness = getPowerReadinessState(myDps, cfg.recommendedDps);
+    if (this.elDungeonMyDps) this.elDungeonMyDps.textContent = formatCompactGold(myDps);
+    if (this.elDungeonRecDps) this.elDungeonRecDps.textContent = formatCompactGold(cfg.recommendedDps);
+    if (this.elDungeonPowerBadge) {
+      this.elDungeonPowerBadge.className = `bh-power-badge is-${readiness.tier}`;
+      this.elDungeonPowerBadge.textContent = `${readiness.label} %${readiness.pct}`;
+    }
+    if (this.elDungeonGaugeNeedle) {
+      this.elDungeonGaugeNeedle.style.left = `${computeReadinessGaugePos(readiness.ratio)}%`;
+    }
+
+    const canFight = isUnlocked && remaining > 0 && !(this.engine.waveActive && this.engine.bossHunt);
+    if (this.elBtnSummonBoss) this.elBtnSummonBoss.disabled = !canFight;
     if (this.elBtnSummonBossText) {
-      this.elBtnSummonBossText.textContent = 'YAKINDA AÇILACAK';
+      if (!isUnlocked) {
+        this.elBtnSummonBossText.textContent = `DALGA ${activeBoss.unlockWave} GEREKLİ`;
+      } else if (remaining <= 0) {
+        this.elBtnSummonBossText.textContent = 'HAK BİTTİ';
+      } else {
+        this.elBtnSummonBossText.replaceChildren(
+          document.createTextNode(`SAVAŞA GİR (+${cfg.rewardBones}) `),
+          this._makeBhSvg('bone', 14)
+        );
+      }
     }
+
+    const canSweep = isUnlocked && remaining > 0 && selStage <= maxCleared && readiness.ratio >= BOSS_HUNT_SWEEP_POWER_RATIO;
+    if (this.elBtnSweepBoss) this.elBtnSweepBoss.disabled = !canSweep;
+    if (this.elBtnSweepBossText) {
+      if (!isUnlocked) {
+        this.elBtnSweepBossText.textContent = 'KİLİTLİ';
+      } else if (selStage > maxCleared) {
+        this.elBtnSweepBossText.textContent = 'ÖNCE GEÇ';
+      } else if (readiness.ratio < BOSS_HUNT_SWEEP_POWER_RATIO) {
+        this.elBtnSweepBossText.textContent = '%125+ GÜÇ';
+      } else if (remaining <= 0) {
+        this.elBtnSweepBossText.textContent = 'HAK YOK';
+      } else {
+        this.elBtnSweepBossText.replaceChildren(
+          this._makeBhSvg('bolt', 13, '#e0f2fe'),
+          document.createTextNode(' HIZLI GEÇ')
+        );
+      }
+    }
+  }
+
+  startSelectedBossHunt() {
+    const bossId = this.selectedBossHuntId || 'bone_lord';
+    const stage = this.selectedBossHuntStage || 1;
+    const res = this.engine.startBossHuntFight(bossId, stage);
+    if (!res?.ok) {
+      sound.playError();
+      if (res?.reason === 'locked_wave') this.showToast('🔒 Bu boss henüz açılmadı!');
+      else if (res?.reason === 'no_attempts') this.showToast('⏳ Bugünkü 2 hakkın doldu. 00:00\'da yenilenir!');
+      else if (res?.reason === 'already_active') this.showToast('⚠️ Zaten bir Boss Avı sürüyor!');
+      return;
+    }
+    this.closeModal();
+    this.refreshAll();
+  }
+
+  sweepSelectedBossHunt() {
+    syncBossHuntDailyReset(this.state);
+    const bossId = this.selectedBossHuntId || 'bone_lord';
+    const stage = this.selectedBossHuntStage || 1;
+    const cfg = getBossHuntStageConfig(bossId, stage);
+    const peakWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+    const bossState = this.state.bossHunt?.bosses?.[cfg.boss.id] || { maxClearedStage: 0 };
+    const remaining = Math.max(0, BOSS_HUNT_DAILY_ATTEMPTS - (this.state.bossHunt?.attemptsUsed || 0));
+    const myDps = this.getTotalEquippedDps();
+    const readiness = getPowerReadinessState(myDps, cfg.recommendedDps);
+
+    if (peakWave < cfg.boss.unlockWave || stage > (bossState.maxClearedStage || 0) || remaining <= 0 || readiness.ratio < BOSS_HUNT_SWEEP_POWER_RATIO) {
+      sound.playError();
+      return;
+    }
+
+    this.state.bossHunt.attemptsUsed += 1;
+    this.state.bones = (this.state.bones || 0) + cfg.rewardBones;
+    if (!this.state.mission) this.state.mission = { index: 0, stats: {}, repeatBase: {} };
+    if (!this.state.mission.stats) this.state.mission.stats = {};
+    this.state.mission.stats.bossHuntsWon = (this.state.mission.stats.bossHuntsWon || 0) + 1;
+
+    let shaveSuffix = '';
+    if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
+      const durSec = Math.max(1, (this.state.crateUpgradeDuration || 30000) / 1000);
+      const shaveSec = getCrateWaveShaveSec(durSec, { isBoss: true });
+      this.state.crateUpgradeEndsAt = Math.max(Date.now(), this.state.crateUpgradeEndsAt - shaveSec * 1000);
+      shaveSuffix = ` • Cephane -${formatDuration(shaveSec)}`;
+    }
+    saveState(this.state);
+    sound.playBone();
+    this.showToast(`⚡ Hızlı Geç! ${cfg.boss.name} (Aşama ${cfg.stage}): +${cfg.rewardBones} 🦴${shaveSuffix}`);
+    this.refreshAll();
   }
 
   renderArsenal() {
@@ -5089,7 +5541,11 @@ export class UIController {
     const rar = RARITIES[def.rarity];
     this.engine.sendCommanderToSlot(slot.index, rar.color);
     sound.playMerge();
-    if (slot.level % 5 === 0) {
+    const specTierUnlocked = WEAPON_SPEC_TIERS.includes(slot.level);
+    if (specTierUnlocked) {
+      this.selectedWorkshopWeaponId = def.id;
+      this.showToast(`⚡ TERFİ! ${def.name} Sv.${slot.level} — Atölye uzmanlığı açıldı!`);
+    } else if (slot.level % 5 === 0) {
       this.showToast(`⚡ TERFİ! ${def.name} Sv.${slot.level} (×${getWeaponMilestoneMultiplier(slot.level).toFixed(2)} Güç!)`);
     } else {
       this.showToast(`⬆️ ${def.name} Sv.${slot.level} oldu!`);
@@ -5097,10 +5553,25 @@ export class UIController {
 
     saveState(this.state);
     this.refreshAll();
-    if (WEAPON_SPEC_TIERS.includes(slot.level)) {
-      this.closeQuickWeaponCard(true);
-      this.openWorkshopForWeapon(def.id);
+    if (specTierUnlocked) {
+      this.triggerWorkshopUnlockFlash();
     }
+  }
+
+  triggerWorkshopUnlockFlash() {
+    const el = this.elNavWorkshop;
+    if (!el) return;
+    if (this._workshopFlashTimer) {
+      clearTimeout(this._workshopFlashTimer);
+      this._workshopFlashTimer = null;
+    }
+    el.classList.remove('is-spec-flash');
+    void el.offsetWidth;
+    el.classList.add('is-spec-flash');
+    this._workshopFlashTimer = setTimeout(() => {
+      el.classList.remove('is-spec-flash');
+      this._workshopFlashTimer = null;
+    }, 1050);
   }
 
   openWorkshopForWeapon(weaponId) {
@@ -5410,10 +5881,7 @@ export class UIController {
       hero.colPill.textContent = `★ ${totalActiveSpecs}/${totalUnlockedSpecSlots} Aktif`;
     }
 
-    // 3. Boss Cores badge & 3-Tier Mini Skill Tree (Sv. 10 / Sv. 20 / Sv. 25)
-    const cores = this.state.bossCores || 0;
-    this._setText(this.elWorkshopCoreVal, 'wsCoreVal', cores.toLocaleString('tr-TR'));
-
+    // 3. 3-Tier Mini Skill Tree (Sv. 10 / Sv. 20 / Sv. 25)
     const tree = WEAPON_SPECIALIZATIONS[selDef.id];
     const chosen = this.state.weaponSpecs?.[selDef.id] || {};
     const frag = document.createDocumentFragment();
@@ -6009,7 +6477,7 @@ export class UIController {
     pedestal.className = `cmd-hero-pedestal theme-${bonuses.visualSetId}`;
     const portraitImg = document.createElement('img');
     portraitImg.className = 'cmd-hero-portrait';
-    portraitImg.src = getArcadeCommanderPortraitUrl(bonuses.helmetSetId, bonuses.armorSetId);
+    portraitImg.src = getArcadeCommanderPortraitUrl(bonuses.helmetSetId, bonuses.armorSetId, bonuses.rankInfo?.rank ?? this.state.commander?.rank ?? 0);
     portraitImg.alt = `Komutan (${rankInfo.title})`;
     pedestal.appendChild(portraitImg);
 

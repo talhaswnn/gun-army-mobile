@@ -13,11 +13,11 @@ import {
   PET_DEFS,
   PETS_BY_ID,
   WEAPONS_BY_ID,
-} from './data.js?v=169';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=169';
+} from './data.js?v=188';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=188';
 import { getArcadeWeaponSprite } from './arcadeWeapons.js?v=133';
-import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, computeArcadeEnemyPose } from './arcadeEnemies.js?v=139';
-import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=141';
+import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, computeArcadeEnemyPose } from './arcadeEnemies.js?v=188';
+import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=184';
 import {
   BASE_WEAPON_SPRITES,
   BENCH_CORNER_OVERLAP,
@@ -27,7 +27,7 @@ import {
   LegacyCanvasRenderer,
   TERRAIN_SHAKE_BLEED,
   WEAPON_DRAW_WIDTH,
-} from './rendererLegacy.js?v=175';
+} from './rendererLegacy.js?v=188';
 import {
   bakeCommanderBodyTexture,
   bakeCommanderRifleTexture,
@@ -36,7 +36,7 @@ import {
   createFxTextureAtlas,
   makeCanvasTexture,
   parseCssColor,
-} from './rendererTextures.js?v=169';
+} from './rendererTextures.js?v=188';
 
 const INK_HEX = 0x0e1116;
 const DARK_INK_HEX = 0x0d0f14;
@@ -164,7 +164,7 @@ export class GameRenderer {
     this.arcadeRigSprites = {};
     for (const id of ARCADE_RIG_IDS) {
       const img = new Image();
-      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=134`;
+      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=188`;
       this.arcadeRigSprites[id] = img;
     }
 
@@ -197,12 +197,12 @@ export class GameRenderer {
     }
 
     this.biomeSprites = {};
-    for (const id of ['desert', 'crystal', 'radioactive', 'magma', 'cosmic']) {
+    for (const id of ['desert', 'crystal', 'radioactive', 'magma', 'cosmic', 'bone']) {
       const img = new Image();
       img.onload = () => {
         this.terrainCacheDirty = true;
       };
-      img.src = `./assets/biomes/${id}.webp?v=142`;
+      img.src = `./assets/biomes/${id}.webp?v=188`;
       this.biomeSprites[id] = img;
     }
 
@@ -592,7 +592,7 @@ export class GameRenderer {
       this._appliedDesktopImg = next;
       document.documentElement.style.setProperty(
         '--desktop-biome-img',
-        `url('./assets/biomes/${next}.webp?v=142')`
+        `url('./assets/biomes/${next}.webp?v=188')`
       );
     }
     if (this.biomeId === next) return;
@@ -724,7 +724,8 @@ export class GameRenderer {
   }
 
   _getCommanderBody(bonuses) {
-    const key = `${bonuses.helmetSetId || 'std'}|${bonuses.armorSetId || 'std'}`;
+    const rankNum = Math.max(0, Math.min(11, Math.floor(bonuses.rankInfo?.rank || 0)));
+    const key = `${bonuses.helmetSetId || 'std'}|${bonuses.armorSetId || 'std'}|r${rankNum}`;
     let entry = this._cmdBodyCache.get(key);
     if (entry) return entry;
     const helmPal = COMMANDER_GEAR_SETS[bonuses.helmetSetId]?.palette || DEFAULT_HELM_PAL;
@@ -881,7 +882,7 @@ export class GameRenderer {
     if (!this._ready || !this.app) return;
     if (!this.viewW || !this.viewH) this.resize();
 
-    const activeBiome = this.previewBiomeId || getRegionProgressForWave(engine.state?.wave || 1).region.id;
+    const activeBiome = engine.bossHunt?.biomeId || this.previewBiomeId || getRegionProgressForWave(engine.state?.wave || 1).region.id;
     this.setBiome(activeBiome);
     this.ensureTerrainCache();
 
@@ -949,6 +950,7 @@ export class GameRenderer {
     this._renderSlots(engine, lowFx);
 
     // L6 (mixed with L3 shadows, L4 auras, L5 dynamic lights, L7 HUD)
+    this._renderBoneSpikeTelegraphs(engine, time);
     this._renderDrops(engine, time, lowFx);
     this._renderEnemies(engine, time, lowFx);
     this._renderWeapons(engine, time, lowFx);
@@ -1231,6 +1233,23 @@ export class GameRenderer {
     }
   }
 
+  _renderBoneSpikeTelegraphs(engine, time) {
+    const tgs = engine.boneSpikeTelegraphs;
+    if (!Array.isArray(tgs) || tgs.length === 0) return;
+    const gr = this.groundRingGfx;
+    for (let i = 0; i < tgs.length; i++) {
+      const tg = tgs[i];
+      const frac = 1 - Math.max(0, Math.min(1, tg.timer / Math.max(0.01, tg.maxTimer || 1)));
+      const rx = tg.radius * (0.95 + Math.sin(time * 24) * 0.08);
+      gr.ellipse(tg.x, tg.y + 4, rx, rx * 0.46);
+      gr.fill({ color: 0x7fffe0, alpha: 0.14 + frac * 0.24 });
+      gr.stroke({ width: 2.2, color: 0xf43f5e, alpha: 0.6 + frac * 0.4 });
+      const innerR = rx * (0.2 + frac * 0.72);
+      gr.ellipse(tg.x, tg.y + 4, innerR, innerR * 0.46);
+      gr.stroke({ width: 1.6, color: 0xe4dac4, alpha: 0.8 });
+    }
+  }
+
   _renderEnemies(engine, time, lowFx) {
     const sorted = this._sortedEnemies;
     sorted.length = 0;
@@ -1243,6 +1262,47 @@ export class GameRenderer {
     for (let i = 0; i < sorted.length; i++) {
       const e = sorted[i];
       const v = this._getEnemyView(i);
+      if (e.isBonePillar) {
+        const eruptScale = Math.max(0.15, 1 - (e.eruptAnim || 0));
+        const footY = e.y + 6;
+        this._addShadow(e.x, footY + 2, 18, 7.5, 0.46);
+        v.container.visible = true;
+        v.container.position.set(0, 0);
+        v.cape.visible = false;
+        v.legBack.visible = false;
+        v.legFront.visible = false;
+        v.armL.visible = false;
+        v.armR.visible = false;
+        v.reactor.visible = false;
+        v.sheen.visible = false;
+        v.torsoFlash.visible = false;
+        v.fallbackCircle.visible = false;
+        v.torso.visible = true;
+        if (v.torso.texture !== this.fx.bonePillar) v.torso.texture = this.fx.bonePillar;
+        v.torso.anchor.set(0.5, 0.88);
+        v.torso.position.set(e.x, footY);
+        v.torso.rotation = 0;
+        v.torso.width = 48;
+        v.torso.height = 56 * eruptScale;
+        v.torso.tint = 0xffffff;
+        v.torso.alpha = 1;
+        if (e.hitFlash > 0.14) {
+          v.torsoFlash.visible = true;
+          v.torsoFlash.texture = this.fx.bonePillar;
+          v.torsoFlash.anchor.set(0.5, 0.88);
+          v.torsoFlash.position.set(e.x, footY);
+          v.torsoFlash.width = 48;
+          v.torsoFlash.height = 56 * eruptScale;
+          v.torsoFlash.alpha = Math.min(0.65, e.hitFlash);
+        }
+        const barW = 30;
+        const pct = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+        hg.rect(e.x - barW / 2 - 1, footY - 46, barW + 2, 5.5);
+        hg.fill({ color: 0x0d0f14 });
+        hg.rect(e.x - barW / 2, footY - 45, barW * pct, 3.5);
+        hg.fill({ color: 0x7fffe0 });
+        continue;
+      }
       const depthT = Math.max(0, Math.min(1, e.y / BASE_Y));
       const depthScale = 0.9 + depthT * 0.22;
       const isT2 = (e.bossTier || 1) >= 2;
@@ -1325,8 +1385,9 @@ export class GameRenderer {
           const auraHex = arch === 'bio' ? 0x76e043
             : arch === 'magma' ? 0xfb7e3c
               : arch === 'cosmic' ? 0xc084fc
-                : isT2 ? 0x22d3ee : 0xef4444;
-          const auraDir = arch === 'bio' ? 1.15 : arch === 'magma' ? -1.1 : arch === 'cosmic' ? 1.55 : isT2 ? 1.4 : -1.0;
+                : arch === 'bone' ? 0x7fffe0
+                  : isT2 ? 0x22d3ee : 0xef4444;
+          const auraDir = arch === 'bio' ? 1.15 : arch === 'magma' ? -1.1 : arch === 'cosmic' ? 1.55 : arch === 'bone' ? -1.25 : isT2 ? 1.4 : -1.0;
 
           const ag = this.groundGlowPool.next(this.fx.softGlow);
           ag.position.set(e.x, footY);
@@ -1459,7 +1520,9 @@ export class GameRenderer {
               ? { hex: 0xffa532, oy: 0.04 }
               : e.typeId === 'boss_cosmic'
                 ? { hex: 0xd884fc, oy: 0.02 }
-                : { hex: 0x8cf8ff, oy: 0.04 };
+                : e.typeId === 'boss_bone'
+                  ? { hex: 0x7fffe0, oy: 0.05 }
+                  : { hex: 0x8cf8ff, oy: 0.04 };
           const pulse = 0.5 + 0.5 * Math.sin(time * 4.8);
           v.reactor.visible = true;
           v.reactor.position.set(isEntering ? (pose.bodyCx - e.x) : pose.bodyCx, pose.bodyCy + rMeta.oy * drawH);
@@ -1860,8 +1923,12 @@ export class GameRenderer {
 
     const moving = Math.hypot(p.vx || 0, p.vy || 0) > 4;
     const isHappy = p.celebrateTimer > 0 || p.heartTimer > 0;
+    const turnT = p.turnTimer > 0 ? Math.sin((p.turnTimer / (p.turnDuration || 0.14)) * Math.PI) : 0;
+    const turnHop = turnT * 3.2;
+    const turnSquashX = 1 - turnT * 0.22;
+    const turnStretchY = 1 + turnT * 0.08;
     const walkBounce = moving ? Math.abs(Math.sin(p.walkPhase)) * 5.2 : 0;
-    const hopY = walkBounce + (p.joyHop || 0);
+    const hopY = walkBounce + (p.joyHop || 0) + turnHop;
     const breath = isHappy
       ? Math.sin(p.bobPhase * 2.3) * 0.08
       : moving
@@ -1883,8 +1950,8 @@ export class GameRenderer {
     this.petContainer.zIndex = p.y + 8;
 
     if (this.petSprite.texture !== tex) this.petSprite.texture = tex;
-    this.petSprite.width = drawW * (1 - breath * 0.55) * (p.dir === 'side' && p.flipX ? -1 : 1);
-    this.petSprite.height = drawH * (1 + breath);
+    this.petSprite.width = drawW * (1 - breath * 0.55) * turnSquashX * (p.dir === 'side' && p.flipX ? -1 : 1);
+    this.petSprite.height = drawH * (1 + breath) * turnStretchY;
   }
 
   _renderDrones(engine, time, lowFx) {

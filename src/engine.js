@@ -1,13 +1,13 @@
 import {
   BESTIARY_BY_ID,
+  BOSS_HUNT_DAILY_ATTEMPTS,
   CAMPAIGN_REGIONS,
   computeCommanderBonuses,
   ENEMY_TYPES,
   FIRST_CLEAR_LORD_REWARD,
+  FORMATION_UNLOCK_WAVE,
   formatDuration,
-  getBossHuntCoreDropCount,
-  getBossTierConfig,
-  getCampaignBossCoreDropCount,
+  getBossHuntStageConfig,
   getCommanderBarricadeShotDamage,
   getCrateWaveShaveSec,
   getRegionProgressForWave,
@@ -31,9 +31,10 @@ import {
   SLOT_RIGHT_X,
   SLOT_SPACING_Y,
   SLOT_START_Y,
+  syncBossHuntDailyReset,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=169';
+} from './data.js?v=188';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -95,8 +96,9 @@ export class GameEngine {
     this.waveActive = false;
     this.isBossWave = false;
     this.isSummonedBoss = false;
-    this.summonedBossTier = 1;
-    this.summonedBossKeyCost = 1;
+    this.bossHunt = null;
+    this.boneSpikeTelegraphs = [];
+    this._bossHuntLastSec = -1;
     this.waveBonesDropped = 0;
     this.waveTotalEnemies = 0;
     this.waveDefeatedEnemies = 0;
@@ -173,6 +175,14 @@ export class GameEngine {
       heartTimer: 0,
       joyHop: 0,
       fxTimer: 0,
+      turnTimer: 0,
+      turnDuration: 0.14,
+      prevDirKey: 'back:0',
+      compTargetX: WORLD_W / 2 + 36,
+      compTargetY: BASE_Y + 48,
+      compPatrolTimer: 4.0,
+      compLookTimer: 2.2,
+      compAlertTimer: 0,
     };
     this.petFx = [];
 
@@ -210,26 +220,239 @@ export class GameEngine {
     this.burstParticles(pos.x, pos.y, weaponColor, 12);
   }
 
-  summonBossFight(tier = 1) {
-    if (this.waveActive && this.isSummonedBoss) return false;
-    if (this.waveActive) {
-      // Interrupt the ongoing regular wave cleanly (preserve ground drops & current wave number)
-      this.enemies = [];
-      this.projectiles = [];
-      this.lightningArcs = [];
-      this.craters = [];
-      this.spawnQueue = [];
-      this.waveActive = false;
-      this.waveDefeatedEnemies = 0;
-      this.isBossWave = false;
-      this.isSummonedBoss = false;
-      this.summonedBossTier = 1;
-      this.bossBanner = null;
-      this.bossVignette = 0;
-      this.callbacks.onBossUpdate(null);
+  startBossHuntFight(bossId = 'bone_lord', stage = 1) {
+    if (this.waveActive && this.bossHunt) return { ok: false, reason: 'already_active' };
+    syncBossHuntDailyReset(this.state);
+    const cfg = getBossHuntStageConfig(bossId, stage);
+    const peakWave = Math.max(this.state.wave || 1, this.state.maxWave || 1);
+    if (peakWave < cfg.boss.unlockWave) return { ok: false, reason: 'locked_wave' };
+    const bossState = this.state.bossHunt?.bosses?.[cfg.boss.id] || { maxClearedStage: 0 };
+    const maxAllowedStage = Math.min(cfg.boss.maxStage, (bossState.maxClearedStage || 0) + 1);
+    if (cfg.stage > maxAllowedStage) return { ok: false, reason: 'locked_stage' };
+    if ((this.state.bossHunt.attemptsUsed || 0) >= BOSS_HUNT_DAILY_ATTEMPTS) {
+      return { ok: false, reason: 'no_attempts' };
     }
-    this.summonedBossKeyCost = getBossTierConfig(tier).keyCost;
-    return this.startWave(true, tier);
+
+    // Consume daily attempt immediately on entry to prevent refresh/abort abuse
+    this.state.bossHunt.attemptsUsed += 1;
+    this.callbacks.onSaveRequest();
+
+    this.collectAllGroundDropsInstant();
+    this.resetActiveWaveEntities();
+
+    this.bossHunt = {
+      bossId: cfg.boss.id,
+      stage: cfg.stage,
+      biomeId: cfg.boss.biomeId,
+      bossName: cfg.boss.name,
+      rewardBones: cfg.rewardBones,
+      timeLeft: cfg.durationSec,
+      maxTime: cfg.durationSec,
+      recommendedDps: cfg.recommendedDps,
+    };
+    this._bossHuntLastSec = Math.ceil(cfg.durationSec);
+    this.waveActive = true;
+    this.isBossWave = true;
+    this.isSummonedBoss = true;
+    this.boneSpikeTelegraphs = [];
+    this.waveTotalEnemies = 1;
+    this.waveDefeatedEnemies = 0;
+    this.waveBonesDropped = 0;
+    this.autoWaveTimer = 0;
+    this.restartDelay = 0;
+    this.syncBarricadeStats(true);
+
+    this.spawnEnemy(cfg.boss.enemyTypeId, 1, {
+      bossName: `${cfg.boss.name} • Aşama ${cfg.stage}`,
+      bossRole: 'lord',
+      regionAccent: cfg.boss.accent,
+    });
+    const spawned = this.enemies[this.enemies.length - 1];
+    if (spawned) {
+      spawned.x = (ROAD_LEFT + ROAD_RIGHT) / 2;
+      spawned.hp = cfg.bossHp;
+      spawned.displayHp = cfg.bossHp;
+      spawned.maxHp = cfg.bossHp;
+      spawned.damage = cfg.bossDamage;
+      spawned.reward = 0;
+      spawned.boneSpikeCooldown = 8.5;
+    }
+
+    sound.playBossWarn();
+    if (this.pet) {
+      this.pet.compAlertTimer = 1.4;
+      this.pet.joyHop = Math.max(this.pet.joyHop || 0, 5.5);
+    }
+    this.callbacks.onWaveStateChanged();
+    this.callbacks.onHudDirty();
+    return { ok: true, config: cfg };
+  }
+
+  failBossHunt(reason = 'breach') {
+    if (!this.bossHunt) return false;
+    const bossName = this.bossHunt.bossName || 'Boss';
+    this.collectAllGroundDropsInstant();
+    this.resetActiveWaveEntities();
+    if (reason === 'timeout') {
+      this.callbacks.onToast(`⏱️ Süre doldu! ${bossName} kaçtı (1 günlük hak kullanıldı).`);
+    } else if (reason === 'abort') {
+      this.callbacks.onToast(`🏳️ Boss Avı terk edildi (1 günlük hak kullanıldı).`);
+    } else {
+      this.callbacks.onToast(`💥 Barikat yıkıldı! ${bossName} avı başarısız (1 günlük hak kullanıldı).`);
+    }
+    if (this.state.autoWave) {
+      this.restartDelay = 0.85;
+    }
+    this.callbacks.onWaveStateChanged();
+    this.callbacks.onHudDirty();
+    this.callbacks.onSaveRequest();
+    return true;
+  }
+
+  abortBossHunt() {
+    return this.failBossHunt('abort');
+  }
+
+  queueBoneSpikes(boss, offsets = [-46, 46], yOffset = 46) {
+    if (!boss || !this.bossHunt) return;
+    const baseY = Math.min(BASE_Y - 58, Math.max(110, boss.y + yOffset));
+    const pillarHp = Math.max(120, Math.round(boss.maxHp * 0.055));
+    const livePillars = this.enemies.reduce((acc, en) => acc + (en.isBonePillar ? 1 : 0), 0);
+    let room = Math.max(0, 4 - (livePillars + this.boneSpikeTelegraphs.length));
+    for (const dx of offsets) {
+      if (room <= 0) break;
+      const tx = Math.max(ROAD_LEFT + 28, Math.min(ROAD_RIGHT - 28, boss.x + dx));
+      const ty = Math.min(BASE_Y - 56, Math.max(106, baseY + (Math.random() - 0.5) * 14));
+      this.boneSpikeTelegraphs.push({
+        x: tx,
+        y: ty,
+        radius: 22,
+        timer: 1.0,
+        maxTimer: 1.0,
+        pillarHp,
+      });
+      room -= 1;
+    }
+    sound.playBossStep(4);
+  }
+
+  spawnBonePillar(x, y, hp) {
+    const maxHp = Math.max(100, Math.round(hp || 100));
+    this.enemies.push({
+      id: Math.random(),
+      typeId: 'bone_pillar',
+      rigId: 'bone_pillar',
+      visualScale: 1.0,
+      biomeSignature: 'bone',
+      name: 'Kemik Dikeni',
+      bossRole: null,
+      bossArchetype: null,
+      bossScaleMult: 1.0,
+      isPreview: false,
+      isClone: false,
+      isObstacle: true,
+      isBonePillar: true,
+      eruptAnim: 1.0,
+      x,
+      y,
+      radius: 16,
+      speed: 0,
+      hp: maxHp,
+      displayHp: maxHp,
+      maxHp,
+      reward: 0,
+      damage: 0,
+      color: '#e4dac4',
+      shirtColor: '#2c3038',
+      helmet: false,
+      isBoss: false,
+      bossTier: 0,
+      bossPhase: 0,
+      shield: 0,
+      maxShield: 0,
+      shieldType: null,
+      hitShield: 0,
+      maxHitShield: 0,
+      armorPct: 10,
+      fireImmune: false,
+      hasteTimer: 0,
+      lavaArmorActive: false,
+      armorBuffTimer: 0,
+      vulnerableTimer: 0,
+      vulnMult: 1.0,
+      regenTimer: 0,
+      regenPctPerSec: 0,
+      regenTickAccum: 0,
+      blinkTimer: 0,
+      blinkTelegraphTimer: 0,
+      blinkTargetX: 0,
+      blinkTargetY: 0,
+      blinkCooldown: 0,
+      blinkUsesLeft: 0,
+      enraged: false,
+      hitFlash: 0,
+      hitSquash: 0.65,
+      hitKnockY: 0,
+      hitRecoil: 0,
+      wobble: 0,
+      walkPhase: 0,
+      walkBlend: 0,
+      lastStepIndex: 0,
+      lastStepSign: 1,
+      moteTimer: 0,
+      isEntering: false,
+      dropZ: 0,
+      dropVel: 0,
+      landingStun: 0,
+      attackCooldown: 99,
+      attackInterval: 99,
+      attackLunge: 0,
+      atBarricade: false,
+      barricadeHits: 0,
+      kbCooldown: 99,
+      kbImmuneTimer: 99,
+      kbStacks: 0,
+      kbDecayTimer: 0,
+      slowTimer: 0,
+      slowPct: 0,
+      goldTagged: false,
+      goldBonusPct: 0,
+      shiftTelegraphTimer: 0,
+      shiftTargetX: 0,
+      shiftTargetY: 0,
+    });
+  }
+
+  updateBoneSpikeTelegraphs(dt) {
+    if (!Array.isArray(this.boneSpikeTelegraphs) || this.boneSpikeTelegraphs.length === 0) return;
+    for (let i = this.boneSpikeTelegraphs.length - 1; i >= 0; i--) {
+      const tg = this.boneSpikeTelegraphs[i];
+      tg.timer -= dt;
+      if (tg.timer <= 0) {
+        this.boneSpikeTelegraphs.splice(i, 1);
+        this.burstParticles(tg.x, tg.y, '#e4dac4', 10);
+        this.burstParticles(tg.x, tg.y, '#7fffe0', 5);
+        this.shockwaves.push({
+          x: tg.x,
+          y: tg.y + 4,
+          radius: 34,
+          color: '#7fffe0',
+          perspective: true,
+          life: 0.28,
+          maxLife: 0.28,
+        });
+        this.screenShake = Math.max(this.screenShake, 3.2);
+        this.spawnBonePillar(tg.x, tg.y, tg.pillarHp);
+        if (tg.y >= BASE_Y - 82 && this.bossHunt) {
+          const spikeDmg = Math.max(4, Math.round(this.barricadeMaxHp * 0.05 * (1 - (this.barricadeArmorPct || 0) / 100)));
+          const rem = this.damageBarricade(spikeDmg, null);
+          if (rem <= 0) {
+            this.failBossHunt('breach');
+            return;
+          }
+        }
+      }
+    }
   }
 
   syncBarricadeStats(fullHeal = false) {
@@ -260,6 +483,10 @@ export class GameEngine {
     const isBoss = Boolean(attacker?.isBoss);
     sound.playBarricadeHit(isBoss);
     this.screenShake = Math.max(this.screenShake, isBoss ? 7.5 : 2.8);
+    if (this.pet) {
+      this.pet.compAlertTimer = 1.4;
+      this.pet.joyHop = Math.max(this.pet.joyHop || 0, 5.5);
+    }
 
     const hitX = attacker ? attacker.x : WORLD_W / 2;
     const hitY = BASE_Y - 6;
@@ -320,42 +547,43 @@ export class GameEngine {
     const bossScale = getWaveBossScale(w);
 
     if (forceBoss) {
-      const cfg = getBossTierConfig(bossTier);
-      this.summonedBossTier = cfg.tier;
-      this.spawnQueue.push({ type: cfg.enemyTypeId, delay: 0.2, scale: bossScale });
-      const escort = 4 + Math.min(8, Math.floor(w / 2)) + cfg.escortBonus;
-      for (let i = 0; i < escort; i++) {
-        const escortType = cfg.tier >= 2
-          ? (i % 3 !== 2 ? 'armored' : 'runner')
-          : (i % 2 === 0 ? 'armored' : 'runner');
-        this.spawnQueue.push({
-          type: escortType,
-          delay: i === 0 ? 0.78 : 0.62,
-          scale: normalScale,
-        });
-      }
+      this.spawnQueue.push({ type: 'boss', delay: 0.2, scale: bossScale });
     } else {
-      this.summonedBossTier = 1;
       const { regInfo, signatureType, signatureShare, stageDifficultyMult } = getStageWaveProfile(w);
       const count = 6 + Math.min(34, Math.floor(w * 2.3));
       const mix = regInfo.region.enemyMix;
       const stageNormalScale = normalScale * stageDifficultyMult;
-      for (let i = 0; i < count; i++) {
-        let type = 'walker';
-        if (signatureType && Math.random() < signatureShare) {
-          type = signatureType;
-        } else {
-          const r = Math.random();
-          if (mix) {
-            if (r < mix.runner) type = 'runner';
-            else if (r < mix.runner + mix.armored) type = 'armored';
-          } else {
-            if (w >= 3 && r < 0.25) type = 'runner';
-            else if (w >= 4 && r > 0.76) type = 'armored';
-          }
-        }
-        const baseDelay = Math.max(0.28, 1.0 - w * 0.035);
-        this.spawnQueue.push({ type, delay: baseDelay * (0.7 + Math.random() * 0.6), scale: stageNormalScale });
+      const baseDelay = Math.max(0.28, 1.0 - w * 0.035);
+      const sigCount = signatureType ? Math.round(count * signatureShare) : 0;
+      const remCount = Math.max(0, count - sigCount);
+      const pRunner = mix ? (mix.runner || 0) : (w >= 3 ? 0.25 : 0);
+      const pArmored = mix ? (mix.armored || 0) : (w >= 4 ? 0.24 : 0);
+      const runnerCount = Math.round(remCount * pRunner);
+      const armoredCount = Math.min(Math.max(0, remCount - runnerCount), Math.round(remCount * pArmored));
+      const walkerCount = Math.max(0, remCount - runnerCount - armoredCount);
+
+      const waveBag = [];
+      for (let i = 0; i < walkerCount; i++) waveBag.push('walker');
+      for (let i = 0; i < runnerCount; i++) waveBag.push('runner');
+      for (let i = 0; i < armoredCount; i++) waveBag.push('armored');
+      for (let i = 0; i < sigCount; i++) waveBag.push(signatureType);
+
+      // Deterministic wave-seeded PRNG (Mulberry32) eliminates wild RNG swings across retries
+      let seed = ((Math.max(1, w) * 2654435761) >>> 0);
+      const rng = () => {
+        seed = (seed + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      for (let i = waveBag.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = waveBag[i];
+        waveBag[i] = waveBag[j];
+        waveBag[j] = tmp;
+      }
+      for (let i = 0; i < waveBag.length; i++) {
+        this.spawnQueue.push({ type: waveBag[i], delay: baseDelay * (0.88 + rng() * 0.24), scale: stageNormalScale });
       }
       if (this.isBossWave) {
         const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.12 : 1;
@@ -377,14 +605,23 @@ export class GameEngine {
     this.waveTotalEnemies = this.spawnQueue.length;
     this.waveDefeatedEnemies = 0;
     this.spawnTimer = 0.2;
-    if (this.isBossWave) sound.playBossWarn();
+    if (this.isBossWave) {
+      sound.playBossWarn();
+      if (this.pet) {
+        this.pet.compAlertTimer = 1.4;
+        this.pet.joyHop = Math.max(this.pet.joyHop || 0, 5.5);
+      }
+    }
     this.callbacks.onWaveStateChanged();
     this.callbacks.onHudDirty();
     return true;
   }
 
   triggerBarricadeBreach(enemy) {
-    const wasSummoned = this.isSummonedBoss;
+    if (this.bossHunt) {
+      this.failBossHunt('breach');
+      return;
+    }
     this.screenShake = 13;
     sound.playExplosion();
     this.shockwaves.push({ x: enemy.x, y: BASE_Y, radius: 65, color: '#ff5666', life: 0.35, maxLife: 0.35 });
@@ -396,6 +633,7 @@ export class GameEngine {
     this.lightningArcs = [];
     this.craters = [];
     this.splats = [];
+    this.boneSpikeTelegraphs = [];
     this.killStreak = 0;
     this.killStreakTimer = 0;
     this.comboBanner = null;
@@ -404,17 +642,12 @@ export class GameEngine {
     this.waveActive = false;
     this.isBossWave = false;
     this.isSummonedBoss = false;
-    this.summonedBossTier = 1;
-    this.summonedBossKeyCost = 1;
     this.bossBanner = null;
     this.bossVignette = 0;
-    this.summonedBossTier = 1;
     this.waveDefeatedEnemies = 0;
     this.callbacks.onBossUpdate(null);
 
-    if (wasSummoned) {
-      this.callbacks.onToast('💥 Barikat yıkıldı! Anahtarın korundu — tekrar deneyebilirsin.');
-    } else if (this.state.autoWave) {
+    if (this.state.autoWave) {
       this.callbacks.onToast(`💥 Barikat yıkıldı! Dalga ${this.state.wave} baştan başlıyor...`);
       this.restartDelay = 0.85;
     } else {
@@ -434,8 +667,6 @@ export class GameEngine {
         this.state.gold += d.value || 0;
       } else if (d.kind === 'bone') {
         this.state.bones = (this.state.bones || 0) + (d.value || 0);
-      } else if (d.kind === 'core') {
-        this.state.bossCores = (this.state.bossCores || 0) + (d.value || 1);
       }
     }
     this.drops = [];
@@ -447,6 +678,9 @@ export class GameEngine {
     this.lightningArcs = [];
     this.craters = [];
     this.splats = [];
+    this.boneSpikeTelegraphs = [];
+    this.bossHunt = null;
+    this._bossHuntLastSec = -1;
     this.killStreak = 0;
     this.killStreakTimer = 0;
     this.comboBanner = null;
@@ -455,8 +689,6 @@ export class GameEngine {
     this.waveActive = false;
     this.isBossWave = false;
     this.isSummonedBoss = false;
-    this.summonedBossTier = 1;
-    this.summonedBossKeyCost = 1;
     this.bossBanner = null;
     this.bossVignette = 0;
     this.waveDefeatedEnemies = 0;
@@ -595,6 +827,20 @@ export class GameEngine {
     }
 
     if (this.waveActive) {
+      if (this.bossHunt) {
+        this.bossHunt.timeLeft = Math.max(0, this.bossHunt.timeLeft - dt);
+        const secNow = Math.ceil(this.bossHunt.timeLeft);
+        if (secNow !== this._bossHuntLastSec) {
+          this._bossHuntLastSec = secNow;
+          this.callbacks.onHudDirty();
+        }
+        if (this.bossHunt.timeLeft <= 0) {
+          this.failBossHunt('timeout');
+          return;
+        }
+        this.updateBoneSpikeTelegraphs(dt);
+        if (!this.waveActive) return;
+      }
       if (this.waveDamageStats) {
         this.waveDamageStats.elapsed = (this.waveDamageStats.elapsed || 0) + dt;
       }
@@ -888,13 +1134,6 @@ export class GameEngine {
           sound.playBone();
           this.spawnFloatingText(d.x, d.y - 10, `+${d.value}🦴`, '#f8fafc');
           this.burstParticles(d.x, d.y, '#e2e8f0', 6);
-        } else if (d.kind === 'core') {
-          const val = d.value || 1;
-          this.state.bossCores = (this.state.bossCores || 0) + val;
-          sound.playChest();
-          this.spawnFloatingText(d.x, d.y - 12, `+${val} 🔷`, '#38e8ff');
-          this.burstParticles(d.x, d.y, '#38e8ff', 10);
-          this.burstParticles(d.x, d.y, '#c084fc', 6);
         }
         this.drops.splice(i, 1);
         this.callbacks.onHudDirty();
@@ -1128,6 +1367,10 @@ export class GameEngine {
       e.displayHp += (e.hp - e.displayHp) * Math.min(1, dt * 8.5);
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 8);
       if (e.hitSquash > 0) e.hitSquash = Math.max(0, e.hitSquash - dt * 6.5);
+      if (e.isBonePillar) {
+        e.eruptAnim = Math.max(0, (e.eruptAnim || 0) - dt * 4.5);
+        continue;
+      }
       if (e.hitKnockY < 0) e.hitKnockY *= Math.max(0, 1 - dt * 14);
       if (e.hitRecoil) {
         e.hitRecoil *= Math.max(0, 1 - dt * 16);
@@ -1305,10 +1548,12 @@ export class GameEngine {
         if (e.attackCooldown <= 0) {
           e.attackCooldown = (e.attackInterval || 1.0) * (e.enraged ? 0.78 : 1.0) * (e.slowTimer > 0 ? 1 + (e.slowPct || 0) * 0.45 : 1.0);
           e.attackLunge = 1.0;
+          e.barricadeHits = (e.barricadeHits || 0) + 1;
+          const siegeRamp = 1 + Math.min(1.20, Math.max(0, e.barricadeHits - 2) * 0.12);
           const regInfo = getRegionProgressForWave(this.state.wave);
           const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.15 : 1;
           const roleMult = e.isBoss && e.bossRole === 'vanguard' ? 0.82 : 1.0;
-          const rawDmg = (e.damage || 10) * roleMult * cycleMult;
+          const rawDmg = (e.damage || 10) * roleMult * cycleMult * siegeRamp;
           const mitigated = Math.max(1, Math.round(rawDmg * (1 - (this.barricadeArmorPct || 0) / 100)));
           const remainingHp = this.damageBarricade(mitigated, e);
           if (remainingHp <= 0) {
@@ -1358,6 +1603,14 @@ export class GameEngine {
               : ROAD_LEFT + 48 + (Math.random() - 0.5) * 14;
             e.blinkTargetX = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, targetX));
             e.blinkTargetY = Math.min(BASE_Y - 125, e.y + 22);
+          }
+        }
+
+        if (e.typeId === 'boss_bone' && !e.isEntering && this.bossHunt) {
+          e.boneSpikeCooldown = (e.boneSpikeCooldown ?? 8.5) - dt;
+          if (e.boneSpikeCooldown <= 0) {
+            e.boneSpikeCooldown = e.bossPhase >= 3 ? 9.0 : 11.5;
+            this.queueBoneSpikes(e, [-48, 48], 46);
           }
         }
 
@@ -2134,7 +2387,8 @@ export class GameEngine {
 
     if (e.hp <= 0) {
       this.onEnemyKilled(e);
-      this.enemies.splice(index, 1);
+      const liveIdx = this.enemies.indexOf(e);
+      if (liveIdx >= 0) this.enemies.splice(liveIdx, 1);
       return false;
     }
 
@@ -2194,7 +2448,15 @@ export class GameEngine {
         maxLife: 0.42,
       });
 
-      if (arch === 'bio') {
+      if (arch === 'bone') {
+        this.queueBoneSpikes(e, [-54, 0, 54], 50);
+        this.comboBanner = {
+          text: '🦴 FAZ 2 • KEMİK DİKENLERİ!',
+          color: '#7fffe0',
+          life: 1.7,
+          maxLife: 1.7,
+        };
+      } else if (arch === 'bio') {
         e.regenTimer = isVanguard ? 4.5 : 6.0;
         e.regenPctPerSec = isVanguard ? 0.018 : 0.028;
         e.regenTickAccum = 0;
@@ -2286,7 +2548,11 @@ export class GameEngine {
       });
       this.burstParticles(e.x, e.y, p3Color, 18);
 
-      if (arch === 'bio') {
+      if (arch === 'bone') {
+        e.armorBuffTimer = 3.0;
+        this.queueBoneSpikes(e, [-54, 0, 54], 56);
+        this.comboBanner = { text: '💀 FAZ 3 • KEMİK FIRTINASI!', color: '#5eead4', life: 1.75, maxLife: 1.75 };
+      } else if (arch === 'bio') {
         e.regenTimer = 5.0;
         e.regenPctPerSec = 0.025;
         e.regenTickAccum = 0;
@@ -2316,6 +2582,12 @@ export class GameEngine {
   }
 
   onEnemyKilled(e) {
+    if (e.isBonePillar) {
+      this.burstParticles(e.x, e.y, '#e4dac4', 10);
+      this.burstParticles(e.x, e.y, '#7fffe0', 4);
+      sound.playKill(true, false);
+      return;
+    }
     this.waveDefeatedEnemies += 1;
     if (!e.isPreview && BESTIARY_BY_ID[e.typeId]) {
       if (!this.state.bestiary) {
@@ -2457,8 +2729,8 @@ export class GameEngine {
       this.burstParticles(dropOriginX, dropOriginY, '#fde047', 6);
     }
     const totalReward = Math.max(1, Math.round(e.reward * goldMult));
-    const coinPieces = e.isBoss ? 6 : 1;
-    const perCoin = Math.max(1, Math.round(totalReward / coinPieces));
+    const coinPieces = (this.bossHunt && e.isBoss) ? 0 : (e.isBoss ? 6 : 1);
+    const perCoin = Math.max(1, Math.round(totalReward / Math.max(1, coinPieces)));
     for (let k = 0; k < coinPieces; k++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 28 + Math.random() * 52;
@@ -2476,7 +2748,9 @@ export class GameEngine {
 
     // Drop Bones (1 Bone = 1 Crate, balanced & capped at 10 per wave)
     let boneDrops = 0;
-    if (e.isBoss) {
+    if (this.bossHunt && e.isBoss) {
+      boneDrops = 0;
+    } else if (e.isBoss) {
       boneDrops = 3;
     } else if (this.waveBonesDropped < 10) {
       if (e.typeId === 'armored') {
@@ -2519,54 +2793,32 @@ export class GameEngine {
       });
       const isMilestoneBoss = !this.isSummonedBoss && this.state.wave % 10 === 0;
 
-      if (this.isSummonedBoss) {
-        // Key-summoned Boss Avı Boss: spend key ONLY on victory and drop Boss Cores!
-        const keyCost = this.summonedBossKeyCost || 1;
-        this.state.keys = Math.max(0, (this.state.keys || 0) - keyCost);
+      if (this.isSummonedBoss && this.bossHunt) {
+        // Bone Hunt / Modular Boss Avı victory
+        this.boneSpikeTelegraphs = [];
+        for (let pi = this.enemies.length - 1; pi >= 0; pi--) {
+          const other = this.enemies[pi];
+          if (other.isBonePillar) {
+            this.burstParticles(other.x, other.y, '#e4dac4', 9);
+            this.enemies.splice(pi, 1);
+          }
+        }
+        syncBossHuntDailyReset(this.state);
+        const bh = this.bossHunt;
+        const rewardBones = Math.max(0, Math.round(bh.rewardBones || 0));
+        this.state.bones = (this.state.bones || 0) + rewardBones;
+        const bEntry = this.state.bossHunt.bosses[bh.bossId] || { maxClearedStage: 0 };
+        bEntry.maxClearedStage = Math.max(bEntry.maxClearedStage || 0, bh.stage);
+        this.state.bossHunt.bosses[bh.bossId] = bEntry;
         if (!this.state.mission) this.state.mission = { index: 0, stats: {}, repeatBase: {} };
         if (!this.state.mission.stats) this.state.mission.stats = {};
         this.state.mission.stats.bossHuntsWon = (this.state.mission.stats.bossHuntsWon || 0) + 1;
-
-        const activeTier = e.bossTier || this.summonedBossTier || 1;
-        const coreCount = getBossHuntCoreDropCount(this.state.wave, activeTier);
-        for (let c = 0; c < coreCount; c++) {
-          const ang = (Math.PI * 2 * c) / coreCount + Math.random() * 0.4;
-          const spd = 45 + Math.random() * 40;
-          this.drops.push({
-            kind: 'core',
-            x: dropOriginX,
-            y: dropOriginY,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            bounce: 1,
-            value: 1,
-            age: 0,
-          });
-        }
-        // Rare prestigious Commander Gear drop roll (scalable for future harder bosses/modes!)
-        const droppedGear = rollCommanderGearDrop(activeTier);
-        let gearToastSuffix = '';
-        if (droppedGear) {
-          if (!this.state.commander) {
-            this.state.commander = { rank: 0, equipped: { helmet: null, armor: null, weapon: null, accessory: null }, owned: {} };
-          }
-          if (!this.state.commander.owned) this.state.commander.owned = {};
-          const existing = this.state.commander.owned[droppedGear.id];
-          if (existing) {
-            existing.copies = (existing.copies || 0) + 1;
-            gearToastSuffix = ` • 🎖️ +1 Kopya: ${droppedGear.name}!`;
-          } else {
-            this.state.commander.owned[droppedGear.id] = { level: 1, copies: 0 };
-            gearToastSuffix = ` • 🎖️ YENİ EKİPMAN: ${droppedGear.name}!`;
-          }
-          this.spawnFloatingText(e.x, e.y - 28, `🎖️ ${droppedGear.name}!`, '#fde047');
-        }
-
+        sound.playBone();
+        this.spawnFloatingText(e.x, e.y - 26, `+${rewardBones} 🦴`, '#7fffe0', { isBig: true });
         this.callbacks.onHudDirty();
         this.callbacks.onSaveRequest();
-        this.callbacks.onToast(`💀 Kademe ${activeTier} Boss Avı kazanıldı! ${coreCount} 🔷 Boss Çekirdeği sahaya düştü!${gearToastSuffix}`);
       } else if (isMilestoneBoss) {
-        // 10th-wave Campaign Boss / Bölge Lordu: Key + Guaranteed Boss Cores + Commander Gear drop + First-Clear Bölge Lordu pack!
+        // 10th-wave Campaign Boss / Bölge Lordu: Bones + Commander Gear drop + First-Clear Bölge Lordu bonus!
         const w = this.state.wave || 1;
         const peakWave = Math.max(w, this.state.maxWave || w);
         const isRepeatedOldBoss = Boolean(this.state.isFarmingWave) || w < peakWave;
@@ -2577,27 +2829,10 @@ export class GameEngine {
         } else {
           const regInfo = getRegionProgressForWave(w);
           const isLord = (e.bossRole === 'lord') || regInfo.isRegionLord;
-          this.state.keys = (this.state.keys || 0) + 1;
 
           if (!this.state.mission) this.state.mission = { index: 0, stats: {}, repeatBase: {} };
           if (!this.state.mission.stats) this.state.mission.stats = {};
           this.state.mission.stats.bossHuntsWon = (this.state.mission.stats.bossHuntsWon || 0) + 1;
-
-          const coreCount = getCampaignBossCoreDropCount(w, isLord);
-          for (let c = 0; c < coreCount; c++) {
-            const ang = (Math.PI * 2 * c) / coreCount + Math.random() * 0.4;
-            const spd = 45 + Math.random() * 40;
-            this.drops.push({
-              kind: 'core',
-              x: dropOriginX,
-              y: dropOriginY,
-              vx: Math.cos(ang) * spd,
-              vy: Math.sin(ang) * spd,
-              bounce: 1,
-              value: 1,
-              age: 0,
-            });
-          }
 
           // Commander Gear drop: Canyon (Tier 1) early, Crystal (Tier 2) on W30+ Region Lords & Tier 2 waves
           const gearTier = (isLord && w >= 30) ? 2 : ((e.bossTier || 1) >= 2 && Math.random() < 0.55 ? 2 : 1);
@@ -2627,17 +2862,16 @@ export class GameEngine {
             }
             if (!this.state.claimedRegionLords.includes(regInfo.region.id)) {
               this.state.claimedRegionLords.push(regInfo.region.id);
-              this.state.bossCores = (this.state.bossCores || 0) + FIRST_CLEAR_LORD_REWARD.bossCores;
               this.state.bones = (this.state.bones || 0) + FIRST_CLEAR_LORD_REWARD.bones;
-              firstClearSuffix = ` • 🏆 İlk Temizleme: +${FIRST_CLEAR_LORD_REWARD.bossCores} 🔷 +${FIRST_CLEAR_LORD_REWARD.bones} 🦴!`;
+              firstClearSuffix = ` • 🏆 İlk Temizleme: +${FIRST_CLEAR_LORD_REWARD.bones} 🦴!`;
+              this.spawnFloatingText(e.x, e.y - 24, `+${FIRST_CLEAR_LORD_REWARD.bones} 🦴!`, '#f8fafc');
             }
           }
 
           const roleLabel = isLord ? 'Bölge Lordu' : 'Öncü Boss';
-          this.spawnFloatingText(e.x, e.y - 24, `+1 🔑 +${coreCount} 🔷!`, '#38e8ff');
           this.callbacks.onHudDirty();
           this.callbacks.onSaveRequest();
-          this.callbacks.onToast(`💀 ${roleLabel} (${e.name}) yenildi! +1 🔑 +${coreCount} 🔷${firstClearSuffix}${gearToastSuffix}`);
+          this.callbacks.onToast(`💀 ${roleLabel} (${e.name}) yenildi!${firstClearSuffix}${gearToastSuffix}`);
         }
       }
     }
@@ -2650,8 +2884,11 @@ export class GameEngine {
       this.callbacks.onBossUpdate(null);
 
       if (this.isSummonedBoss) {
+        const bh = this.bossHunt;
         this.isSummonedBoss = false;
-        this.summonedBossTier = 1;
+        this.bossHunt = null;
+        this.boneSpikeTelegraphs = [];
+        this._bossHuntLastSec = -1;
         this.triggerPetCelebration(3.0);
         let bossShaveSuffix = '';
         if ((this.state.crateUpgradeEndsAt || 0) > Date.now()) {
@@ -2660,7 +2897,11 @@ export class GameEngine {
           this.state.crateUpgradeEndsAt = Math.max(Date.now(), this.state.crateUpgradeEndsAt - shaveSec * 1000);
           bossShaveSuffix = ` • Cephane -${formatDuration(shaveSec)}`;
         }
-        this.callbacks.onToast(`🏆 Boss Avı tamamlandı!${bossShaveSuffix}`);
+        if (bh) {
+          this.callbacks.onToast(`🏆 ${bh.bossName} (Aşama ${bh.stage}) yenildi! +${bh.rewardBones} 🦴${bossShaveSuffix}`);
+        } else {
+          this.callbacks.onToast(`🏆 Boss Avı tamamlandı!${bossShaveSuffix}`);
+        }
       } else {
         const clearedWave = this.state.wave;
         const peakWave = Math.max(clearedWave, this.state.maxWave || clearedWave);
@@ -2692,6 +2933,9 @@ export class GameEngine {
           this.state.isFarmingWave = false;
           const prevReg = getRegionProgressForWave(clearedWave);
           const nextReg = getRegionProgressForWave(this.state.wave);
+          if (peakWave < FORMATION_UNLOCK_WAVE && this.state.wave >= FORMATION_UNLOCK_WAVE) {
+            this.callbacks.onToast('🔓 Dizilim & Taktik açıldı! Artık silahlarının yerini değiştirebilirsin.');
+          }
           if (nextReg.region.id !== prevReg.region.id || nextReg.cycle !== prevReg.cycle) {
             const cycleTag = nextReg.isNightmare ? ` (KÂBUS TUR ${nextReg.cycle})` : '';
             this.callbacks.onToast(`🗺️ YENİ BÖLGE: ${nextReg.region.name.toLocaleUpperCase('tr-TR')}${cycleTag}!${crateSpeedSuffix}`);
@@ -2889,6 +3133,16 @@ export class GameEngine {
 
     const p = this.pet;
     p.bobPhase += dt * 4.5;
+    p.turnTimer = Math.max(0, (p.turnTimer || 0) - dt);
+    p.compAlertTimer = Math.max(0, (p.compAlertTimer || 0) - dt);
+
+    const syncPetTurn = () => {
+      const dirKey = `${p.dir}:${p.flipX ? 1 : 0}`;
+      if (p.prevDirKey && p.prevDirKey !== dirKey) {
+        p.turnTimer = p.turnDuration || 0.14;
+      }
+      p.prevDirKey = dirKey;
+    };
 
     const homeX = this.commander.x + 36;
     const homeY = this.commander.y + 6;
@@ -2912,6 +3166,7 @@ export class GameEngine {
           p.celebrateTimer > 0 && Math.random() < 0.55 ? 'spark' : 'heart'
         );
       }
+      syncPetTurn();
       return;
     }
 
@@ -2919,17 +3174,33 @@ export class GameEngine {
     const mode = petsState.moveMode === 'roam' ? 'roam' : 'companion';
 
     if (mode === 'companion') {
-      const dx = homeX - p.x;
-      const dy = homeY - p.y;
+      const cMinX = Math.max(ROAD_LEFT + 14, this.commander.x - 56);
+      const cMaxX = Math.min(ROAD_RIGHT - 14, this.commander.x + 56);
+      const cMinY = BASE_Y + 28;
+      const cMaxY = BASE_Y + 52;
+      if (!Number.isFinite(p.compTargetX)) p.compTargetX = homeX;
+      if (!Number.isFinite(p.compTargetY)) p.compTargetY = homeY;
+
+      if (p.compAlertTimer > 0) {
+        p.vx = 0;
+        p.vy = 0;
+        p.dir = 'back';
+        p.flipX = false;
+        syncPetTurn();
+        return;
+      }
+
+      const dx = p.compTargetX - p.x;
+      const dy = p.compTargetY - p.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 3.5) {
-        const speed = 78;
+        const speed = 66;
         const step = Math.min(dist, speed * dt);
         p.vx = (dx / dist) * speed;
         p.vy = (dy / dist) * speed;
-        p.x += (dx / dist) * step;
-        p.y += (dy / dist) * step;
-        p.walkPhase += dt * 11.5;
+        p.x = Math.max(cMinX, Math.min(cMaxX, p.x + (dx / dist) * step));
+        p.y = Math.max(cMinY, Math.min(cMaxY, p.y + (dy / dist) * step));
+        p.walkPhase += dt * 11;
         if (Math.abs(dx) >= Math.abs(dy) * 0.65) {
           p.dir = 'side';
           p.flipX = dx < 0;
@@ -2938,13 +3209,46 @@ export class GameEngine {
           p.flipX = false;
         }
       } else {
-        p.x = homeX;
-        p.y = homeY;
+        p.x = p.compTargetX;
+        p.y = p.compTargetY;
         p.vx = 0;
         p.vy = 0;
-        p.dir = 'back';
-        p.flipX = false;
+
+        p.compLookTimer = (p.compLookTimer ?? 2.2) - dt;
+        if (p.compLookTimer <= 0) {
+          p.compLookTimer = 2.2 + Math.random() * 2.0;
+          const curKey = `${p.dir}:${p.flipX ? 1 : 0}`;
+          const lookChoices = [
+            { dir: 'back', flipX: false, w: 0.35 },
+            { dir: 'side', flipX: false, w: 0.25 },
+            { dir: 'side', flipX: true, w: 0.25 },
+            { dir: 'front', flipX: false, w: 0.15 },
+          ].filter((o) => `${o.dir}:${o.flipX ? 1 : 0}` !== curKey);
+          const totalW = lookChoices.reduce((sum, o) => sum + o.w, 0);
+          let roll = Math.random() * totalW;
+          let picked = lookChoices[0];
+          for (const o of lookChoices) {
+            roll -= o.w;
+            if (roll <= 0) {
+              picked = o;
+              break;
+            }
+          }
+          p.dir = picked.dir;
+          p.flipX = picked.flipX;
+        }
+
+        p.compPatrolTimer = (p.compPatrolTimer ?? 4.0) - dt;
+        if (p.compPatrolTimer <= 0) {
+          p.compPatrolTimer = 5.0 + Math.random() * 4.0;
+          const curSide = p.x >= this.commander.x ? 1 : -1;
+          const nextSide = Math.random() < 0.72 ? -curSide : curSide;
+          const offsetMag = 28 + Math.random() * 24;
+          p.compTargetX = Math.max(cMinX, Math.min(cMaxX, this.commander.x + nextSide * offsetMag));
+          p.compTargetY = Math.max(cMinY, Math.min(cMaxY, this.commander.y + (-4 + Math.random() * 14)));
+        }
       }
+      syncPetTurn();
       return;
     }
 
@@ -2989,9 +3293,11 @@ export class GameEngine {
         p.dir = dy < 0 ? 'back' : 'front';
         p.flipX = false;
       }
+      syncPetTurn();
     } else {
       p.vx = 0;
       p.vy = 0;
+      syncPetTurn();
       p.idlePause = 1.2 + Math.random() * 1.8;
       p.dir = Math.random() < 0.45 ? 'front' : 'back';
       p.flipX = false;

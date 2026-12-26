@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Gun Army</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=158" />
+  <link rel="stylesheet" href="./styles.css?v=165" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -63,26 +63,6 @@
             </svg>
           </span>
           <span id="hud-bones" class="pill-value">0</span>
-        </div>
-        <div class="stat-pill key-pill" title="Boss Anahtarı">
-          <span class="pill-badge" aria-hidden="true">
-            <!-- Arcade (#1) Beefy Solid-Gold Diagonal Boss Key (paint-order stroke fill) -->
-            <svg class="hud-svg-icon hud-key-svg ico-arcade" viewBox="0 0 28 28" fill="none">
-              <defs>
-                <linearGradient id="hudArcKey" x1="3" y1="3" x2="25" y2="25" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffec6e" />
-                  <stop offset="52%" stop-color="#f2aa1e" />
-                  <stop offset="100%" stop-color="#c9740c" />
-                </linearGradient>
-              </defs>
-              <g transform="translate(14 14) rotate(-45)">
-                <path d="M1.4 -2.4 L-11.2 -2.4 L-11.2 2.3 L-8.6 2.3 L-8.6 5.9 L-5.5 5.9 L-5.5 2.5 L-3.1 2.5 L-3.1 5.6 L-0.1 5.6 L-0.1 2.3 L1.4 2.3 A6.3 6.3 0 1 0 1.4 -2.4 Z" fill="url(#hudArcKey)" stroke="#0d0f14" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke fill" />
-                <circle cx="7.4" cy="0" r="2.1" fill="#1b1e27" stroke="#0d0f14" stroke-width="1.35" />
-                <line x1="-9.5" y1="-0.8" x2="1.2" y2="-0.8" stroke="#fff7bc" stroke-width="1.2" stroke-linecap="round" opacity="0.78" />
-              </g>
-            </svg>
-          </span>
-          <span id="hud-keys" class="pill-value">0</span>
         </div>
         <div class="stat-pill wave-pill" title="Dalga">
           <span class="pill-label">DALGA</span>
@@ -201,7 +181,7 @@
       </button>
 
       <button id="btn-open-formation" class="arena-formation-btn" type="button" aria-label="Dizilim ve Taktik">
-        <img class="arena-formation-ico" src="./assets/ui/icon_formation.png?v=1" alt="" aria-hidden="true" draggable="false" />
+        <img class="arena-formation-ico" src="./assets/ui/icon_formation.png?v=2" alt="" aria-hidden="true" draggable="false" />
         <span id="badge-formation-preset" class="arena-formation-badge">1</span>
       </button>
 
@@ -218,6 +198,11 @@
       <button id="btn-open-bestiary" class="arena-bestiary-btn" type="button" aria-label="Zombi Kataloğu">
         <img class="arena-bestiary-ico" src="./assets/ui/icon_bestiary.png?v=1" alt="" aria-hidden="true" draggable="false" />
         <span id="badge-bestiary" class="arena-fab-badge hidden">1</span>
+      </button>
+
+      <button id="btn-boss-hunt-exit" class="boss-hunt-exit-btn hidden" type="button" aria-label="Boss Avından Çık">
+        <span aria-hidden="true">✕</span>
+        <span id="btn-boss-hunt-exit-text">Çık</span>
       </button>
 
       <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -513,14 +498,6 @@
           <h2 id="title-workshop">Atölye • Silah Uzmanlığı</h2>
         </div>
         <div class="sheet-header-right">
-          <span id="workshop-core-badge" class="workshop-core-pill" title="Boss Çekirdeği • Cephane süresini hızlandırır (1 Çekirdek = -%25 / en az 15dk)">
-            <svg class="inline-core-img ico-arcade" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-              <polygon points="20,3 34.5,11.5 34.5,28.5 20,37 5.5,28.5 5.5,11.5" fill="#f0ae26" stroke="#0d0f14" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke fill" />
-              <polygon points="20,9.5 28.4,14.6 28.4,25.4 20,30.5 11.6,25.4 11.6,14.6" fill="#38d4ff" stroke="#0d0f14" stroke-width="2.2" stroke-linejoin="round" />
-              <polygon points="20,10.8 25.5,15.2 20,19.6 14.5,15.2" fill="#e6fcff" opacity="0.85" />
-            </svg>
-            <span id="workshop-core-val">0</span>
-          </span>
           <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
         </div>
       </div>
@@ -536,91 +513,100 @@
       </div>
     </section>
 
-    <!-- Modal: Boss Dungeon (Temporarily Paused / Reworking for Phase 2 Campaign Sync) -->
-    <section id="modal-dungeon" class="sheet-modal raid-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-dungeon">
-      <div class="raid-ribbon">
-        <div class="sheet-title-wrap">
-          <svg class="header-arcade-svg ico-arcade" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-            <path d="M9.4 22 C4.4 21.6 3.8 28.8 8.4 30.4 L10.8 29.2 Z" fill="#86ac64" stroke="#0d0f14" stroke-width="2.6" stroke-linejoin="round" />
-            <path d="M38.6 22 C43.6 21.6 44.2 28.8 39.6 30.4 L37.2 29.2 Z" fill="#7ba159" stroke="#0d0f14" stroke-width="2.6" stroke-linejoin="round" />
-            <path d="M9.4 19.6 C9.2 10 15.2 4.8 24 4.8 C32.8 4.8 38.8 10 38.6 19.6 C38.5 25 36.8 29.2 35.6 33 C34.4 38.2 30.8 43 24 43 C17.2 43 13.6 38.2 12.4 33 C11.2 29.2 9.5 25 9.4 19.6 Z" fill="#92b86d" stroke="#0d0f14" stroke-width="2.8" stroke-linejoin="round" />
-            <ellipse cx="17.2" cy="22.4" rx="4.9" ry="5.5" fill="#f5f2d8" stroke="#0d0f14" stroke-width="2.3" />
-            <circle cx="17.4" cy="22.8" r="1.2" fill="#0d0f14" />
-            <circle cx="30.8" cy="23.2" r="3.9" fill="#f5f2d8" stroke="#0d0f14" stroke-width="2.3" />
-            <circle cx="30.6" cy="23.5" r="1.1" fill="#0d0f14" />
-            <path d="M14.4 35.8 C14.6 32.1 18.6 30.8 24 30.8 C29.4 30.8 33.4 32.1 33.6 35.8 C33.7 38.2 30.2 39.6 24 39.6 C17.8 39.6 14.3 38.2 14.4 35.8 Z" fill="#2d1112" stroke="#0d0f14" stroke-width="2.3" />
-            <path d="M17.8 38.3 C19.4 36.1 28.6 36.1 30.2 38.3 Z" fill="#bc3c3c" />
-            <rect x="17.5" y="31.4" width="2.6" height="2.4" rx="0.5" fill="#f5f2d8" />
-            <rect x="22.6" y="31.2" width="2.8" height="2.4" rx="0.5" fill="#f5f2d8" />
-            <rect x="27.8" y="31.4" width="2.6" height="2.4" rx="0.5" fill="#f5f2d8" />
-          </svg>
-          <h2 id="title-dungeon">Boss Avı</h2>
+    <!-- Modal: Boss Avı — Konsept A (2 Ekranlı Baskın Lobisi → Boss Odası) -->
+    <section id="modal-dungeon" class="sheet-modal raid-modal bh-v2 hidden" role="dialog" aria-modal="true" aria-labelledby="title-dungeon">
+      <!-- Ekran 1: Baskın Lobisi -->
+      <div id="bh-view-lobby" class="bh-view">
+        <div class="bh-lobby-header">
+          <div class="bh-lobby-title-col">
+            <h2 id="title-dungeon" class="bh-lobby-title">BOSS AVI</h2>
+            <div class="bh-reset-row">
+              <svg class="bh-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="#38bdf8" stroke="#0b0e14" stroke-width="2.6" />
+                <circle cx="12" cy="12" r="6.2" fill="#111827" />
+                <path d="M12 7.8V12.2L15 14" stroke="#f8fafc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span id="dungeon-reset-timer" class="bh-reset-timer">--:--:--</span>
+            </div>
+          </div>
+          <div class="bh-header-right">
+            <div id="dungeon-lobby-tokens" class="bh-token-row" aria-label="Günlük Hak"></div>
+            <button class="close-btn bh-close-btn" type="button" data-close aria-label="Kapat">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round" /></svg>
+            </button>
+          </div>
         </div>
-        <button class="close-btn raid-close" type="button" data-close aria-label="Kapat">✕</button>
+        <div class="sheet-body bh-lobby-body">
+          <div id="dungeon-boss-list" class="bh-lobby-list" role="tablist" aria-label="Boss Seçimi"></div>
+        </div>
       </div>
-      <div class="sheet-body raid-body">
-        <div class="raid-coming-stage">
-          <span class="raid-bracket tl" aria-hidden="true"></span>
-          <span class="raid-bracket tr" aria-hidden="true"></span>
-          <span class="raid-bracket bl" aria-hidden="true"></span>
-          <span class="raid-bracket br" aria-hidden="true"></span>
-          <span class="raid-coming-badge">YENİLENİYOR • YAKINDA</span>
-          <svg class="raid-coming-emblem" viewBox="0 0 96 78" fill="none" aria-hidden="true">
-            <ellipse cx="48" cy="70" rx="30" ry="5" fill="rgba(0,0,0,0.34)" />
-            <path d="M22 30L33 15L48 24L63 15L74 30L68 58H28L22 30Z" fill="#3a4354" stroke="#0d0f14" stroke-width="2.8" stroke-linejoin="round" />
-            <path d="M29 33L36 22L48 29L60 22L67 33L62 53H34L29 33Z" fill="#4f5b70" stroke="#0d0f14" stroke-width="1.8" stroke-linejoin="round" />
-            <path d="M37 31V24.5C37 18.7 41.9 14 48 14C54.1 14 59 18.7 59 24.5V31" stroke="#0d0f14" stroke-width="5.2" stroke-linecap="round" />
-            <path d="M37 31V24.5C37 18.7 41.9 14 48 14C54.1 14 59 18.7 59 24.5V31" stroke="#f5be38" stroke-width="2.6" stroke-linecap="round" />
-            <rect x="33" y="30" width="30" height="24" rx="5" fill="url(#vaultGold)" stroke="#0d0f14" stroke-width="2.8" />
-            <circle cx="48" cy="40" r="4.2" fill="#171a22" />
-            <path d="M45.8 42.5L44.8 49.2H51.2L50.2 42.5Z" fill="#171a22" />
-            <defs>
-              <linearGradient id="vaultGold" x1="33" y1="30" x2="63" y2="54" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#ffe164" />
-                <stop offset="100%" stop-color="#d98b16" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <strong class="raid-coming-title">BOSS AVI YENİDEN TASARLANIYOR</strong>
-          <p class="raid-coming-desc">
-            Yeni Sefer sistemiyle <strong>Boss Çekirdeği</strong> ve <strong>Komutan Ekipmanları</strong> artık doğrudan 10'lu dalga Bosslarından düşer. Boss Avı bambaşka bir mod olarak dönecek!
-          </p>
-        </div>
 
-        <div class="raid-manifest">
-          <div class="raid-socket cost-socket">
-            <span class="raid-socket-kicker">BİRİKEN ANAHTARIN</span>
-            <div class="raid-socket-main">
-              <svg class="raid-socket-icon ico-arcade" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                <g transform="translate(20 20) rotate(-45)">
-                  <path d="M2.0 -3.4 L-16.0 -3.4 L-16.0 3.2 L-12.2 3.2 L-12.2 8.4 L-7.8 8.4 L-7.8 3.6 L-4.4 3.6 L-4.4 8.0 L-0.2 8.0 L-0.2 3.2 L2.0 3.2 A9.0 9.0 0 1 0 2.0 -3.4 Z" fill="#f4b324" stroke="#0d0f14" stroke-width="5.6" stroke-linejoin="round" paint-order="stroke fill" />
-                  <circle cx="10.6" cy="0" r="3.1" fill="#232833" stroke="#0d0f14" stroke-width="2.1" />
-                  <line x1="-13.6" y1="-1.1" x2="1.8" y2="-1.1" stroke="#fff8c4" stroke-width="1.8" stroke-linecap="round" opacity="0.82" />
-                </g>
-              </svg>
-              <strong id="dungeon-key-owned" class="raid-socket-qty">×0</strong>
+      <!-- Ekran 2: Seçili Boss Odası -->
+      <div id="bh-view-room" class="bh-view hidden">
+        <div class="bh-room-arena">
+          <img id="dungeon-room-biome" class="bh-room-biome" src="./assets/biomes/bone.webp?v=188" alt="" aria-hidden="true" draggable="false" />
+          <div class="bh-room-vignette" aria-hidden="true"></div>
+          <div class="bh-room-topbar">
+            <button id="btn-bh-back" class="bh-back-btn" type="button" aria-label="Baskın Lobisine Dön">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.5 3L5 8L10.5 13" stroke="#e2e8f0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span>Lobi</span>
+            </button>
+            <div class="bh-header-right">
+              <div id="dungeon-room-tokens" class="bh-token-row" aria-label="Günlük Hak"></div>
+              <button class="close-btn bh-close-btn" type="button" data-close aria-label="Kapat">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round" /></svg>
+              </button>
             </div>
-            <span class="raid-socket-sub">Yeni mod için güvende</span>
           </div>
-
-          <div class="raid-socket loot-socket">
-            <span class="raid-socket-kicker">ÇEKİRDEK KAYNAĞI</span>
-            <div class="raid-socket-main">
-              <svg class="raid-socket-icon ico-arcade" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                <polygon points="20,3 34.5,11.5 34.5,28.5 20,37 5.5,28.5 5.5,11.5" fill="#f0ae26" stroke="#0d0f14" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke fill" />
-                <polygon points="20,7.5 30.5,13.6 30.5,26.4 20,32.5 9.5,26.4 9.5,13.6" fill="#233044" stroke="#0d0f14" stroke-width="2" stroke-linejoin="round" />
-                <polygon points="20,9.8 28.2,14.8 28.2,25.2 20,30.2 11.8,25.2 11.8,14.8" fill="#38d4ff" stroke="#0d0f14" stroke-width="2.1" stroke-linejoin="round" />
-                <polygon points="20,10.8 25.5,15.2 20,19.6 14.5,15.2" fill="#e6fcff" opacity="0.88" />
+          <div class="bh-room-rune" aria-hidden="true"></div>
+          <img id="dungeon-boss-img" class="bh-room-boss" src="./assets/units/arcade_rigs/boss_bone_portrait.png?v=1" alt="Kemik Lordu" draggable="false" />
+          <div class="bh-room-titlebar">
+            <strong id="dungeon-boss-name" class="bh-room-title">Kemik Lordu • Aşama 1</strong>
+            <span id="dungeon-room-timer-pill" class="bh-room-clock-pill">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="#fbbf24" stroke="#0b0e14" stroke-width="2.6" />
+                <circle cx="12" cy="12" r="6.2" fill="#18202c" />
+                <path d="M12 7.8V12.2L15 14" stroke="#f8fafc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-              <strong class="raid-socket-qty">10. Dalga</strong>
-            </div>
-            <span class="raid-socket-sub">Boss &amp; Bölge Lordu</span>
+              <span id="dungeon-room-timer-txt">60 sn</span>
+            </span>
           </div>
         </div>
 
-        <button id="btn-summon-boss" class="raid-launch-btn is-coming-soon" type="button" disabled>
-          <span id="btn-summon-boss-text">YAKINDA AÇILACAK</span>
-        </button>
+        <div class="sheet-body bh-room-body">
+          <div id="dungeon-lock-banner" class="bh-lock-banner hidden"></div>
+          <div id="dungeon-stage-grid" class="bh-medallion-strip" role="tablist" aria-label="Aşama Seç"></div>
+
+          <div class="bh-gauge-card">
+            <div class="bh-gauge-top">
+              <span class="bh-gauge-dps">Güç: <strong id="dungeon-my-dps">0</strong> / Önerilen: <strong id="dungeon-rec-dps">0</strong></span>
+              <span id="dungeon-power-badge" class="bh-power-badge is-good">RAHAT</span>
+            </div>
+            <div class="bh-gauge-track">
+              <div id="dungeon-gauge-needle" class="bh-gauge-needle" style="left: 50%"></div>
+            </div>
+            <div class="bh-gauge-meta">
+              <span class="bh-mech-tag">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 20L6.5 9L9.5 20Z" fill="#b8aa90" stroke="#0b0e14" stroke-width="2.1" stroke-linejoin="round" />
+                  <path d="M14.5 20L17.5 10L21 20Z" fill="#b8aa90" stroke="#0b0e14" stroke-width="2.1" stroke-linejoin="round" />
+                  <path d="M7.5 20L12 3.5L16.5 20Z" fill="#e4dac4" stroke="#0b0e14" stroke-width="2.4" stroke-linejoin="round" />
+                </svg>
+                <span id="dungeon-room-mech">Kırılabilir Diken Sütunu</span>
+              </span>
+              <span class="bh-penalty-note">Kayıpta 1 hak yanar</span>
+            </div>
+          </div>
+
+          <div class="bh-room-actions">
+            <button id="btn-summon-boss" class="bh-gloss-btn bh-fight-btn" type="button">
+              <span id="btn-summon-boss-text">SAVAŞA GİR</span>
+            </button>
+            <button id="btn-sweep-boss" class="bh-gloss-btn bh-sweep-btn" type="button" disabled>
+              <span id="btn-sweep-boss-text">HIZLI GEÇ</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1020,7 +1006,7 @@
     <section id="modal-formation" class="sheet-modal formation-modal hidden" role="dialog" aria-modal="true" aria-labelledby="title-formation">
       <div class="sheet-header">
         <div class="sheet-title-wrap">
-          <img class="header-arcade-img" src="./assets/ui/icon_formation.png?v=1" alt="" aria-hidden="true" draggable="false" />
+          <img class="header-arcade-img" src="./assets/ui/icon_formation.png?v=2" alt="" aria-hidden="true" draggable="false" />
           <h2 id="title-formation">Dizilim &amp; Taktik</h2>
         </div>
         <button class="close-btn" type="button" data-close aria-label="Kapat">✕</button>
@@ -1100,6 +1086,6 @@
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=177"></script>
+  <script type="module" src="./src/main.js?v=191"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
 // Zero external raster PNGs, zero aspect-ratio stretching, zero <feTurbulence>.
 // ============================================================================
 
-import { getCrateVisualTier } from './arcadeUiArt.js?v=141';
+import { getCrateVisualTier } from './arcadeUiArt.js?v=184';
 
 const INK = '#0d0f14';
 

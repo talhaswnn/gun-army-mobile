@@ -146,6 +146,16 @@ export const BIOME_AMBIENT_PROFILES = {
     twinkle: 4.1,
     additive: true,
   },
+  bone: {
+    count: 42,
+    colors: [0x7fffe0, 0xe4dac4, 0x5eead4],
+    vxMin: -9, vxMax: 9,
+    vyMin: -20, vyMax: -6,
+    sizeMin: 5, sizeMax: 13,
+    alphaMin: 0.24, alphaMax: 0.56,
+    twinkle: 3.0,
+    additive: true,
+  },
 };
 
 function bakeSoftGlow(PIXI) {
@@ -764,6 +774,75 @@ function bakePetFxTextures(PIXI) {
 /**
  * Bake all reusable procedural GPU textures once at renderer startup.
  */
+function bakeBonePillarTexture(PIXI) {
+  const { canvas, ctx } = makeOffscreen(96, 112);
+  ctx.save();
+  ctx.scale(2, 2);
+  ctx.translate(24, 48);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Cracked ossuary base crater with faint teal glow
+  ctx.fillStyle = '#1b1f27';
+  ctx.strokeStyle = '#0d0f14';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 17, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(127, 255, 224, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 11, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const drawSpike = (xBase, h, w, tilt, shade) => {
+    ctx.save();
+    ctx.translate(xBase, 1);
+    ctx.rotate(tilt);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.24, -h * 0.55);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(w * 0.32, -h * 0.48);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.closePath();
+    ctx.fillStyle = shade;
+    ctx.fill();
+    ctx.strokeStyle = '#0d0f14';
+    ctx.lineWidth = 2.3;
+    ctx.stroke();
+
+    // Ivory cel highlight edge
+    ctx.fillStyle = '#f7f1e3';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.3, -1);
+    ctx.lineTo(-w * 0.14, -h * 0.58);
+    ctx.lineTo(0, -h + 2.5);
+    ctx.lineTo(w * 0.04, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawSpike(-9.5, 24, 9.5, -0.26, '#c7b89c');
+  drawSpike(9.5, 22, 9.2, 0.28, '#bfb094');
+  drawSpike(0, 38, 12.5, 0.02, '#e4dac4');
+
+  // Foreground dark rock rim chunks
+  ctx.fillStyle = '#333944';
+  ctx.strokeStyle = '#0d0f14';
+  ctx.lineWidth = 2.0;
+  for (const [cx, cy, rx, ry] of [[-12, 2.2, 4.5, 2.5], [11.5, 2.0, 4.8, 2.6], [-2, 3.8, 5.2, 2.4]]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+  return makeCanvasTexture(PIXI, canvas, 2);
+}
+
 export function createFxTextureAtlas(PIXI) {
   return {
     white: PIXI.Texture.WHITE,
@@ -782,6 +861,7 @@ export function createFxTextureAtlas(PIXI) {
     projectiles: bakeProjectileTextures(PIXI),
     drops: bakeDropTextures(PIXI),
     petFx: bakePetFxTextures(PIXI),
+    bonePillar: bakeBonePillarTexture(PIXI),
   };
 }
 
@@ -920,12 +1000,113 @@ export function bakeCommanderBodyTexture(PIXI, helmPal, armorPal, bonuses) {
     ctx.stroke();
   }
 
+  drawCommanderRankInsignia(ctx, bonuses.rankInfo?.rank || 0, 0);
+
   ctx.restore();
   return {
     texture: makeCanvasTexture(PIXI, canvas, 2),
     anchorX: ox / w,
     anchorY: oy / h,
   };
+}
+
+function drawMiniStar(ctx, cx, cy, outerR, innerR, fill) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = '#0e1116';
+  ctx.lineWidth = 1.3;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.fill();
+}
+
+function drawMiniChevron(ctx, cx, cy, halfW, dropH, fill) {
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, cy + dropH);
+  ctx.lineTo(cx, cy);
+  ctx.lineTo(cx + halfW, cy + dropH);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0e1116';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = 1.65;
+  ctx.stroke();
+}
+
+/**
+ * Draw Commander rank insignia (0..11) on the back of the helmet for both PixiJS & Legacy renderers.
+ */
+export function drawCommanderRankInsignia(ctx, rank = 0, yOffset = 0) {
+  const r = Math.max(0, Math.min(11, Math.floor(rank || 0)));
+  if (r <= 0) return;
+
+  const baseY = -11.4 + yOffset;
+  ctx.save();
+
+  if (r === 11) {
+    // General: gold helmet rim band + 4 bright gold stars
+    ctx.strokeStyle = '#0e1116';
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-9.5, -6.5 + yOffset);
+    ctx.quadraticCurveTo(0, -5.0 + yOffset, 9.5, -6.5 + yOffset);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd94a';
+    ctx.lineWidth = 1.75;
+    ctx.stroke();
+  }
+
+  if (r === 1) {
+    drawMiniChevron(ctx, 0, baseY - 0.8, 4.0, 2.3, '#e2a856');
+  } else if (r === 2) {
+    drawMiniChevron(ctx, 0, baseY - 2.3, 4.0, 2.2, '#e2a856');
+    drawMiniChevron(ctx, 0, baseY + 0.5, 4.0, 2.2, '#e2a856');
+  } else if (r === 3) {
+    drawMiniChevron(ctx, 0, baseY - 3.6, 4.0, 2.0, '#e2e8f0');
+    drawMiniChevron(ctx, 0, baseY - 1.0, 4.0, 2.0, '#e2e8f0');
+    drawMiniChevron(ctx, 0, baseY + 1.6, 4.0, 2.0, '#e2e8f0');
+  } else if (r === 4) {
+    drawMiniStar(ctx, 0, baseY - 3.1, 2.7, 1.25, '#f1f5f9');
+    drawMiniChevron(ctx, 0, baseY - 0.4, 4.0, 2.0, '#e2e8f0');
+    drawMiniChevron(ctx, 0, baseY + 2.2, 4.0, 2.0, '#e2e8f0');
+  } else if (r === 5) {
+    drawMiniStar(ctx, 0, baseY, 3.2, 1.45, '#f1f5f9');
+  } else if (r === 6) {
+    drawMiniStar(ctx, -2.9, baseY, 2.7, 1.22, '#f1f5f9');
+    drawMiniStar(ctx, 2.9, baseY, 2.7, 1.22, '#f1f5f9');
+  } else if (r === 7) {
+    drawMiniStar(ctx, -4.6, baseY + 0.6, 2.4, 1.08, '#f1f5f9');
+    drawMiniStar(ctx, 0, baseY - 0.8, 2.6, 1.18, '#f1f5f9');
+    drawMiniStar(ctx, 4.6, baseY + 0.6, 2.4, 1.08, '#f1f5f9');
+  } else if (r === 8) {
+    drawMiniStar(ctx, 0, baseY, 3.4, 1.55, '#ffd94a');
+  } else if (r === 9) {
+    drawMiniStar(ctx, -3.1, baseY, 2.85, 1.3, '#ffd94a');
+    drawMiniStar(ctx, 3.1, baseY, 2.85, 1.3, '#ffd94a');
+  } else if (r === 10) {
+    drawMiniStar(ctx, -4.9, baseY + 0.7, 2.55, 1.15, '#ffd94a');
+    drawMiniStar(ctx, 0, baseY - 0.9, 2.8, 1.28, '#ffd94a');
+    drawMiniStar(ctx, 4.9, baseY + 0.7, 2.55, 1.15, '#ffd94a');
+  } else if (r === 11) {
+    drawMiniStar(ctx, -6.1, baseY + 0.9, 2.25, 1.02, '#ffe566');
+    drawMiniStar(ctx, -2.1, baseY - 0.6, 2.35, 1.06, '#ffe566');
+    drawMiniStar(ctx, 2.1, baseY - 0.6, 2.35, 1.06, '#ffe566');
+    drawMiniStar(ctx, 6.1, baseY + 0.9, 2.25, 1.02, '#ffe566');
+  }
+
+  ctx.restore();
 }
 
 /**
