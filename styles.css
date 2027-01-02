@@ -488,7 +488,7 @@ input:focus-visible {
 @media (max-width: 360px), (max-height: 650px) {
   .arena-wrap {
     --arena-fab-size: 33px;
-    --arena-fab-x: 4px;
+    --arena-fab-x: 5px;
     --arena-fab-top: 5px;
     --arena-fab-gap: 7px;
   }
@@ -4792,9 +4792,7 @@ input:focus-visible {
 }
 
 /* Arena Floating Action Buttons (Unified Left/Right Columns) */
-.arena-stats-btn,
-.arena-bestiary-btn,
-.arena-farm-btn {
+.arena-fab {
   position: absolute;
   z-index: 12;
   width: var(--arena-fab-size);
@@ -4813,6 +4811,34 @@ input:focus-visible {
   transition: transform 0.08s ease;
 }
 
+.arena-fab:active {
+  transform: translateY(1.5px) scale(0.95);
+}
+
+.arena-fab:focus-visible {
+  outline: 2.5px solid #fde047;
+  outline-offset: 2px;
+}
+
+.arena-farm-btn {
+  top: var(--arena-fab-top);
+  left: var(--arena-fab-x);
+}
+
+.arena-formation-btn {
+  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
+  left: var(--arena-fab-x);
+}
+
+.arena-farm-btn.hidden + .arena-formation-btn {
+  top: var(--arena-fab-top);
+}
+
+.arena-missions-btn {
+  top: var(--arena-fab-top);
+  right: var(--arena-fab-x);
+}
+
 .arena-stats-btn {
   top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
   right: var(--arena-fab-x);
@@ -4823,27 +4849,11 @@ input:focus-visible {
   right: var(--arena-fab-x);
 }
 
-.arena-farm-btn {
-  top: var(--arena-fab-top);
-  left: var(--arena-fab-x);
-}
-
-.arena-stats-btn:active,
-.arena-bestiary-btn:active,
-.arena-farm-btn:active {
-  transform: translateY(1.5px) scale(0.95);
-}
-
-.arena-stats-btn:focus-visible,
-.arena-bestiary-btn:focus-visible,
-.arena-farm-btn:focus-visible {
-  outline: 2.5px solid #fde047;
-  outline-offset: 2px;
-}
-
+.arena-farm-ico,
+.arena-formation-ico,
+.arena-missions-ico,
 .arena-stats-ico,
-.arena-bestiary-ico,
-.arena-farm-ico {
+.arena-bestiary-ico {
   width: 100%;
   height: 100%;
   display: block;
@@ -4853,14 +4863,42 @@ input:focus-visible {
   transition: filter 0.16s ease;
 }
 
+.arena-missions-btn.is-claimable .arena-missions-ico,
 .arena-bestiary-btn.is-claimable .arena-bestiary-ico {
   filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
 }
 
+.arena-fab-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #48b84e;
+  border: 1.8px solid #0e1116;
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 1.5px 0 #0e1116;
+  pointer-events: none;
+}
+
+.arena-formation-badge {
+  background: #f5bc30;
+  color: #1a1404;
+}
+
 .stats-power-dot {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: -3px;
+  right: -3px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -4870,16 +4908,25 @@ input:focus-visible {
   pointer-events: none;
 }
 
+.stats-power-dot.is-good {
+  background: #22c55e;
+}
+
+.stats-power-dot.is-balanced {
+  background: #38bdf8;
+}
+
+.stats-power-dot.is-warn {
+  background: #f59e0b;
+}
+
+.stats-power-dot.is-danger {
+  background: #ef4444;
+}
+
 .arena-farm-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.arena-farm-btn.is-farming {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  animation: none;
 }
 
 .arena-farm-ico-return {
@@ -4923,31 +4970,6 @@ input:focus-visible {
 .arena-farm-btn.is-farming .arena-farm-wave {
   background: #f5bc30;
   color: #1a1404;
-}
-
-.arena-farm-badge {
-  top: -3px;
-  right: -3px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  font-size: 9px;
-}
-
-.stats-power-dot.is-good {
-  background: #22c55e;
-}
-
-.stats-power-dot.is-balanced {
-  background: #38bdf8;
-}
-
-.stats-power-dot.is-warn {
-  background: #f59e0b;
-}
-
-.stats-power-dot.is-danger {
-  background: #ef4444;
 }
 
 /* Combat Stats & Power Report Modal */
@@ -5560,77 +5582,6 @@ input:focus-visible {
   background: rgba(15, 23, 36, 0.55);
   border-radius: 9px;
   border: 1px dashed #334155;
-}
-
-.arena-missions-btn {
-  position: absolute;
-  top: var(--arena-fab-top);
-  right: var(--arena-fab-x);
-  z-index: 12;
-  width: var(--arena-fab-size);
-  height: var(--arena-fab-size);
-  min-height: var(--arena-fab-size);
-  padding: 0;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.08s ease;
-}
-
-.arena-missions-btn:active {
-  transform: translateY(1.5px) scale(0.95);
-}
-
-.arena-missions-btn:focus-visible {
-  outline: 2.5px solid #fde047;
-  outline-offset: 2px;
-}
-
-.arena-missions-btn.is-claimable {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-}
-
-.arena-missions-ico {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
-  transition: filter 0.16s ease;
-}
-
-.arena-missions-btn.is-claimable .arena-missions-ico {
-  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
-}
-
-.arena-fab-badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 5px;
-  background: #48b84e;
-  border: 1.8px solid #0e1116;
-  color: #ffffff;
-  font-size: 8.5px;
-  font-weight: 900;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 1.5px 0 #0e1116;
-  pointer-events: none;
 }
 
 .missions-modal {
@@ -7032,83 +6983,6 @@ input:focus-visible {
   :root[data-theme="arcade"] .boss-bar-wrap {
     padding: 5.5px 8px 6px;
   }
-}
-
-/* --- ARENA FLOATING ACTION BUTTON PARITY (UNIFIED LEFT/RIGHT COLUMNS) --- */
-
-:root[data-theme="arcade"] .arena-farm-btn,
-:root[data-theme="arcade"] .arena-formation-btn,
-:root[data-theme="arcade"] .arena-missions-btn,
-:root[data-theme="arcade"] .arena-stats-btn,
-:root[data-theme="arcade"] .arena-bestiary-btn {
-  width: var(--arena-fab-size);
-  height: var(--arena-fab-size);
-  min-height: var(--arena-fab-size);
-  padding: 0;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: none;
-}
-
-:root[data-theme="arcade"] .arena-farm-btn {
-  top: var(--arena-fab-top);
-  left: var(--arena-fab-x);
-}
-
-:root[data-theme="arcade"] .arena-formation-btn {
-  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
-  left: var(--arena-fab-x);
-}
-
-:root[data-theme="arcade"] .arena-farm-btn.hidden + .arena-formation-btn {
-  top: var(--arena-fab-top);
-}
-
-:root[data-theme="arcade"] .arena-missions-btn {
-  top: var(--arena-fab-top);
-  right: var(--arena-fab-x);
-}
-
-:root[data-theme="arcade"] .arena-stats-btn {
-  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
-  right: var(--arena-fab-x);
-}
-
-:root[data-theme="arcade"] .arena-bestiary-btn {
-  top: calc(var(--arena-fab-top) + (var(--arena-fab-size) + var(--arena-fab-gap)) * 2);
-  right: var(--arena-fab-x);
-}
-
-:root[data-theme="arcade"] .arena-farm-btn.is-farming,
-:root[data-theme="arcade"] .arena-missions-btn.is-claimable,
-:root[data-theme="arcade"] .arena-bestiary-btn.is-claimable {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-}
-
-:root[data-theme="arcade"] .arena-fab-badge,
-:root[data-theme="arcade"] .arena-farm-badge {
-  top: -3px;
-  right: -3px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  font-size: 8.5px;
-  border-radius: 5px;
-  background: #48b84e;
-  border: 1.8px solid #0e1116;
-  color: #ffffff;
-  box-shadow: 0 1.5px 0 #0e1116;
-}
-
-:root[data-theme="arcade"] .stats-power-dot {
-  top: -2px;
-  right: -2px;
-  width: 10px;
-  height: 10px;
-  border: 1.8px solid #0e1116;
 }
 
 /* --- COMMAND BENCH PARITY (TACTICAL #3) --- */
@@ -13382,8 +13256,7 @@ input:focus-visible {
 
 .bestiary-tab-btn:focus-visible,
 .bestiary-card:focus-visible,
-.bestiary-claim-btn:focus-visible,
-.arena-bestiary-btn:focus-visible {
+.bestiary-claim-btn:focus-visible {
   outline: 2.5px solid #fde047;
   outline-offset: 2px;
 }
@@ -14002,85 +13875,21 @@ input:focus-visible {
 /* ==========================================================================
    FORMATION PRESETS (1-5) & TARGET PRIORITY (#modal-formation)
    ========================================================================== */
-.arena-formation-btn {
-  position: absolute;
-  top: calc(var(--arena-fab-top) + var(--arena-fab-size) + var(--arena-fab-gap));
-  left: var(--arena-fab-x);
-  z-index: 12;
-  width: var(--arena-fab-size);
-  height: var(--arena-fab-size);
-  min-height: var(--arena-fab-size);
-  padding: 0;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.08s ease;
-}
-
-.arena-farm-btn.hidden + .arena-formation-btn {
-  top: var(--arena-fab-top);
-}
-
-.arena-formation-btn:active {
-  transform: translateY(1.5px) scale(0.95);
-}
-
-.arena-formation-btn:focus-visible {
-  outline: 2.5px solid #fde047;
-  outline-offset: 2px;
-}
-
-.arena-formation-ico {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 0 rgba(13, 15, 20, 0.72));
-}
-
-.arena-formation-badge {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  min-width: 15px;
-  height: 15px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-size: 8.5px;
-  font-weight: 900;
-  line-height: 1;
-  padding: 0 3px;
-  border-radius: 5px;
-  background: #f5bc30;
-  color: #1a1404;
-  border: 1.8px solid #0e1116;
-  box-shadow: 0 1.5px 0 #0e1116;
-  pointer-events: none;
-}
-
 /* Quick Weapon Card Target Priority Row */
 .qw-priority-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
 }
 
 .qw-prio-pill {
   min-height: 24px;
-  padding: 2px 4px;
+  padding: 2px 2px;
   border-radius: 6px;
   border: 1.6px solid #0d0f14;
   background: #2b3446;
   color: #d6deea;
-  font-size: 9px;
+  font-size: 8.4px;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
@@ -14455,18 +14264,18 @@ input:focus-visible {
 
 .formation-prio-pills {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .form-prio-btn {
   min-height: 28px;
-  padding: 2px 4px;
+  padding: 2px 2px;
   border-radius: 7px;
   border: 1.8px solid #0d0f14;
   background: #2b3546;
   color: #e2e8f0;
-  font-size: 9.8px;
+  font-size: 9px;
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 1.5px 0 #0d0f14;

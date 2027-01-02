@@ -12,6 +12,7 @@ import {
   getCrateWaveShaveSec,
   getRegionProgressForWave,
   getStageWaveProfile,
+  getTacticalWaveMix,
   getWaveBossScale,
   getWaveNormalScale,
   getWaveRewardScale,
@@ -34,7 +35,7 @@ import {
   syncBossHuntDailyReset,
   WEAPON_SLOT_LAYOUT,
   WEAPONS_BY_ID,
-} from './data.js?v=188';
+} from './data.js?v=191';
 import { sound } from './sound.js?v=136';
 
 export const WORLD_W = 390;
@@ -109,7 +110,11 @@ export class GameEngine {
     this.spawnTimer = 0;
 
     this.enemies = [];
+    this.deathCorpses = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.barricadeAcidTimer = 0;
+    this.barricadeAcidStacks = 0;
     this.particles = [];
     this.shockwaves = [];
     this.craters = [];
@@ -126,11 +131,16 @@ export class GameEngine {
     this.killStreakTimer = 0;
     this.comboBanner = null;
 
+    this._barricadeFxTimer = 0;
     this.turretRuntime = Array.from({ length: WEAPON_SLOT_LAYOUT.length }, (_, idx) => ({
       angle: (state?.slots?.[idx]?.side || WEAPON_SLOT_LAYOUT[idx].side) === 'left' ? 0 : Math.PI,
       cooldown: 0,
       recoil: 0,
       flash: 0,
+      kickPitch: 0,
+      heat: 0,
+      charge: 0,
+      scanPhase: idx * 1.17,
     }));
 
     // Komutan 2.0: Stationed firmly behind the barricade defending the lane!
@@ -555,7 +565,18 @@ export class GameEngine {
       const stageNormalScale = normalScale * stageDifficultyMult;
       const baseDelay = Math.max(0.28, 1.0 - w * 0.035);
       const sigCount = signatureType ? Math.round(count * signatureShare) : 0;
-      const remCount = Math.max(0, count - sigCount);
+      const tacMix = getTacticalWaveMix(w);
+      let availTac = Math.max(0, count - sigCount);
+      const takeTac = (share) => {
+        if (!(share > 0) || availTac <= 0) return 0;
+        const n = Math.min(availTac, Math.max(1, Math.round(count * share)));
+        availTac -= n;
+        return n;
+      };
+      const podCount = takeTac(tacMix.swarm_pod);
+      const spitterCount = takeTac(tacMix.acid_spitter);
+      const bannerCount = takeTac(tacMix.banner_bearer);
+      const remCount = availTac;
       const pRunner = mix ? (mix.runner || 0) : (w >= 3 ? 0.25 : 0);
       const pArmored = mix ? (mix.armored || 0) : (w >= 4 ? 0.24 : 0);
       const runnerCount = Math.round(remCount * pRunner);
@@ -567,6 +588,9 @@ export class GameEngine {
       for (let i = 0; i < runnerCount; i++) waveBag.push('runner');
       for (let i = 0; i < armoredCount; i++) waveBag.push('armored');
       for (let i = 0; i < sigCount; i++) waveBag.push(signatureType);
+      for (let i = 0; i < podCount; i++) waveBag.push('swarm_pod');
+      for (let i = 0; i < spitterCount; i++) waveBag.push('acid_spitter');
+      for (let i = 0; i < bannerCount; i++) waveBag.push('banner_bearer');
 
       // Deterministic wave-seeded PRNG (Mulberry32) eliminates wild RNG swings across retries
       let seed = ((Math.max(1, w) * 2654435761) >>> 0);
@@ -583,7 +607,13 @@ export class GameEngine {
         waveBag[j] = tmp;
       }
       for (let i = 0; i < waveBag.length; i++) {
-        this.spawnQueue.push({ type: waveBag[i], delay: baseDelay * (0.88 + rng() * 0.24), scale: stageNormalScale });
+        this.spawnQueue.push({
+          type: waveBag[i],
+          delay: baseDelay * (0.88 + rng() * 0.24),
+          scale: stageNormalScale,
+          xNorm: rng(),
+          rangedStopNorm: rng(),
+        });
       }
       if (this.isBossWave) {
         const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.12 : 1;
@@ -592,6 +622,7 @@ export class GameEngine {
           type: regInfo.bossTypeId,
           delay: 1.2,
           scale: bossScale * roleMult * cycleMult,
+          xNorm: rng(),
           bossOpts: {
             bossName: regInfo.bossDisplayName,
             bossRole: regInfo.isRegionLord ? 'lord' : 'vanguard',
@@ -629,7 +660,11 @@ export class GameEngine {
 
     // Clear current wave entities and seamlessly restart the stage!
     this.enemies = [];
+    this.deathCorpses = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.barricadeAcidTimer = 0;
+    this.barricadeAcidStacks = 0;
     this.lightningArcs = [];
     this.craters = [];
     this.splats = [];
@@ -674,7 +709,11 @@ export class GameEngine {
 
   resetActiveWaveEntities() {
     this.enemies = [];
+    this.deathCorpses = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.barricadeAcidTimer = 0;
+    this.barricadeAcidStacks = 0;
     this.lightningArcs = [];
     this.craters = [];
     this.splats = [];
@@ -794,6 +833,45 @@ export class GameEngine {
     if (this.barricadeHitFlash > 0) {
       this.barricadeHitFlash = Math.max(0, this.barricadeHitFlash - dt * 5.5);
     }
+    if (this.barricadeAcidTimer > 0) {
+      this.barricadeAcidTimer = Math.max(0, this.barricadeAcidTimer - dt);
+      if (this.barricadeAcidTimer <= 0) this.barricadeAcidStacks = 0;
+    }
+    if (this.waveActive && !this.isLowFx() && this.barricadeMaxHp > 0) {
+      const bPct = this.barricadeHp / this.barricadeMaxHp;
+      if (bPct < 0.65 && bPct > 0) {
+        this._barricadeFxTimer = (this._barricadeFxTimer || 0) - dt;
+        if (this._barricadeFxTimer <= 0 && this.particles.length < 155) {
+          const isCritBar = bPct < 0.35;
+          this._barricadeFxTimer = isCritBar ? (0.14 + Math.random() * 0.12) : (0.28 + Math.random() * 0.22);
+          const bx = WORLD_W / 2 + (Math.random() - 0.5) * (ROAD_RIGHT - ROAD_LEFT - 24);
+          this.particles.push({
+            x: bx,
+            y: BASE_Y - 2 + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -20 - Math.random() * 18,
+            size: isCritBar ? 4.4 : 3.2,
+            color: isCritBar ? '#475569' : '#64748b',
+            isSmoke: true,
+            life: 0.68,
+            maxLife: 0.68,
+          });
+          if (isCritBar && Math.random() < 0.55) {
+            this.particles.push({
+              x: bx + (Math.random() - 0.5) * 10,
+              y: BASE_Y - 2,
+              vx: (Math.random() - 0.5) * 65,
+              vy: -40 - Math.random() * 55,
+              size: 2.1,
+              color: Math.random() < 0.5 ? '#fbbf24' : '#fb923c',
+              isSpark: true,
+              life: 0.28,
+              maxLife: 0.28,
+            });
+          }
+        }
+      }
+    }
     if (this.killStreakTimer > 0) {
       this.killStreakTimer -= dt;
       if (this.killStreakTimer <= 0) {
@@ -807,12 +885,14 @@ export class GameEngine {
     this.updateDrones(dt);
     this.updateDrops(dt);
     this.updateParticles(dt);
+    this.updateDeathCorpses(dt);
     this.updateShockwaves(dt);
     this.updateCraters(dt);
     this.updateSplats(dt);
     this.updateLightningArcs(dt);
     this.updateFloatingTexts(dt);
     this.updateProjectiles(dt);
+    this.updateEnemyProjectiles(dt);
 
     if (!this.waveActive && this.restartDelay > 0) {
       this.restartDelay -= rawDt;
@@ -851,9 +931,22 @@ export class GameEngine {
         this.checkWaveComplete();
       }
     } else {
-      for (const rt of this.turretRuntime) {
+      for (let i = 0; i < this.turretRuntime.length; i++) {
+        const rt = this.turretRuntime[i];
+        const slot = this.state.slots[i];
         rt.recoil = Math.max(0, rt.recoil - dt * 28);
         rt.flash = Math.max(0, rt.flash - dt * 10);
+        rt.kickPitch = Math.max(0, (rt.kickPitch || 0) - dt * 10);
+        rt.heat = Math.max(0, (rt.heat || 0) - dt * 0.45);
+        rt.charge = Math.max(0, (rt.charge || 0) - dt * 2.5);
+        if (slot && slot.unlocked && slot.level >= 1) {
+          const baseAng = slot.side === 'left' ? 0 : Math.PI;
+          const desired = baseAng + Math.sin(this.time * 0.85 + (rt.scanPhase || 0)) * 0.22;
+          let dAng = desired - rt.angle;
+          while (dAng > Math.PI) dAng -= Math.PI * 2;
+          while (dAng < -Math.PI) dAng += Math.PI * 2;
+          rt.angle += dAng * Math.min(1, dt * 3.5);
+        }
       }
     }
   }
@@ -866,6 +959,9 @@ export class GameEngine {
       rt.angle = slot.side === 'left' ? 0 : Math.PI;
       rt.recoil = 0;
       rt.flash = 0;
+      rt.kickPitch = 0;
+      rt.heat = 0;
+      rt.charge = 0;
     }
   }
 
@@ -925,6 +1021,17 @@ export class GameEngine {
           bestTieY = e.y;
           best = e;
         }
+      } else if (mode === 'special') {
+        const tier = (e.tacticalRole === 'aura' || e.tacticalRole === 'ranged')
+          ? 3
+          : (e.tacticalRole === 'splitter' || Boolean(e.biomeSignature))
+            ? 2
+            : 1;
+        if (tier > bestScore || (tier === bestScore && e.y > bestTieY)) {
+          bestScore = tier;
+          bestTieY = e.y;
+          best = e;
+        }
       } else {
         if (e.y > bestTieY) {
           bestTieY = e.y;
@@ -943,6 +1050,7 @@ export class GameEngine {
     const stopY = BASE_Y - Math.max(12, (target.radius || 14) * 0.72) - 4;
     const isImmobile = Boolean(
       target.atBarricade
+      || target.atRangedPos
       || target.y >= stopY
       || (target.landingStun || 0) > 0
       || (target.shiftTelegraphTimer || 0) > 0
@@ -950,8 +1058,9 @@ export class GameEngine {
     );
     const enrageMult = target.enraged ? 1.35 : 1;
     const hasteMult = (target.hasteTimer || 0) > 0 ? 1.35 : 1;
+    const bannerSpeedMult = 1 + (target.bannerSpeedBuff || 0);
     const slowMult = (target.slowTimer || 0) > 0 ? (1 - (target.slowPct || 0)) : 1;
-    const vy = isImmobile ? 0 : Math.max(0, (target.speed || 0) * slowMult * enrageMult * hasteMult * LANE_WALK_SPEED_SCALE);
+    const vy = isImmobile ? 0 : Math.max(0, (target.speed || 0) * slowMult * enrageMult * hasteMult * bannerSpeedMult * LANE_WALK_SPEED_SCALE);
     const spd = Math.max(120, projSpeed || 560);
 
     let predY = target.y;
@@ -1147,7 +1256,14 @@ export class GameEngine {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       const next = this.spawnQueue.shift();
-      this.spawnEnemy(next.type, next.scale, next.bossOpts || null);
+      const extraOpts = {};
+      if (Number.isFinite(next.xNorm)) extraOpts.xNorm = next.xNorm;
+      if (Number.isFinite(next.rangedStopNorm)) extraOpts.rangedStopNorm = next.rangedStopNorm;
+      const hasExtra = Object.keys(extraOpts).length > 0;
+      const spawnOpts = hasExtra
+        ? (next.bossOpts ? { ...next.bossOpts, ...extraOpts } : extraOpts)
+        : (next.bossOpts || null);
+      this.spawnEnemy(next.type, next.scale, spawnOpts);
       this.spawnTimer = this.spawnQueue.length > 0 ? this.spawnQueue[0].delay : 0;
     }
   }
@@ -1159,9 +1275,10 @@ export class GameEngine {
     const bossScaleMult = isBoss ? (bossRole === 'vanguard' ? 0.88 : 1.0) : 1.0;
     const effRadius = isBoss ? Math.round(def.radius * (bossRole === 'vanguard' ? 0.90 : 1.0)) : def.radius;
     const lanePad = effRadius + 10;
+    const randX = Number.isFinite(bossOpts?.xNorm) ? bossOpts.xNorm : Math.random();
     const x = isBoss
-      ? (ROAD_LEFT + ROAD_RIGHT) / 2 + (Math.random() - 0.5) * 16
-      : ROAD_LEFT + lanePad + Math.random() * (ROAD_RIGHT - ROAD_LEFT - lanePad * 2);
+      ? (ROAD_LEFT + ROAD_RIGHT) / 2 + (randX - 0.5) * 16
+      : ROAD_LEFT + lanePad + randX * (ROAD_RIGHT - ROAD_LEFT - lanePad * 2);
     const y = isBoss ? 68 : -effRadius - 10;
     const w = this.state.wave;
     const rewardScale = getWaveRewardScale(w);
@@ -1245,6 +1362,8 @@ export class GameEngine {
       blinkUsesLeft: 0,
       enraged: false,
       hitFlash: 0,
+      blastFlash: 0,
+      blastColor: '#fb923c',
       hitSquash: 0,
       hitKnockY: 0,
       hitRecoil: 0,
@@ -1274,6 +1393,18 @@ export class GameEngine {
       poisonTickAccum: 0,
       goldBonusPct: 0,
       goldTagged: false,
+      tacticalRole: def.tacticalRole || null,
+      isSwarmMite: Boolean(def.isSwarmMite),
+      rangedStopY: def.tacticalRole === 'ranged'
+        ? Math.round((def.rangedStopYMin || 180) + (Number.isFinite(bossOpts?.rangedStopNorm) ? bossOpts.rangedStopNorm : Math.random()) * ((def.rangedStopYMax || 215) - (def.rangedStopYMin || 180)))
+        : 0,
+      atRangedPos: false,
+      bannerArmorBuff: 0,
+      bannerSpeedBuff: 0,
+      bannerBuffed: false,
+      splitCount: def.splitCount || 0,
+      splitType: def.splitType || null,
+      splitHpRatio: def.splitHpRatio || 0,
       atBarricade: false,
       attackCooldown: 0.25,
       attackInterval: def.attackInterval || 1.0,
@@ -1361,11 +1492,46 @@ export class GameEngine {
   }
 
   updateEnemies(dt) {
+    // Banner Bearer aura pass (non-stacking; ignores other Banner Bearers)
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      en.bannerArmorBuff = 0;
+      en.bannerSpeedBuff = 0;
+      en.bannerBuffed = false;
+    }
+    for (let i = 0; i < this.enemies.length; i++) {
+      const src = this.enemies[i];
+      if (src.tacticalRole !== 'aura' || src.isEntering || src.hp <= 0) continue;
+      const def = ENEMY_TYPES[src.typeId] || ENEMY_TYPES.banner_bearer;
+      const r = def?.auraRadius || 92;
+      const r2 = r * r;
+      const normArmor = def?.auraArmorPct || 22;
+      const normSpeed = def?.auraSpeedPct || 0.15;
+      const bossArmor = def?.auraBossArmorPct || 10;
+      for (let j = 0; j < this.enemies.length; j++) {
+        if (i === j) continue;
+        const dst = this.enemies[j];
+        if (dst.isEntering || dst.isBonePillar || dst.tacticalRole === 'aura' || dst.hp <= 0) continue;
+        const dx = dst.x - src.x;
+        const dy = dst.y - src.y;
+        if (dx * dx + dy * dy <= r2) {
+          dst.bannerBuffed = true;
+          if (dst.isBoss) {
+            dst.bannerArmorBuff = Math.max(dst.bannerArmorBuff, bossArmor);
+          } else {
+            dst.bannerArmorBuff = Math.max(dst.bannerArmorBuff, normArmor);
+            dst.bannerSpeedBuff = Math.max(dst.bannerSpeedBuff, normSpeed);
+          }
+        }
+      }
+    }
+
     let bossRef = null;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       e.displayHp += (e.hp - e.displayHp) * Math.min(1, dt * 8.5);
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 8);
+      if (e.blastFlash > 0) e.blastFlash = Math.max(0, e.blastFlash - dt * 5.2);
       if (e.hitSquash > 0) e.hitSquash = Math.max(0, e.hitSquash - dt * 6.5);
       if (e.isBonePillar) {
         e.eruptAnim = Math.max(0, (e.eruptAnim || 0) - dt * 4.5);
@@ -1540,8 +1706,45 @@ export class GameEngine {
           });
           this.burstParticles(e.x, e.y, '#e879f9', 18);
         }
+      } else if (e.tacticalRole === 'ranged' && e.y >= Math.min(stopY, e.rangedStopY > 0 ? e.rangedStopY : stopY)) {
+        const rangedY = Math.min(stopY, e.rangedStopY > 0 ? e.rangedStopY : stopY);
+        e.y = rangedY;
+        e.atRangedPos = true;
+        e.atBarricade = false;
+        e.walkBlend = Math.max(0, (e.walkBlend ?? 1) - dt * 10);
+        e.attackCooldown -= dt;
+        if (e.attackCooldown <= 0) {
+          e.attackCooldown = (e.attackInterval || 2.15) * (e.slowTimer > 0 ? 1 + (e.slowPct || 0) * 0.45 : 1.0);
+          e.attackLunge = 1.0;
+          const regInfo = getRegionProgressForWave(this.state.wave);
+          const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.15 : 1;
+          const spitterDef = ENEMY_TYPES[e.typeId] || ENEMY_TYPES.acid_spitter;
+          const acidDmg = (e.damage || 11) * cycleMult;
+          const tx = Math.max(ROAD_LEFT + 18, Math.min(ROAD_RIGHT - 18, e.x));
+          const dx = tx - e.x;
+          const dy = Math.max(30, BASE_Y - (e.y + 4));
+          const dist = Math.hypot(dx, dy);
+          const spd = 250;
+          this.enemyProjectiles.push({
+            kind: 'acid',
+            x: e.x,
+            y: e.y + 4,
+            vx: (dx / dist) * spd,
+            vy: (dy / dist) * spd,
+            damage: acidDmg,
+            armorShredPct: spitterDef?.acidArmorShredPct || 10,
+            armorShredDur: spitterDef?.acidArmorDuration || 4.0,
+            maxStacks: spitterDef?.acidArmorMaxStacks || 2,
+            sourceEnemy: e,
+            life: 2.2,
+          });
+          if (!this.isLowFx() && this.particles.length < 150) {
+            this.burstParticles(e.x, e.y - 2, '#a3e635', 3);
+          }
+        }
       } else if (e.y >= stopY) {
         e.y = stopY;
+        e.atRangedPos = false;
         e.atBarricade = true;
         e.walkBlend = Math.max(0, (e.walkBlend ?? 1) - dt * 10);
         e.attackCooldown -= dt;
@@ -1554,7 +1757,8 @@ export class GameEngine {
           const cycleMult = regInfo.cycle > 1 ? 1 + (regInfo.cycle - 1) * 0.15 : 1;
           const roleMult = e.isBoss && e.bossRole === 'vanguard' ? 0.82 : 1.0;
           const rawDmg = (e.damage || 10) * roleMult * cycleMult * siegeRamp;
-          const mitigated = Math.max(1, Math.round(rawDmg * (1 - (this.barricadeArmorPct || 0) / 100)));
+          const effBarricadeArmor = Math.max(0, (this.barricadeArmorPct || 0) - (this.barricadeAcidStacks || 0) * 10);
+          const mitigated = Math.max(1, Math.round(rawDmg * (1 - effBarricadeArmor / 100)));
           const remainingHp = this.damageBarricade(mitigated, e);
           if (remainingHp <= 0) {
             this.triggerBarricadeBreach(e);
@@ -1563,11 +1767,14 @@ export class GameEngine {
         }
       } else {
         e.atBarricade = false;
+        e.atRangedPos = false;
+        const effStopY = (e.tacticalRole === 'ranged' && e.rangedStopY > 0) ? Math.min(stopY, e.rangedStopY) : stopY;
         const enrageMult = e.enraged ? 1.35 : 1;
         const hasteMult = e.hasteTimer > 0 ? 1.35 : 1;
-        const effSpeed = (e.slowTimer > 0 ? e.speed * (1 - e.slowPct) : e.speed) * enrageMult * hasteMult * LANE_WALK_SPEED_SCALE;
+        const bannerSpeedMult = 1 + (e.bannerSpeedBuff || 0);
+        const effSpeed = (e.slowTimer > 0 ? e.speed * (1 - e.slowPct) : e.speed) * enrageMult * hasteMult * bannerSpeedMult * LANE_WALK_SPEED_SCALE;
         const distMoved = effSpeed * dt;
-        e.y = Math.min(stopY, e.y + distMoved);
+        e.y = Math.min(effStopY, e.y + distMoved);
         const isT2 = (e.bossTier || 1) >= 2;
         const strideRate = e.isBoss ? (isT2 ? 0.17 : 0.19) : e.rigId === 'runner' ? 0.21 : e.rigId === 'armored' ? 0.24 : 0.26;
         e.walkPhase = (e.walkPhase ?? e.wobble) + distMoved * strideRate;
@@ -1637,18 +1844,48 @@ export class GameEngine {
                 });
               }
             }
-          } else if (!this.isLowFx() && (e.typeId === 'armored' || e.typeId === 'runner') && Math.random() < 0.35 && this.particles.length < 140) {
-            this.particles.push({
-              x: e.x + stepSign * 5,
-              y: e.y + e.radius * 0.58,
-              vx: stepSign * 8,
-              vy: -5,
-              size: 2.2,
-              color: '#a89a88',
-              isSmoke: true,
-              life: 0.24,
-              maxLife: 0.24,
-            });
+          } else if (!this.isLowFx() && this.particles.length < 145) {
+            if (e.typeId === 'magma_brute' && Math.random() < 0.45) {
+              this.particles.push({
+                x: e.x + stepSign * 6,
+                y: e.y + e.radius * 0.58,
+                vx: stepSign * (8 + Math.random() * 10),
+                vy: -14 - Math.random() * 10,
+                size: 2.1,
+                color: '#fb923c',
+                isSpark: true,
+                life: 0.24,
+                maxLife: 0.24,
+              });
+            } else if (e.tacticalRole === 'ranged' && Math.random() < 0.30) {
+              this.particles.push({
+                x: e.x + stepSign * 5,
+                y: e.y + e.radius * 0.58,
+                vx: stepSign * 6,
+                vy: -4,
+                size: 2.0,
+                color: '#a3e635',
+                life: 0.26,
+                maxLife: 0.26,
+              });
+            } else {
+              const isHeavyOrFast = e.typeId === 'armored' || e.typeId === 'runner'
+                || e.tacticalRole === 'aura' || e.tacticalRole === 'splitter';
+              const chance = isHeavyOrFast ? 0.45 : 0.22;
+              if (Math.random() < chance) {
+                this.particles.push({
+                  x: e.x + stepSign * 5,
+                  y: e.y + e.radius * 0.58,
+                  vx: stepSign * 8,
+                  vy: -5,
+                  size: 2.2,
+                  color: '#a89a88',
+                  isSmoke: true,
+                  life: 0.24,
+                  maxLife: 0.24,
+                });
+              }
+            }
           }
         }
       }
@@ -1790,6 +2027,8 @@ export class GameEngine {
       if (!rt) continue;
       rt.recoil = Math.max(0, rt.recoil - dt * 32);
       rt.flash = Math.max(0, rt.flash - dt * 12);
+      rt.kickPitch = Math.max(0, (rt.kickPitch || 0) - dt * 11.5);
+      rt.heat = Math.max(0, (rt.heat || 0) - dt * 0.42);
 
       if (!slot.unlocked || slot.level < 1) continue;
       const def = WEAPONS_BY_ID[slot.weaponId];
@@ -1803,13 +2042,19 @@ export class GameEngine {
       const target = this.selectTargetEnemy(pos, effRange, mode);
 
       if (target) {
+        const ammoType = def.ammoType || 'pistol';
+        const cmdBonuses = this.getFrameBonuses();
+        const effRate = Math.max(0.1, getWeaponFireRate(def, slot.level, this.state.weaponSpecs) * cmdBonuses.armyFireRateMult);
+        const period = 1 / effRate;
+        if (ammoType === 'railgun' || ammoType === 'cosmic') {
+          const chargeWin = Math.max(0.22, period * 0.55);
+          rt.charge = rt.cooldown > 0 ? Math.max(0, Math.min(1, 1 - rt.cooldown / chargeWin)) : 1;
+        } else {
+          rt.charge = 0;
+        }
         let lead = this.computeLeadAim(pos.x, pos.y, target, def.projectileSpeed);
         rt.angle = lead.angle;
         if (rt.cooldown <= 0) {
-          const cmdBonuses = this.getFrameBonuses();
-          const effRate = Math.max(0.1, getWeaponFireRate(def, slot.level, this.state.weaponSpecs) * cmdBonuses.armyFireRateMult);
-          const period = 1 / effRate;
-          const ammoType = def.ammoType || 'pistol';
           let shots = 0;
           while (rt.cooldown <= 0 && shots < 4) {
             const shotTarget = shots === 0 ? target : this.selectTargetEnemy(pos, effRange, mode);
@@ -1829,6 +2074,17 @@ export class GameEngine {
               : ammoType === 'rifle' ? 6.2
               : ammoType === 'minigun' || ammoType === 'cosmic' ? 3.5
               : 4.2;
+            rt.kickPitch = (ammoType === 'buckshot' || ammoType === 'slug_buck') ? 0.22
+              : (ammoType === 'rocket' || ammoType === 'thermobaric') ? 0.18
+              : (ammoType === 'sniper' || ammoType === 'railgun') ? 0.16
+              : ammoType === 'rifle' ? 0.08
+              : 0.045;
+            const heatAdd = def.id === 'minigun' ? 0.13
+              : def.id === 'lmg' ? 0.09
+              : (def.id === 'uzi' || def.id === 'smg' || ammoType === 'cosmic') ? 0.06
+              : 0;
+            if (heatAdd > 0) rt.heat = Math.min(1, (rt.heat || 0) + heatAdd);
+            rt.charge = 0;
             rt.flash = 1;
             rt.flashSeed = Math.random();
             this.fireWeapon(pos, lead.angle, def, slot.level, spec, { aimX: lead.aimX, aimY: lead.aimY });
@@ -1837,7 +2093,13 @@ export class GameEngine {
         }
       } else {
         rt.cooldown = Math.max(0, rt.cooldown);
-        rt.angle = slot.side === 'left' ? 0 : Math.PI;
+        rt.charge = Math.max(0, (rt.charge || 0) - dt * 3.0);
+        const baseAng = slot.side === 'left' ? 0 : Math.PI;
+        const desired = baseAng + Math.sin(this.time * 0.85 + (rt.scanPhase || 0)) * 0.22;
+        let dAng = desired - rt.angle;
+        while (dAng > Math.PI) dAng -= Math.PI * 2;
+        while (dAng < -Math.PI) dAng += Math.PI * 2;
+        rt.angle += dAng * Math.min(1, dt * 4.5);
       }
     }
   }
@@ -2094,6 +2356,44 @@ export class GameEngine {
     }
   }
 
+  updateEnemyProjectiles(dt) {
+    for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+      const p = this.enemyProjectiles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (!this.isLowFx() && Math.random() < 0.35 && this.particles.length < 150) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 4,
+          y: p.y + (Math.random() - 0.5) * 3,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -12 - Math.random() * 14,
+          size: 2.0,
+          color: '#a3e635',
+          life: 0.22,
+          maxLife: 0.22,
+        });
+      }
+      if (p.y >= BASE_Y - 6) {
+        this.enemyProjectiles.splice(i, 1);
+        if (!this.waveActive) continue;
+        this.barricadeAcidStacks = Math.min(p.maxStacks || 2, (this.barricadeAcidStacks || 0) + 1);
+        this.barricadeAcidTimer = Math.max(this.barricadeAcidTimer || 0, p.armorShredDur || 4.0);
+        const effBarricadeArmor = Math.max(0, (this.barricadeArmorPct || 0) - this.barricadeAcidStacks * (p.armorShredPct || 10));
+        const mitigated = Math.max(1, Math.round((p.damage || 10) * (1 - effBarricadeArmor / 100)));
+        this.burstParticles(p.x, BASE_Y, '#a3e635', 7);
+        this.shockwaves.push({ x: p.x, y: BASE_Y, radius: 22, color: '#a3e635', life: 0.22, maxLife: 0.22 });
+        const remHp = this.damageBarricade(mitigated, p.sourceEnemy || { x: p.x, y: BASE_Y });
+        if (remHp <= 0) {
+          this.triggerBarricadeBreach(p.sourceEnemy || { x: p.x, y: BASE_Y });
+          return;
+        }
+      } else if (p.life <= 0) {
+        this.enemyProjectiles.splice(i, 1);
+      }
+    }
+  }
+
   applySplashDamage(cx, cy, radius, damage, att = null, sourceId = null, spec = null) {
     this.addScreenShake(5.8, true);
     sound.playExplosion();
@@ -2110,6 +2410,17 @@ export class GameEngine {
         maxLife: 6.5,
       });
     }
+    const lightR = radius * 1.75;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      if (en.isEntering || en.isBonePillar) continue;
+      const d = Math.hypot(en.x - cx, en.y - cy);
+      if (d <= lightR) {
+        const intensity = Math.max(0.25, 1 - d / lightR);
+        en.blastFlash = Math.max(en.blastFlash || 0, intensity);
+        en.blastColor = (spec?.burnPct > 0 || sourceId === 'thermobaric') ? '#fb923c' : '#fde047';
+      }
+    }
     let hitCount = 0;
     let hitBoss = false;
     for (let j = this.enemies.length - 1; j >= 0; j--) {
@@ -2118,6 +2429,7 @@ export class GameEngine {
       if (Math.hypot(e.x - cx, e.y - cy) <= radius + e.radius) {
         hitCount += 1;
         if (e.isBoss) hitBoss = true;
+        e._lastHitBlast = { x: cx, y: cy, time: this.time };
         this.applyWorkshopOnHit(j, damage, e.x, e.y, '#fb923c', att, false, sourceId, spec);
       }
     }
@@ -2329,9 +2641,16 @@ export class GameEngine {
         effAmount = Math.max(1, Math.round(effAmount * (1 - 0.35 * (1 - armorIgnore * 0.75))));
       } else if (e.isBoss && e.vulnerableTimer > 0) {
         effAmount = Math.round(effAmount * (e.vulnMult || 1.35));
-      } else if (!e.isBoss && e.armorPct > 0 && !bypassArmor) {
-        const effArmorPct = e.armorPct * (1 - armorIgnore);
-        effAmount = Math.max(1, Math.round(effAmount * (1 - effArmorPct / 100)));
+      } else if (!e.isBoss && !bypassArmor) {
+        const totalArmorPct = Math.min(75, (e.armorPct || 0) + (e.bannerArmorBuff || 0));
+        if (totalArmorPct > 0) {
+          const effArmorPct = totalArmorPct * (1 - armorIgnore);
+          effAmount = Math.max(1, Math.round(effAmount * (1 - effArmorPct / 100)));
+        }
+      }
+      if (e.isBoss && e.bannerArmorBuff > 0 && !bypassArmor) {
+        const bossBannerDr = (e.bannerArmorBuff / 100) * (1 - armorIgnore * 0.75);
+        effAmount = Math.max(1, Math.round(effAmount * (1 - bossBannerDr)));
       }
       hpDmgDealt = Math.min(prevHp, effAmount);
       e.hp -= effAmount;
@@ -2386,7 +2705,12 @@ export class GameEngine {
     }
 
     if (e.hp <= 0) {
-      this.onEnemyKilled(e);
+      this.onEnemyKilled(e, {
+        isCrit,
+        isBlast: Boolean(e._lastHitBlast && Math.abs(this.time - e._lastHitBlast.time) < 0.05),
+        blastX: e._lastHitBlast?.x,
+        blastY: e._lastHitBlast?.y,
+      });
       const liveIdx = this.enemies.indexOf(e);
       if (liveIdx >= 0) this.enemies.splice(liveIdx, 1);
       return false;
@@ -2581,12 +2905,46 @@ export class GameEngine {
     }
   }
 
-  onEnemyKilled(e) {
+  onEnemyKilled(e, killMeta = null) {
     if (e.isBonePillar) {
       this.burstParticles(e.x, e.y, '#e4dac4', 10);
       this.burstParticles(e.x, e.y, '#7fffe0', 4);
       sound.playKill(true, false);
       return;
+    }
+    if (!e.isPreview) {
+      const maxCorpses = this.isLowFx() ? 10 : 28;
+      if (this.deathCorpses.length >= maxCorpses) this.deathCorpses.shift();
+      const isLaunch = Boolean(killMeta?.isCrit || killMeta?.isBlast) && !e.isBoss;
+      let dirX = Math.random() < 0.5 ? -1 : 1;
+      if (killMeta?.isBlast && Number.isFinite(killMeta.blastX)) {
+        dirX = (e.x - killMeta.blastX) >= 0 ? 1 : -1;
+      }
+      const maxLife = isLaunch ? 0.46 : (e.isBoss ? 0.62 : 0.36);
+      this.deathCorpses.push({
+        rigKey: e.rigId || e.typeId,
+        x: e.x,
+        y: e.y,
+        z: 0,
+        vx: isLaunch ? dirX * (52 + Math.random() * 52) : dirX * (18 + Math.random() * 24),
+        vy: isLaunch ? -(52 + Math.random() * 48) : -(20 + Math.random() * 22),
+        vz: isLaunch ? (145 + Math.random() * 65) : (52 + Math.random() * 38),
+        rot: 0,
+        vrot: isLaunch ? dirX * (7.5 + Math.random() * 4.0) : 0,
+        side: dirX,
+        targetRot: isLaunch ? dirX * 2.2 : dirX * (1.28 + Math.random() * 0.28),
+        isLaunch,
+        radius: e.radius,
+        isBoss: Boolean(e.isBoss),
+        bossTier: e.bossTier || 0,
+        bossScaleMult: e.bossScaleMult || 1,
+        visualScale: e.visualScale || 1,
+        tacticalRole: e.tacticalRole || null,
+        biomeSignature: e.biomeSignature || null,
+        isSwarmMite: Boolean(e.isSwarmMite),
+        life: maxLife,
+        maxLife,
+      });
     }
     this.waveDefeatedEnemies += 1;
     if (!e.isPreview && BESTIARY_BY_ID[e.typeId]) {
@@ -2699,6 +3057,38 @@ export class GameEngine {
       }
     }
 
+    if (e.tacticalRole === 'splitter' && !e.isPreview && !e.isSwarmMite) {
+      const splitCount = e.splitCount || 3;
+      const offsets = splitCount === 3 ? [-22, 0, 22] : [-16, 16];
+      const miteHp = Math.max(6, Math.round(e.maxHp * (e.splitHpRatio || 0.18)));
+      this.shockwaves.push({
+        x: e.x,
+        y: e.y + 4,
+        radius: 36,
+        color: '#f43f5e',
+        perspective: true,
+        life: 0.28,
+        maxLife: 0.28,
+      });
+      this.burstParticles(e.x, e.y, '#fb7185', 14);
+      for (let k = 0; k < offsets.length; k++) {
+        const dx = offsets[k];
+        this.spawnEnemy(e.splitType || 'swarm_mite', 1, { isPreview: e.isPreview });
+        const mite = this.enemies[this.enemies.length - 1];
+        if (mite) {
+          mite.x = Math.max(ROAD_LEFT + 14, Math.min(ROAD_RIGHT - 14, e.x + dx));
+          mite.y = Math.min(BASE_Y - 26, Math.max(20, e.y + (dx === 0 ? 4 : -4)));
+          mite.hp = miteHp;
+          mite.displayHp = miteHp;
+          mite.maxHp = miteHp;
+          mite.reward = 0;
+          mite.hitSquash = 0.65;
+          mite.hitFlash = 0.45;
+        }
+      }
+      if (!this.isSummonedBoss) this.waveTotalEnemies += offsets.length;
+    }
+
     // Kill-streak combo tracker & arena callout
     this.killStreak += 1;
     this.killStreakTimer = 1.65;
@@ -2728,9 +3118,10 @@ export class GameEngine {
     if (e.goldTagged) {
       this.burstParticles(dropOriginX, dropOriginY, '#fde047', 6);
     }
-    const totalReward = Math.max(1, Math.round(e.reward * goldMult));
-    const coinPieces = (this.bossHunt && e.isBoss) ? 0 : (e.isBoss ? 6 : 1);
-    const perCoin = Math.max(1, Math.round(totalReward / Math.max(1, coinPieces)));
+    const isNoReward = e.reward <= 0 || Boolean(e.isSwarmMite);
+    const totalReward = isNoReward ? 0 : Math.max(1, Math.round(e.reward * goldMult));
+    const coinPieces = (isNoReward || (this.bossHunt && e.isBoss)) ? 0 : (e.isBoss ? 6 : 1);
+    const perCoin = coinPieces > 0 ? Math.max(1, Math.round(totalReward / coinPieces)) : 0;
     for (let k = 0; k < coinPieces; k++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 28 + Math.random() * 52;
@@ -2748,7 +3139,7 @@ export class GameEngine {
 
     // Drop Bones (1 Bone = 1 Crate, balanced & capped at 10 per wave)
     let boneDrops = 0;
-    if (this.bossHunt && e.isBoss) {
+    if (isNoReward || (this.bossHunt && e.isBoss)) {
       boneDrops = 0;
     } else if (e.isBoss) {
       boneDrops = 3;
@@ -3004,6 +3395,35 @@ export class GameEngine {
       if (p.isSmoke) p.size += dt * 11;
       p.life -= dt;
       if (p.life <= 0) this.particles.splice(i, 1);
+    }
+  }
+
+  updateDeathCorpses(dt) {
+    for (let i = this.deathCorpses.length - 1; i >= 0; i--) {
+      const c = this.deathCorpses[i];
+      c.life -= dt;
+      if (c.life <= 0) {
+        this.deathCorpses.splice(i, 1);
+        continue;
+      }
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      const damp = Math.max(0, 1 - dt * 3.4);
+      c.vx *= damp;
+      c.vy *= damp;
+      c.vz -= 540 * dt;
+      c.z += c.vz * dt;
+      if (c.z < 0) {
+        c.z = 0;
+        c.vz = -c.vz * 0.24;
+        c.vx *= 0.65;
+        c.vy *= 0.65;
+      }
+      if (c.isLaunch) {
+        c.rot += c.vrot * dt;
+      } else {
+        c.rot += (c.targetRot - c.rot) * Math.min(1, dt * 11);
+      }
     }
   }
 

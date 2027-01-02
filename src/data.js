@@ -404,6 +404,7 @@ export const TARGET_PRIORITY_MODES = [
   { id: 'strongest', label: 'En Canlı', short: 'Canlı' },
   { id: 'armored', label: 'Zırhlı', short: 'Zırhlı' },
   { id: 'weakest', label: 'En Zayıf', short: 'Zayıf' },
+  { id: 'special', label: 'Özel', short: 'Özel' },
 ];
 
 export const TARGET_PRIORITY_BY_ID = Object.fromEntries(
@@ -836,9 +837,16 @@ export function getWeaponEffectiveWaveDps(weaponDef, level = 1, weaponSpecs = nu
   const magmaShareWave = stageProf.signatureType === 'magma_brute' ? stageProf.signatureShare : 0;
   const fireActiveShare = Math.max(0.35, 1 - magmaShareWave * 1.15);
 
-  // 4-stack additive burn discounted for magma fire immunity and ~2.1s average target burn lifetime
-  const effBurnStacks = Math.min(4, Math.max(1, rate * pellets * 1.5));
-  const burnFactor = 1 + Math.min(0.55, ((spec.burnPct || 0) * effBurnStacks * 0.72 * fireActiveShare) / (3.0 * Math.max(0.5, rate * pellets)));
+  // 4-stack additive burn calibrated to per-target hit rate (3s refresh window, magma immunity)
+  const rawBurnPct = spec.burnPct || 0;
+  let burnFactor = 1;
+  if (rawBurnPct > 0) {
+    const pelletTargetSpread = (pellets > 1 && !isBossWave) ? (1 + (pellets - 1) * 0.22 * density) : 1;
+    const hitsPerTargetSec = Math.max(0.25, (rate * pellets * doubleFactor) / pelletTargetSpread);
+    const stackRetention = Math.min(1, 4 / (hitsPerTargetSec * 3.0));
+    const burnRealization = isBossWave ? 0.90 : 0.75;
+    burnFactor = 1 + Math.min(1.10, rawBurnPct * stackRetention * burnRealization * fireActiveShare);
+  }
   const execFactor = (spec.executePct || 0) > 0 ? 1 / (0.65 + 0.35 / (1 + spec.executePct)) : 1;
 
   // Real wave armor reduction discounted by weapon armorIgnore
@@ -924,7 +932,7 @@ function getWaveTravelMetrics(wave = 1) {
   };
   const sigDef = signatureType ? ENEMY_TYPES[signatureType] : null;
   const sigEffHp = sigDef ? (sigDef.hp || 50) * (SIG_EFF_MULT[signatureType] || 1.25) : 0;
-  const avgBaseHp = baseMixHp * (1 - signatureShare) + sigEffHp * signatureShare;
+  const baseWithSigHp = baseMixHp * (1 - signatureShare) + sigEffHp * signatureShare;
 
   const travelSec = (def) => {
     const r = def?.radius || 14;
@@ -940,10 +948,33 @@ function getWaveTravelMetrics(wave = 1) {
       pArmored * armoredEffHp * travelSec(ENEMY_TYPES.armored)) /
     normWeightSum;
   const sigTravel = sigDef ? travelSec(sigDef) : baseMixTravel;
-  const totalAvgWeight = Math.max(1, avgBaseHp);
-  const avgTravelSec =
+  const baseWithSigTravel =
     (baseMixHp * (1 - signatureShare) * baseMixTravel + sigEffHp * signatureShare * sigTravel) /
-    totalAvgWeight;
+    Math.max(1, baseWithSigHp);
+
+  const tacMix = getTacticalWaveMix(w);
+  let avgBaseHp = baseWithSigHp;
+  let avgTravelSec = baseWithSigTravel;
+  if (tacMix.totalShare > 0) {
+    const podHp = (ENEMY_TYPES.swarm_pod?.hp || 74) * 1.54;
+    const spitterHp = (ENEMY_TYPES.acid_spitter?.hp || 46) * 1.12;
+    const bannerHp = (ENEMY_TYPES.banner_bearer?.hp || 96) * 1.28;
+    const podTravel = travelSec(ENEMY_TYPES.swarm_pod);
+    const spitterTravel = travelSec(ENEMY_TYPES.acid_spitter) * 0.85;
+    const bannerTravel = travelSec(ENEMY_TYPES.banner_bearer);
+    const remW = Math.max(0, 1 - tacMix.totalShare);
+    avgBaseHp =
+      baseWithSigHp * remW +
+      podHp * tacMix.swarm_pod +
+      spitterHp * tacMix.acid_spitter +
+      bannerHp * tacMix.banner_bearer;
+    avgTravelSec = (
+      baseWithSigHp * remW * baseWithSigTravel +
+      podHp * tacMix.swarm_pod * podTravel +
+      spitterHp * tacMix.acid_spitter * spitterTravel +
+      bannerHp * tacMix.banner_bearer * bannerTravel
+    ) / Math.max(1, avgBaseHp);
+  }
 
   let fastTravelSec = avgTravelSec;
   if (pRunner >= 0.15) {
@@ -1762,6 +1793,25 @@ export function getWaveBossScale(wave = 1) {
   return 1 + (w - 1) * 0.55 + (getDampedExpFactor(w, 1.084, 1.045, 1.028) - 1);
 }
 
+export function getTacticalWaveMix(wave = 1) {
+  const w = Math.max(1, Math.floor(wave || 1));
+  if (w < 25) {
+    return { swarm_pod: 0, acid_spitter: 0, banner_bearer: 0, totalShare: 0 };
+  }
+  if (w >= 91) {
+    return { swarm_pod: 0.07, acid_spitter: 0.07, banner_bearer: 0.06, totalShare: 0.20 };
+  }
+  const swarm_pod = w >= 55 ? 0.06 : 0.08;
+  const acid_spitter = w >= 71 ? 0.07 : (w >= 51 ? 0.06 : 0);
+  const banner_bearer = w >= 61 ? 0.05 : 0;
+  return {
+    swarm_pod,
+    acid_spitter,
+    banner_bearer,
+    totalShare: swarm_pod + acid_spitter + banner_bearer,
+  };
+}
+
 export function getStageWaveProfile(wave = 1) {
   const regInfo = getRegionProgressForWave(wave);
   const reg = regInfo.region;
@@ -2059,6 +2109,79 @@ export const ENEMY_TYPES = {
     shirtColor: '#4c1d95',
     canShiftSplit: true,
     biomeSignature: 'cosmic',
+  },
+  swarm_pod: {
+    id: 'swarm_pod',
+    rigId: 'swarm_pod',
+    visualScale: 1.14,
+    name: 'Sürü Kapsülü',
+    radius: 16,
+    speed: 26,
+    hp: 74,
+    reward: 10,
+    damage: 15,
+    attackInterval: 1.15,
+    color: '#f43f5e',
+    shirtColor: '#3b1d38',
+    tacticalRole: 'splitter',
+    splitCount: 3,
+    splitType: 'swarm_mite',
+    splitHpRatio: 0.18,
+  },
+  swarm_mite: {
+    id: 'swarm_mite',
+    rigId: 'runner',
+    visualScale: 0.66,
+    name: 'Sürü Paraziti',
+    radius: 7.5,
+    speed: 68,
+    hp: 14,
+    reward: 0,
+    damage: 5,
+    attackInterval: 0.78,
+    color: '#fb7185',
+    shirtColor: '#4c1d3d',
+    isSwarmMite: true,
+  },
+  acid_spitter: {
+    id: 'acid_spitter',
+    rigId: 'acid_spitter',
+    visualScale: 1.04,
+    name: 'Asit Tüküren',
+    radius: 13,
+    speed: 32,
+    hp: 46,
+    reward: 9,
+    damage: 11,
+    attackInterval: 2.15,
+    color: '#a3e635',
+    shirtColor: '#27272a',
+    tacticalRole: 'ranged',
+    rangedStopYMin: 180,
+    rangedStopYMax: 215,
+    acidArmorShredPct: 10,
+    acidArmorDuration: 4.0,
+    acidArmorMaxStacks: 2,
+  },
+  banner_bearer: {
+    id: 'banner_bearer',
+    rigId: 'banner_bearer',
+    visualScale: 1.08,
+    name: 'Sancaktar',
+    radius: 15,
+    speed: 25,
+    hp: 96,
+    armorPct: 15,
+    reward: 13,
+    damage: 18,
+    attackInterval: 1.25,
+    color: '#f59e0b',
+    shirtColor: '#991b1b',
+    tacticalRole: 'aura',
+    auraRadius: 92,
+    auraArmorPct: 22,
+    auraSpeedPct: 0.15,
+    auraBossArmorPct: 10,
   },
   boss: {
     id: 'boss',
@@ -2951,7 +3074,7 @@ export const BESTIARY_ENTRIES = [
     unlockWave: 1,
     danger: 1,
     accent: '#76e043',
-    portrait: './assets/units/arcade_rigs/walker_portrait.png?v=135',
+    portrait: './assets/units/arcade_rigs/walker_portrait.png?v=192',
     speedLabel: 'Orta (36)',
     traits: [
       'En yaygın sürü birimidir; kalabalık gruplar hâlinde barikata yürür.',
@@ -2969,7 +3092,7 @@ export const BESTIARY_ENTRIES = [
     unlockWave: 3,
     danger: 2,
     accent: '#fb923c',
-    portrait: './assets/units/arcade_rigs/runner_portrait.png?v=135',
+    portrait: './assets/units/arcade_rigs/runner_portrait.png?v=192',
     speedLabel: 'Çok Hızlı (62)',
     traits: [
       'Düşük canına rağmen yüksek koşu hızıyla barikata en hızlı ulaşan zombidir.',
@@ -2987,7 +3110,7 @@ export const BESTIARY_ENTRIES = [
     unlockWave: 6,
     danger: 3,
     accent: '#94a3b8',
-    portrait: './assets/units/arcade_rigs/armored_portrait.png?v=135',
+    portrait: './assets/units/arcade_rigs/armored_portrait.png?v=192',
     speedLabel: 'Yavaş (27)',
     traits: [
       'Çelik miğferi ve göğüs zırhıyla normal zombilerden ~3 kat fazla can taşır.',
@@ -3066,6 +3189,60 @@ export const BESTIARY_ENTRIES = [
       'Sıçrama anında yanına %35 canlı hızlı bir Kozmik Kopya bölünerek çıkartır.',
     ],
     weakness: 'Yıldırım zincirleme arkı, alan hasarlı patlayıcılar ve geniş menzilli taretler bölünen kopyaları anında süpürür.',
+    rewardBones: 2,
+  },
+  {
+    id: 'swarm_pod',
+    category: 'unit',
+    roleTag: 'TAKTİKSEL • BÖLÜNEN',
+    regionId: null,
+    regionLabel: 'Dalga 25+ & Kâbus',
+    unlockWave: 25,
+    danger: 3,
+    accent: '#f43f5e',
+    portrait: './assets/units/arcade_rigs/swarm_pod_portrait.png?v=1',
+    speedLabel: 'Yavaş (26) → Hızlı (68)',
+    traits: [
+      'Öldüğünde yanlara açılarak 3 küçük ve çok hızlı Sürü Paraziti bırakır.',
+      'Parazitler ekstra ödül vermez; ancak kalabalıklaşıp barikatı hızla yıpratabilir.',
+    ],
+    weakness: 'Alan hasarlı silahlar (RPG, Termobarik) ve delici/saçmalı taretler bölünen sürüyü tek hamlede temizler.',
+    rewardBones: 2,
+  },
+  {
+    id: 'acid_spitter',
+    category: 'unit',
+    roleTag: 'TAKTİKSEL • MENZİLLİ',
+    regionId: null,
+    regionLabel: 'Dalga 51+ & Kâbus',
+    unlockWave: 51,
+    danger: 4,
+    accent: '#a3e635',
+    portrait: './assets/units/arcade_rigs/acid_spitter_portrait.png?v=1',
+    speedLabel: 'Orta (32) • Menzilli',
+    traits: [
+      'Yolun üst-ortasında (180–215px) durarak barikata uzaktan asit topu fırlatır.',
+      'Her isabet barikat zırhını 4 sn boyunca -%10 aşındırır (en fazla 2 katman -%20).',
+    ],
+    weakness: 'Arka sıra kısa menzilli taretler yetişemez; uzun menzilli silahlarla veya Özel hedef önceliğiyle hemen indir.',
+    rewardBones: 2,
+  },
+  {
+    id: 'banner_bearer',
+    category: 'unit',
+    roleTag: 'TAKTİKSEL • AURA',
+    regionId: null,
+    regionLabel: 'Dalga 61+ & Kâbus',
+    unlockWave: 61,
+    danger: 4,
+    accent: '#f59e0b',
+    portrait: './assets/units/arcade_rigs/banner_bearer_portrait.png?v=1',
+    speedLabel: 'Yavaş (25) • Aura',
+    traits: [
+      '92px yarıçapındaki zombilere +%22 Zırh ve +%15 Hız aurası verir (Boss: +%10 Zırh).',
+      'Aura diğer Sancaktarları etkilemez, üst üste birikmez ve öldüğü an söner.',
+    ],
+    weakness: 'Kalabalık güçlenmeden Özel hedef önceliğini açıp Sancaktar’ı birincil hedef olarak kes.',
     rewardBones: 2,
   },
   {

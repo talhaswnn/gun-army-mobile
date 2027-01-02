@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Gun Army</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=165" />
+  <link rel="stylesheet" href="./styles.css?v=167" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -173,29 +173,29 @@
     <main class="arena-wrap">
       <canvas id="game-canvas" aria-label="Savaş Alanı"></canvas>
 
-      <button id="btn-wave-farm" class="arena-farm-btn hidden" type="button" aria-label="Önceki dalgada farm yap">
+      <button id="btn-wave-farm" class="arena-fab arena-farm-btn hidden" type="button" aria-label="Önceki dalgada farm yap">
         <img id="farm-ico-retreat" class="arena-farm-ico" src="./assets/ui/icon_wave_farm.png?v=1" alt="" aria-hidden="true" draggable="false" />
         <img id="farm-ico-return" class="arena-farm-ico arena-farm-ico-return hidden" src="./assets/ui/icon_wave_farm.png?v=1" alt="" aria-hidden="true" draggable="false" />
         <span id="farm-btn-wave" class="arena-farm-wave">D.1</span>
         <span id="badge-farm-loop" class="arena-fab-badge arena-farm-badge hidden" aria-hidden="true">↻</span>
       </button>
 
-      <button id="btn-open-formation" class="arena-formation-btn" type="button" aria-label="Dizilim ve Taktik">
+      <button id="btn-open-formation" class="arena-fab arena-formation-btn" type="button" aria-label="Dizilim ve Taktik">
         <img class="arena-formation-ico" src="./assets/ui/icon_formation.png?v=2" alt="" aria-hidden="true" draggable="false" />
-        <span id="badge-formation-preset" class="arena-formation-badge">1</span>
+        <span id="badge-formation-preset" class="arena-fab-badge arena-formation-badge">1</span>
       </button>
 
-      <button id="btn-open-missions" class="arena-missions-btn" type="button" aria-label="Görevler">
+      <button id="btn-open-missions" class="arena-fab arena-missions-btn" type="button" aria-label="Görevler">
         <img class="arena-missions-ico" src="./assets/ui/icon_missions.png?v=1" alt="" aria-hidden="true" draggable="false" />
         <span id="badge-missions" class="arena-fab-badge hidden">!</span>
       </button>
 
-      <button id="btn-open-stats" class="arena-stats-btn" type="button" aria-label="Hasar ve Güç Raporu">
+      <button id="btn-open-stats" class="arena-fab arena-stats-btn" type="button" aria-label="Hasar ve Güç Raporu">
         <img class="arena-stats-ico" src="./assets/ui/icon_stats.png?v=1" alt="" aria-hidden="true" draggable="false" />
         <span id="stats-power-dot" class="stats-power-dot is-good" aria-hidden="true"></span>
       </button>
 
-      <button id="btn-open-bestiary" class="arena-bestiary-btn" type="button" aria-label="Zombi Kataloğu">
+      <button id="btn-open-bestiary" class="arena-fab arena-bestiary-btn" type="button" aria-label="Zombi Kataloğu">
         <img class="arena-bestiary-ico" src="./assets/ui/icon_bestiary.png?v=1" alt="" aria-hidden="true" draggable="false" />
         <span id="badge-bestiary" class="arena-fab-badge hidden">1</span>
       </button>
@@ -1086,6 +1086,6 @@
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=191"></script>
+  <script type="module" src="./src/main.js?v=196"></script>
 </body>
 </html>

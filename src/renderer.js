@@ -13,10 +13,10 @@ import {
   PET_DEFS,
   PETS_BY_ID,
   WEAPONS_BY_ID,
-} from './data.js?v=188';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=188';
+} from './data.js?v=191';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=193';
 import { getArcadeWeaponSprite } from './arcadeWeapons.js?v=133';
-import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, computeArcadeEnemyPose } from './arcadeEnemies.js?v=188';
+import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, computeArcadeEnemyPose } from './arcadeEnemies.js?v=190';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=184';
 import {
   BASE_WEAPON_SPRITES,
@@ -27,7 +27,7 @@ import {
   LegacyCanvasRenderer,
   TERRAIN_SHAKE_BLEED,
   WEAPON_DRAW_WIDTH,
-} from './rendererLegacy.js?v=188';
+} from './rendererLegacy.js?v=193';
 import {
   bakeCommanderBodyTexture,
   bakeCommanderRifleTexture,
@@ -164,7 +164,7 @@ export class GameRenderer {
     this.arcadeRigSprites = {};
     for (const id of ARCADE_RIG_IDS) {
       const img = new Image();
-      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=188`;
+      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=192`;
       this.arcadeRigSprites[id] = img;
     }
 
@@ -335,6 +335,7 @@ export class GameRenderer {
     this.worldContainer.addChild(this.actorsLayer);
 
     this._enemyViews = [];
+    this._deathViews = [];
     this._weaponViews = [];
     this._dropViews = [];
     this._droneViews = [];
@@ -654,6 +655,7 @@ export class GameRenderer {
     };
     const bundle = {
       baseSource,
+      head: sp.head ? slice(sp.head) : null,
       torso: slice(sp.torso),
       arm_l: slice(sp.arm_l),
       arm_r: slice(sp.arm_r),
@@ -756,8 +758,11 @@ export class GameRenderer {
       const torso = new PIXI.Sprite(PIXI.Texture.EMPTY);
       const armL = new PIXI.Sprite(PIXI.Texture.EMPTY);
       const armR = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const head = new PIXI.Sprite(PIXI.Texture.EMPTY);
       const torsoFlash = new PIXI.Sprite(PIXI.Texture.EMPTY);
       torsoFlash.blendMode = 'add';
+      const headFlash = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      headFlash.blendMode = 'add';
       const sheen = new PIXI.Sprite(this.fx.softGlow);
       sheen.anchor.set(0.5);
       sheen.blendMode = 'add';
@@ -766,13 +771,105 @@ export class GameRenderer {
       reactor.blendMode = 'add';
       const fallbackCircle = new PIXI.Graphics();
 
-      container.addChild(cape, legBack, legFront, torso, armL, armR, reactor, sheen, torsoFlash, fallbackCircle);
+      container.addChild(cape, legBack, legFront, torso, armL, armR, head, reactor, sheen, torsoFlash, headFlash, fallbackCircle);
       this.actorsLayer.addChild(container);
-      v = { container, cape, legBack, legFront, torso, armL, armR, reactor, sheen, torsoFlash, fallbackCircle };
+      v = { container, cape, legBack, legFront, torso, armL, armR, head, reactor, sheen, torsoFlash, headFlash, fallbackCircle };
       this._enemyViews.push(v);
     }
     v.container.visible = true;
     return v;
+  }
+
+  _getDeathView(idx) {
+    let v = this._deathViews[idx];
+    if (!v) {
+      const container = new PIXI.Container();
+      const cape = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const legL = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const legR = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const torso = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const armL = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const armR = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      const head = new PIXI.Sprite(PIXI.Texture.EMPTY);
+      container.addChild(cape, legL, legR, torso, armL, armR, head);
+      container.visible = false;
+      this.actorsLayer.addChild(container);
+      v = { container, cape, legL, legR, torso, armL, armR, head };
+      this._deathViews.push(v);
+    }
+    v.container.visible = true;
+    return v;
+  }
+
+  _getEnemyBodyTint(e) {
+    if (e.isBoss) return WHITE_HEX;
+    if (e.biomeSignature === 'crystal') return 0xc4f2ff;
+    if (e.biomeSignature === 'radioactive') return 0xc2ff96;
+    if (e.biomeSignature === 'magma') return 0xffb085;
+    if (e.biomeSignature === 'cosmic') return 0xe2bfff;
+    if (e.isSwarmMite) return 0xff96b6;
+    return WHITE_HEX;
+  }
+
+  _renderDeathCorpses(engine) {
+    const list = engine.deathCorpses || [];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      const rigTex = this._getRigSubTextures(c.rigKey);
+      const sp = ARCADE_RIG_SPECS[c.rigKey];
+      const v = this._getDeathView(i);
+      if (!rigTex || !sp) {
+        v.container.visible = false;
+        continue;
+      }
+      const depthT = Math.max(0, Math.min(1, c.y / BASE_Y));
+      const depthScale = 0.9 + depthT * 0.22;
+      const isT2 = (c.bossTier || 1) >= 2;
+      const bossScale = c.isBoss ? (c.bossScaleMult || 1) : (c.visualScale || 1);
+      const sizeMult = (c.isBoss ? (isT2 ? 3.75 : 3.55) : 2.95) * bossScale * 1.28;
+      const baseSize = c.radius * sizeMult * depthScale;
+      const aspect = sp.aspect || ENEMY_ASPECT[c.rigKey] || 1;
+      const drawW = aspect >= 1 ? baseSize : baseSize * aspect;
+      const drawH = aspect >= 1 ? baseSize / aspect : baseSize;
+      const footY = c.y + c.radius * 0.58 * depthScale;
+      const fade = Math.max(0, Math.min(1, (c.life / Math.max(0.01, c.maxLife)) / 0.40));
+      const zScale = Math.max(0.45, 1 - c.z / 160);
+      this._addShadow(c.x, footY + 2, c.radius * depthScale * zScale, c.radius * 0.44 * depthScale * zScale, 0.34 * zScale * fade);
+
+      v.container.position.set(c.x, footY - c.z - drawH * 0.38);
+      v.container.rotation = c.rot;
+      v.container.alpha = fade;
+      v.container.scale.set(0.88 + fade * 0.12);
+      v.container.zIndex = footY - 2;
+
+      const bodyTint = this._getEnemyBodyTint(c);
+      const offY = (sp.bodyCenterY ?? -0.68) * drawH + drawH * 0.38;
+      const place = (sprite, tex, part, isTorso = false) => {
+        if (!tex || !part) {
+          sprite.visible = false;
+          return;
+        }
+        sprite.visible = true;
+        if (sprite.texture !== tex) sprite.texture = tex;
+        sprite.anchor.set(part.px, part.py);
+        sprite.position.set(isTorso ? 0 : part.ax * drawW, offY + (isTorso ? 0 : part.ay * drawH));
+        sprite.rotation = 0;
+        sprite.width = part.wFrac * drawW;
+        sprite.height = part.hFrac * drawH;
+        sprite.tint = bodyTint;
+        sprite.alpha = 1;
+      };
+      place(v.cape, rigTex.cape, sp.cape);
+      place(v.legL, rigTex.leg_l, sp.leg_l);
+      place(v.legR, rigTex.leg_r, sp.leg_r);
+      place(v.torso, rigTex.torso, sp.torso, true);
+      place(v.armL, rigTex.arm_l, sp.arm_l);
+      place(v.armR, rigTex.arm_r, sp.arm_r);
+      place(v.head, rigTex.head, sp.head);
+    }
+    for (let i = list.length; i < this._deathViews.length; i++) {
+      this._deathViews[i].container.visible = false;
+    }
   }
 
   _getWeaponView(idx) {
@@ -785,11 +882,15 @@ export class GameRenderer {
       charge.tint = 0xfff9d6;
       charge.blendMode = 'add';
       charge.visible = false;
+      const heatGlow = new PIXI.Sprite(this.fx.softGlow);
+      heatGlow.anchor.set(0.5);
+      heatGlow.blendMode = 'add';
+      heatGlow.visible = false;
       const muzzle = new PIXI.Sprite(this.fx.muzzleFlash);
       muzzle.anchor.set(4 / 64, 0.5);
       muzzle.blendMode = 'add';
       muzzle.visible = false;
-      pivot.addChild(gun, charge, muzzle);
+      pivot.addChild(gun, charge, heatGlow, muzzle);
 
       const badgeBg = new PIXI.Graphics();
       const lvText = new PIXI.Text({
@@ -806,7 +907,7 @@ export class GameRenderer {
 
       container.addChild(pivot, badgeBg, lvText);
       this.actorsLayer.addChild(container);
-      v = { container, pivot, gun, charge, muzzle, badgeBg, lvText, _lastBadgeKey: '' };
+      v = { container, pivot, gun, charge, heatGlow, muzzle, badgeBg, lvText, _lastBadgeKey: '' };
       this._weaponViews.push(v);
     }
     v.container.visible = true;
@@ -952,6 +1053,7 @@ export class GameRenderer {
     // L6 (mixed with L3 shadows, L4 auras, L5 dynamic lights, L7 HUD)
     this._renderBoneSpikeTelegraphs(engine, time);
     this._renderDrops(engine, time, lowFx);
+    this._renderDeathCorpses(engine);
     this._renderEnemies(engine, time, lowFx);
     this._renderWeapons(engine, time, lowFx);
     this._renderCommander(engine, time, lowFx);
@@ -1019,7 +1121,7 @@ export class GameRenderer {
     const hp = Math.max(0, engine.barricadeHp ?? maxHp);
     const hpPct = Math.max(0, Math.min(1, hp / maxHp));
     const hitFlash = engine.barricadeHitFlash || 0;
-    if (hpPct >= 0.70 && hitFlash <= 0 && !(hpPct < 0.30 && hp > 0)) return;
+    if (hpPct >= 0.70 && hitFlash <= 0 && !(hpPct < 0.30 && hp > 0) && !(engine.barricadeAcidStacks > 0)) return;
 
     const g = this.barricadeGfx;
     const barW = ROAD_RIGHT - ROAD_LEFT + 38;
@@ -1078,6 +1180,24 @@ export class GameRenderer {
       const vigA = 0.10 + 0.10 * Math.sin(time * 10);
       g.rect(ROAD_LEFT, BASE_Y - 38, ROAD_RIGHT - ROAD_LEFT, 48);
       g.fill({ color: 0xdc2626, alpha: vigA });
+    }
+
+    if (engine.barricadeAcidStacks > 0) {
+      const stacks = Math.min(2, engine.barricadeAcidStacks);
+      const pulse = 0.55 + 0.45 * Math.sin(time * 8);
+      const acidA = Math.min(0.92, (0.45 + stacks * 0.20) * (0.78 + pulse * 0.22));
+      const aL = pt(-barW / 2 + 4, -barH / 2 + 1);
+      const aR = pt(barW / 2 - 4, -barH / 2 + 1);
+      g.moveTo(aL.x, aL.y).lineTo(aR.x, aR.y);
+      g.stroke({ width: 2.2 + stacks * 0.9, color: 0xa3e635, alpha: acidA, cap: 'round' });
+      const dropCount = 2 + stacks;
+      for (let d = 0; d < dropCount; d++) {
+        const lx = -barW * 0.36 + (barW * 0.72 * d) / Math.max(1, dropCount - 1) + Math.sin(time * 3 + d * 2.1) * 4;
+        const ly = -barH / 2 + 2 + ((time * 10 + d * 5) % 8);
+        const dp = pt(lx, ly);
+        g.circle(dp.x, dp.y, 1.9 + (d % 2) * 0.9);
+        g.fill({ color: 0xd9f99d, alpha: acidA });
+      }
     }
   }
 
@@ -1273,9 +1393,11 @@ export class GameRenderer {
         v.legFront.visible = false;
         v.armL.visible = false;
         v.armR.visible = false;
+        v.head.visible = false;
         v.reactor.visible = false;
         v.sheen.visible = false;
         v.torsoFlash.visible = false;
+        v.headFlash.visible = false;
         v.fallbackCircle.visible = false;
         v.torso.visible = true;
         if (v.torso.texture !== this.fx.bonePillar) v.torso.texture = this.fx.bonePillar;
@@ -1438,12 +1560,27 @@ export class GameRenderer {
           gr.stroke({ width: 1.2, color: 0xfacc15, alpha: 0.65 });
         }
 
-        if (!e.isBoss && (e.biomeSignature || e.hasteTimer > 0)) {
-          const sigKey = e.biomeSignature || 'haste';
+        if (e.tacticalRole === 'aura') {
+          const auraR = 92;
+          const auraPulse = 0.55 + 0.45 * Math.sin(time * 4.2 + e.id * 5);
+          gr.ellipse(e.x, footY, auraR, auraR * 0.48);
+          gr.fill({ color: 0xf59e0b, alpha: 0.08 + auraPulse * 0.04 });
+          gr.stroke({ width: 1.8, color: 0xf59e0b, alpha: 0.46 + auraPulse * 0.24 });
+        }
+        if (e.bannerBuffed) {
+          const brx = e.radius * depthScale * 1.18 + 3;
+          gr.ellipse(e.x, footY, brx, brx * 0.48);
+          gr.stroke({ width: 1.5, color: 0xfbbf24, alpha: 0.78 });
+        }
+        if (!e.isBoss && (e.biomeSignature || e.tacticalRole || e.hasteTimer > 0)) {
+          const sigKey = e.biomeSignature || e.tacticalRole || 'haste';
           const sigHex = sigKey === 'crystal' ? 0x38d4ff
             : sigKey === 'radioactive' ? 0x76e043
               : sigKey === 'magma' ? 0xfb7e3c
-                : sigKey === 'cosmic' ? 0xc084fc : 0x4ade80;
+                : sigKey === 'cosmic' ? 0xc084fc
+                  : sigKey === 'ranged' ? 0xa3e635
+                    : sigKey === 'aura' ? 0xf59e0b
+                      : sigKey === 'splitter' ? 0xf43f5e : 0x4ade80;
           const rx = e.radius * depthScale * 1.28;
           const sg = this.groundGlowPool.next(this.fx.softGlow);
           sg.position.set(e.x, footY);
@@ -1452,7 +1589,7 @@ export class GameRenderer {
           sg.tint = sigHex;
           sg.alpha = 0.34;
           gr.ellipse(e.x, footY, rx * 0.86, rx * 0.86 * 0.48);
-          gr.stroke({ width: e.hasteTimer > 0 ? 2.0 : 1.5, color: sigHex, alpha: 0.86 });
+          gr.stroke({ width: (e.hasteTimer > 0 || e.tacticalRole) ? 1.9 : 1.5, color: sigHex, alpha: 0.86 });
         }
       }
 
@@ -1474,9 +1611,11 @@ export class GameRenderer {
         v.torso.visible = false;
         v.armL.visible = false;
         v.armR.visible = false;
+        v.head.visible = false;
         v.reactor.visible = false;
         v.sheen.visible = false;
         v.torsoFlash.visible = false;
+        v.headFlash.visible = false;
         v.fallbackCircle.visible = true;
         v.fallbackCircle.clear();
         const col = parseCssColor(e.color || '#4ade80', 0x4ade80).hex;
@@ -1485,6 +1624,7 @@ export class GameRenderer {
         v.fallbackCircle.stroke({ width: 2.5, color: INK_HEX });
       } else {
         v.fallbackCircle.visible = false;
+        const bodyTint = e.slowTimer > 0 ? 0x9be7ff : this._getEnemyBodyTint(e);
         const applyPart = (sprite, tex, pp) => {
           if (!tex || !pp) {
             sprite.visible = false;
@@ -1497,6 +1637,7 @@ export class GameRenderer {
           sprite.rotation = pp.rot;
           sprite.width = pp.w * pp.scaleX;
           sprite.height = pp.h * pp.scaleY;
+          sprite.tint = bodyTint;
           sprite.alpha = 1;
         };
 
@@ -1511,6 +1652,7 @@ export class GameRenderer {
         applyPart(v.torso, rigTex.torso, pose.torsoPose);
         applyPart(v.armL, rigTex.arm_l, pose.armPoseL);
         applyPart(v.armR, rigTex.arm_r, pose.armPoseR);
+        applyPart(v.head, rigTex.head, pose.headPose);
 
         // Boss chest reactor pulse
         if (e.isBoss && isT2) {
@@ -1553,20 +1695,34 @@ export class GameRenderer {
           v.sheen.visible = false;
         }
 
-        // GPU additive white hit-flash overlay on torso
+        // GPU additive white hit-flash or warm blast-light overlay on torso + head
+        const syncFlash = (flashSprite, tex, pp, tintHex, alphaVal) => {
+          if (!tex || !pp) {
+            flashSprite.visible = false;
+            return;
+          }
+          flashSprite.visible = true;
+          if (flashSprite.texture !== tex) flashSprite.texture = tex;
+          flashSprite.anchor.set(pp.part.px, pp.part.py);
+          flashSprite.position.set(isEntering ? (pp.x - e.x) : pp.x, pp.y);
+          flashSprite.rotation = pp.rot;
+          flashSprite.width = pp.w * pp.scaleX;
+          flashSprite.height = pp.h * pp.scaleY;
+          flashSprite.tint = tintHex;
+          flashSprite.alpha = alphaVal;
+        };
         if (e.hitFlash > 0.12) {
-          v.torsoFlash.visible = true;
-          if (v.torsoFlash.texture !== rigTex.torso) v.torsoFlash.texture = rigTex.torso;
-          const tp = pose.torsoPose;
-          v.torsoFlash.anchor.set(tp.part.px, tp.part.py);
-          v.torsoFlash.position.set(isEntering ? (tp.x - e.x) : tp.x, tp.y);
-          v.torsoFlash.rotation = tp.rot;
-          v.torsoFlash.width = tp.w * tp.scaleX;
-          v.torsoFlash.height = tp.h * tp.scaleY;
-          v.torsoFlash.tint = 0xfff5e0;
-          v.torsoFlash.alpha = Math.min(0.68, (e.hitFlash - 0.08) * 1.45);
+          const fAlpha = Math.min(0.68, (e.hitFlash - 0.08) * 1.45);
+          syncFlash(v.torsoFlash, rigTex.torso, pose.torsoPose, 0xfff5e0, fAlpha);
+          syncFlash(v.headFlash, rigTex.head, pose.headPose, 0xfff5e0, fAlpha * 0.9);
+        } else if (e.blastFlash > 0.08) {
+          const bHex = parseCssColor(e.blastColor || '#fb923c', 0xfb923c).hex;
+          const bAlpha = Math.min(0.62, e.blastFlash * 0.68);
+          syncFlash(v.torsoFlash, rigTex.torso, pose.torsoPose, bHex, bAlpha);
+          syncFlash(v.headFlash, rigTex.head, pose.headPose, bHex, bAlpha * 0.85);
         } else {
           v.torsoFlash.visible = false;
+          v.headFlash.visible = false;
         }
       }
 
@@ -1674,8 +1830,25 @@ export class GameRenderer {
         }
       }
 
+      // Soft accent glows for custom 6-part tactical rigs (no crude overlay shapes)
+      if (!e.isBoss && e.tacticalRole === 'ranged') {
+        const sacGlow = this.actorOverlayGlowPool.next(this.fx.softGlow);
+        sacGlow.position.set(e.x, bodyY - 2);
+        sacGlow.width = drawW * 0.90;
+        sacGlow.height = drawW * 0.62;
+        sacGlow.tint = 0xa3e635;
+        sacGlow.alpha = 0.28;
+      } else if (!e.isBoss && e.tacticalRole === 'splitter') {
+        const podGlow = this.actorOverlayGlowPool.next(this.fx.softGlow);
+        podGlow.position.set(e.x, bodyY);
+        podGlow.width = drawW * 0.90;
+        podGlow.height = drawW * 0.68;
+        podGlow.tint = 0xf43f5e;
+        podGlow.alpha = 0.26;
+      }
+
       // Armored overhead HP bar with smooth trailing damage fill
-      const barW = e.isBoss ? 72 : 26;
+      const barW = e.isBoss ? 72 : e.isSwarmMite ? 16 : 26;
       const barH = e.isBoss ? 7 : 4;
       const bx = e.x - barW / 2;
       const topFrac = e.isBoss ? (isT2 ? 1.04 : 1.03) : 1.02;
@@ -1704,7 +1877,11 @@ export class GameRenderer {
       const unitHpHex = e.biomeSignature === 'crystal' ? 0x38d4ff
         : e.biomeSignature === 'radioactive' ? 0x76e043
           : e.biomeSignature === 'magma' ? 0xfb7e3c
-            : e.biomeSignature === 'cosmic' ? 0xc084fc : 0xef3e36;
+            : e.biomeSignature === 'cosmic' ? 0xc084fc
+              : e.tacticalRole === 'ranged' ? 0xa3e635
+                : e.tacticalRole === 'aura' ? 0xf59e0b
+                  : e.tacticalRole === 'splitter' ? 0xf43f5e
+                    : e.isSwarmMite ? 0xfb7185 : 0xef3e36;
 
       if (pct > 0) {
         hg.roundRect(bx, by, barW * pct, barH, 1.4);
@@ -1773,10 +1950,12 @@ export class GameRenderer {
       v.container.zIndex = pos.y + 20;
 
       const aimingLeft = Math.abs(rt.angle) > Math.PI / 2;
+      const kick = rt.kickPitch || 0;
+      const effAngle = rt.angle + (aimingLeft ? kick : -kick);
       const wTex = this._getWeaponTexture(def.id);
-      v.pivot.rotation = rt.angle;
+      v.pivot.rotation = effAngle;
       const rec = rt.recoil || 0;
-      v.pivot.position.set(-Math.cos(rt.angle) * rec, -Math.sin(rt.angle) * rec);
+      v.pivot.position.set(-Math.cos(effAngle) * rec, -Math.sin(effAngle) * rec);
       v.pivot.scale.set(1, aimingLeft ? -1 : 1);
 
       let muzzleOffset = 30;
@@ -1787,15 +1966,19 @@ export class GameRenderer {
         muzzleOffset = wTex.muzzle || 30;
       }
 
-      if (def.id === 'railgun') {
-        const pulse = 0.25 + Math.sin(time * 9) * 0.25;
-        if (pulse > 0.05) {
+      const ammo = def.ammoType || 'pistol';
+      const chargeAmt = rt.charge || 0;
+      const heatAmt = rt.heat || 0;
+      if (def.id === 'railgun' || ammo === 'cosmic') {
+        const pulse = Math.max(chargeAmt, def.id === 'railgun' ? (0.20 + Math.sin(time * 9) * 0.16) : 0);
+        if (pulse > 0.08) {
           v.charge.visible = true;
-          v.charge.anchor.set(0, 0);
-          v.charge.position.set(-7.5, -2.5);
-          v.charge.width = 8;
-          v.charge.height = 2.4;
-          v.charge.alpha = pulse;
+          v.charge.anchor.set(0, 0.5);
+          v.charge.position.set(-7.5, -1.2);
+          v.charge.width = 7 + pulse * 10;
+          v.charge.height = 2.0 + pulse * 1.4;
+          v.charge.tint = ammo === 'cosmic' ? 0x2dd4bf : 0xfb923c;
+          v.charge.alpha = Math.min(0.95, 0.25 + pulse * 0.7);
         } else {
           v.charge.visible = false;
         }
@@ -1803,10 +1986,31 @@ export class GameRenderer {
         v.charge.visible = false;
       }
 
+      // Barrel overheat glow (Minigun/LMG/rapid fire) OR railgun/starbreaker muzzle charge core
+      if ((ammo === 'railgun' || ammo === 'cosmic') && chargeAmt > 0.35) {
+        v.heatGlow.visible = true;
+        v.heatGlow.position.set(muzzleOffset - 2, 0);
+        const s = 6 + chargeAmt * 14;
+        v.heatGlow.width = s;
+        v.heatGlow.height = s;
+        v.heatGlow.tint = ammo === 'cosmic' ? 0x2dd4bf : 0xfb923c;
+        v.heatGlow.alpha = Math.min(0.92, chargeAmt * 0.85);
+      } else if (heatAmt > 0.14) {
+        v.heatGlow.visible = true;
+        v.heatGlow.position.set(muzzleOffset - 3, 0);
+        const spinFlicker = def.id === 'minigun' ? (0.85 + Math.sin(time * 48 + i) * 0.2) : 1.0;
+        const s = (10 + heatAmt * 14) * spinFlicker;
+        v.heatGlow.width = s;
+        v.heatGlow.height = s;
+        v.heatGlow.tint = 0xff5518;
+        v.heatGlow.alpha = Math.min(0.72, heatAmt * 0.78);
+      } else {
+        v.heatGlow.visible = false;
+      }
+
       if (rt.flash > 0.1) {
         const f = rt.flash;
         const seed = rt.flashSeed || 0.5;
-        const ammo = def.ammoType || 'pistol';
         const isCosmic = ammo === 'cosmic';
         const isHeavy = ammo === 'sniper' || ammo === 'buckshot' || ammo === 'slug_buck' || ammo === 'rocket' || ammo === 'thermobaric' || ammo === 'railgun';
         const scaleLen = (isHeavy ? 0.78 : 0.55) * f * (0.85 + seed * 0.35);
@@ -1818,15 +2022,20 @@ export class GameRenderer {
         v.muzzle.alpha = Math.min(1, f * 1.25);
 
         if (!lowFx) {
-          const mx = pos.x + Math.cos(rt.angle) * (muzzleOffset + 6 - rec);
-          const my = pos.y + Math.sin(rt.angle) * (muzzleOffset + 6 - rec);
+          const mx = pos.x + Math.cos(effAngle) * (muzzleOffset + 6 - rec);
+          const my = pos.y + Math.sin(effAngle) * (muzzleOffset + 6 - rec);
           this._addGroundLight(mx, my, isHeavy ? 68 : 46, isCosmic ? 0x2dd4bf : 0xffa838, Math.min(0.72, f * 0.62));
+          if (f > 0.25 && (ammo === 'rocket' || ammo === 'thermobaric')) {
+            const bx = pos.x - Math.cos(effAngle) * 16;
+            const by = pos.y - Math.sin(effAngle) * 16;
+            this._addGroundLight(bx, by, 38, 0xf97316, Math.min(0.50, f * 0.42));
+          }
         }
       } else {
         v.muzzle.visible = false;
       }
 
-      // Level pill + active spec pip (dirty-checked!)
+      // Level pill + 1-3 tier specialization evolution pips (dirty-checked!)
       const activeSpecs = getActiveWeaponSpecs(slot.weaponId, slot.level, engine.state.weaponSpecs);
       const specCount = activeSpecs.length;
       const badgeKey = `${slot.level > 1 ? 1 : 0}|${specCount}|${slot.side}`;
@@ -1840,13 +2049,28 @@ export class GameRenderer {
         bg.stroke({ width: 1, color: 0x111317 });
         if (specCount > 0) {
           const pipOff = padHalf - 7.5;
-          const gx = slot.side === 'left' ? -pipOff : pipOff;
-          const gy = -pipOff;
-          bg.circle(gx, gy, 3.3);
-          bg.fill({ color: INK_HEX });
-          bg.circle(gx, gy, 2.0);
-          bg.fill({ color: specCount >= 3 ? 0x4ade80 : 0xf2c849 });
+          const dir = slot.side === 'left' ? 1 : -1;
+          for (let p = 0; p < Math.min(3, specCount); p++) {
+            const gx = (slot.side === 'left' ? -pipOff : pipOff) + dir * p * 6.5;
+            const gy = -pipOff;
+            bg.circle(gx, gy, 3.1);
+            bg.fill({ color: INK_HEX });
+            bg.circle(gx, gy, 1.9);
+            bg.fill({ color: p === 2 ? 0x4ade80 : 0xf2c849 });
+          }
         }
+      }
+      // Subtle rotating evolution energy arcs on pad perimeter for Lv.20+ (2-3 perks)
+      if (specCount >= 2 && !lowFx) {
+        const arcCol = specCount >= 3 ? 0x4ade80 : 0xfbbf24;
+        const aBase = time * (specCount >= 3 ? 1.45 : 0.95) + i * 1.1;
+        for (let k = 0; k < 2; k++) {
+          const a0 = aBase + k * Math.PI;
+          const a1 = a0 + 0.92;
+          this.slotRangeGfx.moveTo(pos.x + Math.cos(a0) * 27, pos.y + Math.sin(a0) * 27);
+          this.slotRangeGfx.arc(pos.x, pos.y, 27, a0, a1);
+        }
+        this.slotRangeGfx.stroke({ width: 1.6, color: arcCol, alpha: 0.45, cap: 'round' });
       }
       v.lvText.position.set(0, 30.0);
       setTextCached(v.lvText, `Sv.${slot.level}`, slot.level > 1 ? 0xf5da82 : 0xe6e0d2);
@@ -2070,6 +2294,29 @@ export class GameRenderer {
         w.alpha = 0.88;
         if (isMinigun && !lowFx) {
           this._addGroundLight(p.x, p.y, 22, 0xfb923c, 0.22);
+        }
+      }
+    }
+
+    // Enemy acid projectiles (drawn on L9 lightningGfx so they remain vivid above actors)
+    const eProj = engine.enemyProjectiles || [];
+    if (eProj.length > 0) {
+      const ag = this.lightningGfx;
+      for (let i = 0; i < eProj.length; i++) {
+        const p = eProj[i];
+        const ang = Math.atan2(p.vy, p.vx);
+        const tx = p.x - Math.cos(ang) * 11;
+        const ty = p.y - Math.sin(ang) * 11;
+        ag.moveTo(tx, ty).lineTo(p.x, p.y);
+        ag.stroke({ width: 4.0, color: 0x84cc16, alpha: 0.45, cap: 'round' });
+        ag.circle(p.x, p.y, 5.2);
+        ag.fill({ color: DARK_INK_HEX });
+        ag.circle(p.x, p.y, 3.8);
+        ag.fill({ color: 0xa3e635 });
+        ag.circle(p.x - 1, p.y - 1, 1.6);
+        ag.fill({ color: 0xecfccb });
+        if (!lowFx) {
+          this._addGroundLight(p.x, p.y, 26, 0xa3e635, 0.35);
         }
       }
     }
@@ -2333,6 +2580,24 @@ export class GameRenderer {
 
   _renderBossEntranceOverlay(engine) {
     const g = this.bannerGfx;
+    // Subtle biome atmosphere edge vignette (0 FPS cost, skipped in lowFxMode)
+    if (!engine.state?.lowFxMode) {
+      const atmMap = {
+        desert: 0xf59e0b,
+        crystal: 0x38bdf8,
+        radioactive: 0x84cc16,
+        magma: 0xf97316,
+        cosmic: 0xa855f7,
+        bone: 0x2dd4bf,
+      };
+      const atmHex = atmMap[this.biomeId] ?? 0xf59e0b;
+      g.rect(0, 0, WORLD_W, 18);
+      g.rect(0, WORLD_H - 18, WORLD_W, 18);
+      g.fill({ color: atmHex, alpha: 0.09 });
+      g.rect(0, 18, WORLD_W, 12);
+      g.rect(0, WORLD_H - 30, WORLD_W, 12);
+      g.fill({ color: atmHex, alpha: 0.04 });
+    }
     if (engine.bossVignette > 0) {
       const vigHex = engine.bossVignetteColor === '#22d3ee' ? 0x0ea5e9 : 0xdc2626;
       const a = engine.bossVignette * 0.22;

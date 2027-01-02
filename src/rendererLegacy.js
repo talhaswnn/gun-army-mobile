@@ -1,7 +1,7 @@
-import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=188';
-import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=188';
+import { COMMANDER_GEAR_SETS, computeCommanderBonuses, getActiveWeaponSpecs, getRegionProgressForWave, PET_DEFS, PETS_BY_ID, RARITIES, WEAPONS_BY_ID } from './data.js?v=191';
+import { BASE_Y, getSlotPosition, ROAD_LEFT, ROAD_RIGHT, WORLD_H, WORLD_W } from './engine.js?v=193';
 import { drawArcadeWeapon } from './arcadeWeapons.js?v=133';
-import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=188';
+import { ARCADE_RIG_IDS, ARCADE_RIG_SPECS, drawArcadeEnemy, getArcadeEnemyHopY } from './arcadeEnemies.js?v=190';
 import { getArcadeCoreDataUrl } from './arcadeUiArt.js?v=184';
 import { drawCommanderRankInsignia } from './rendererTextures.js?v=188';
 
@@ -240,7 +240,7 @@ export class LegacyCanvasRenderer {
     this.arcadeRigSprites = {};
     for (const id of ARCADE_RIG_IDS) {
       const img = new Image();
-      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=188`;
+      img.src = `./assets/units/arcade_rigs/${id}_rig.png?v=192`;
       this.arcadeRigSprites[id] = img;
     }
 
@@ -857,7 +857,7 @@ export class LegacyCanvasRenderer {
     const hitFlash = engine.barricadeHitFlash || 0;
     const lowFx = engine.state?.lowFxMode;
 
-    if (hpPct >= 0.70 && hitFlash <= 0 && !(hpPct < 0.30 && hp > 0)) return;
+    if (hpPct >= 0.70 && hitFlash <= 0 && !(hpPct < 0.30 && hp > 0) && !(engine.barricadeAcidStacks > 0)) return;
 
     const barW = ROAD_RIGHT - ROAD_LEFT + 38;
     const barH = 25;
@@ -932,6 +932,32 @@ export class LegacyCanvasRenderer {
       const vigA = (0.10 + 0.10 * Math.sin(engine.time * 10)).toFixed(3);
       ctx.fillStyle = `rgba(220, 38, 38, ${vigA})`;
       ctx.fillRect(ROAD_LEFT, BASE_Y - 38, ROAD_RIGHT - ROAD_LEFT, 48);
+    }
+
+    if (engine.barricadeAcidStacks > 0) {
+      const stacks = Math.min(2, engine.barricadeAcidStacks);
+      const pulse = 0.55 + 0.45 * Math.sin(engine.time * 8);
+      const acidA = Math.min(0.92, (0.45 + stacks * 0.20) * (0.78 + pulse * 0.22));
+      ctx.save();
+      ctx.translate(WORLD_W / 2, BASE_Y + 3);
+      ctx.rotate(-0.048);
+      ctx.strokeStyle = `rgba(163, 230, 53, ${acidA.toFixed(3)})`;
+      ctx.lineWidth = 2.2 + stacks * 0.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-barW / 2 + 4, -barH / 2 + 1);
+      ctx.lineTo(barW / 2 - 4, -barH / 2 + 1);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(217, 249, 157, ${acidA.toFixed(3)})`;
+      const dropCount = 2 + stacks;
+      for (let d = 0; d < dropCount; d++) {
+        const lx = -barW * 0.36 + (barW * 0.72 * d) / Math.max(1, dropCount - 1) + Math.sin(engine.time * 3 + d * 2.1) * 4;
+        const ly = -barH / 2 + 2 + ((engine.time * 10 + d * 5) % 8);
+        ctx.beginPath();
+        ctx.arc(lx, ly, 1.9 + (d % 2) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -1934,13 +1960,15 @@ export class LegacyCanvasRenderer {
       ctx.ellipse(pos.x, pos.y + 4, 10, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      const aimingLeft = Math.abs(rt.angle) > Math.PI / 2;
+      const kick = rt.kickPitch || 0;
+      const effAngle = rt.angle + (aimingLeft ? kick : -kick);
       ctx.save();
       ctx.translate(pos.x, pos.y);
-      ctx.rotate(rt.angle);
+      ctx.rotate(effAngle);
       ctx.translate(-rt.recoil, 0);
 
       // Flip vertically when aiming left so weapon silhouette stays right-side-up
-      const aimingLeft = Math.abs(rt.angle) > Math.PI / 2;
       if (aimingLeft) ctx.scale(1, -1);
 
       const sprite = this.weaponSprites[def.spriteId || def.id];
@@ -2118,6 +2146,22 @@ export class LegacyCanvasRenderer {
         ctx.restore();
       }
 
+      if ((rt.heat || 0) > 0.14) {
+        const ha = Math.min(0.72, rt.heat * 0.78);
+        ctx.fillStyle = `rgba(255, 85, 24, ${ha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(muzzleOffset - 3, 0, 3.2 + rt.heat * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if ((def.ammoType === 'railgun' || def.ammoType === 'cosmic') && (rt.charge || 0) > 0.15) {
+        const ca = Math.min(0.88, rt.charge * 0.85);
+        ctx.fillStyle = def.ammoType === 'cosmic'
+          ? `rgba(45, 212, 191, ${ca.toFixed(2)})`
+          : `rgba(251, 146, 60, ${ca.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(muzzleOffset - 2, 0, 2.4 + rt.charge * 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.restore();
 
       // Crisp micro level tag tucked cleanly on bottom rim of chunky 56x56 square mount
@@ -2190,6 +2234,58 @@ export class LegacyCanvasRenderer {
     if (sorted.length > 1) {
       sorted.sort((a, b) => a.y - b.y);
     }
+
+    // 0. Death corpse topple/launch pool beneath live enemies
+    if (Array.isArray(engine.deathCorpses) && engine.deathCorpses.length > 0) {
+      for (const c of engine.deathCorpses) {
+        const sp = ARCADE_RIG_SPECS[c.rigKey];
+        const atlasImg = this.arcadeRigSprites[c.rigKey];
+        if (!sp || !atlasImg || !atlasImg.complete || atlasImg.naturalWidth === 0) continue;
+        const depthT = Math.max(0, Math.min(1, c.y / BASE_Y));
+        const depthScale = 0.9 + depthT * 0.22;
+        const isT2 = (c.bossTier || 1) >= 2;
+        const themeUnitBoost = this.theme === 'arcade' ? 1.28 : 1.05;
+        const bossScale = c.isBoss ? (c.bossScaleMult || 1) : (c.visualScale || 1);
+        const sizeMult = (c.isBoss ? (isT2 ? 3.75 : 3.55) : 2.95) * bossScale * themeUnitBoost;
+        const baseSize = c.radius * sizeMult * depthScale;
+        const aspect = sp.aspect || ENEMY_ASPECT[c.rigKey] || 1;
+        const drawW = aspect >= 1 ? baseSize : baseSize * aspect;
+        const drawH = aspect >= 1 ? baseSize / aspect : baseSize;
+        const footY = c.y + c.radius * 0.58 * depthScale;
+        const fade = Math.max(0, Math.min(1, (c.life / Math.max(0.01, c.maxLife)) / 0.40));
+        const zScale = Math.max(0.45, 1 - c.z / 160);
+
+        ctx.save();
+        ctx.fillStyle = `rgba(6, 8, 12, ${(0.34 * zScale * fade).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(c.x, footY + 2, c.radius * depthScale * zScale, c.radius * 0.44 * depthScale * zScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sc = 0.88 + fade * 0.12;
+        ctx.translate(c.x, footY - c.z - drawH * 0.38);
+        ctx.rotate(c.rot);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = fade;
+        const offY = (sp.bodyCenterY ?? -0.68) * drawH + drawH * 0.38;
+        const drawCorpsePart = (part, isTorso = false) => {
+          if (!part) return;
+          const pw = part.wFrac * drawW;
+          const ph = part.hFrac * drawH;
+          const dx = isTorso ? 0 : part.ax * drawW;
+          const dy = offY + (isTorso ? 0 : part.ay * drawH);
+          ctx.drawImage(atlasImg, part.sx, part.sy, part.sw, part.sh, dx - pw * part.px, dy - ph * part.py, pw, ph);
+        };
+        drawCorpsePart(sp.cape);
+        drawCorpsePart(sp.leg_l);
+        drawCorpsePart(sp.leg_r);
+        drawCorpsePart(sp.torso, true);
+        drawCorpsePart(sp.arm_l);
+        drawCorpsePart(sp.arm_r);
+        drawCorpsePart(sp.head);
+        ctx.restore();
+      }
+    }
+
     for (const e of sorted) {
       const depthT = Math.max(0, Math.min(1, e.y / BASE_Y));
       const depthScale = 0.9 + depthT * 0.22;
@@ -2385,9 +2481,36 @@ export class LegacyCanvasRenderer {
         ctx.restore();
       }
 
+      // 4.4 Banner Bearer ground aura & buffed ally ring
+      if (e.tacticalRole === 'aura') {
+        const auraR = 92;
+        const auraPulse = 0.55 + 0.45 * Math.sin(engine.time * 4.2 + e.id * 5);
+        ctx.save();
+        ctx.translate(e.x, footY);
+        ctx.scale(1, 0.48);
+        ctx.fillStyle = `rgba(245, 158, 11, ${(0.08 + auraPulse * 0.04).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(245, 158, 11, ${(0.46 + auraPulse * 0.24).toFixed(3)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (e.bannerBuffed) {
+        const brx = e.radius * depthScale * 1.18 + 3;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(e.x, footY, brx, brx * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // 4.5 Biome signature unit ground auras & haste glow (cached _getGlowSprite)
-      if (!e.isBoss && (e.biomeSignature || e.hasteTimer > 0)) {
-        const sigKey = e.biomeSignature || 'haste';
+      if (!e.isBoss && (e.biomeSignature || e.tacticalRole || e.hasteTimer > 0)) {
+        const sigKey = e.biomeSignature || e.tacticalRole || 'haste';
         const sigCfg = sigKey === 'crystal'
           ? { key: 'sig_crystal', fill: 'rgba(56, 212, 255, 0.30)', stroke: 'rgba(103, 232, 249, 0.85)' }
           : sigKey === 'radioactive'
@@ -2396,7 +2519,13 @@ export class LegacyCanvasRenderer {
               ? { key: 'sig_magma', fill: 'rgba(251, 126, 60, 0.36)', stroke: 'rgba(253, 186, 116, 0.86)' }
               : sigKey === 'cosmic'
                 ? { key: 'sig_cosmic', fill: 'rgba(192, 132, 252, 0.34)', stroke: 'rgba(232, 121, 249, 0.86)' }
-                : { key: 'sig_haste', fill: 'rgba(74, 222, 128, 0.24)', stroke: 'rgba(134, 239, 172, 0.82)' };
+                : sigKey === 'ranged'
+                  ? { key: 'sig_ranged', fill: 'rgba(163, 230, 53, 0.34)', stroke: 'rgba(190, 242, 100, 0.90)' }
+                  : sigKey === 'aura'
+                    ? { key: 'sig_aura', fill: 'rgba(245, 158, 11, 0.34)', stroke: 'rgba(252, 211, 77, 0.90)' }
+                    : sigKey === 'splitter'
+                      ? { key: 'sig_splitter', fill: 'rgba(244, 63, 94, 0.34)', stroke: 'rgba(251, 113, 133, 0.90)' }
+                      : { key: 'sig_haste', fill: 'rgba(74, 222, 128, 0.24)', stroke: 'rgba(134, 239, 172, 0.82)' };
         const rx = e.radius * depthScale * 1.28;
         ctx.save();
         ctx.translate(e.x, footY);
@@ -2404,7 +2533,7 @@ export class LegacyCanvasRenderer {
         const auraImg = this._getGlowSprite(sigCfg.key, [[0.25, sigCfg.fill], [1, 'rgba(0,0,0,0)']]);
         if (auraImg) ctx.drawImage(auraImg, -rx, -rx, rx * 2, rx * 2);
         ctx.strokeStyle = sigCfg.stroke;
-        ctx.lineWidth = e.hasteTimer > 0 ? 2.0 : 1.5;
+        ctx.lineWidth = (e.hasteTimer > 0 || e.tacticalRole) ? 1.9 : 1.5;
         ctx.beginPath();
         ctx.arc(0, 0, rx * 0.86, 0, Math.PI * 2);
         ctx.stroke();
@@ -2634,7 +2763,7 @@ export class LegacyCanvasRenderer {
       }
 
       // 6. Armored overhead health bar with smooth trailing damage fill
-      const bw = isArcade ? (e.isBoss ? 72 : 26) : (e.isBoss ? 76 : 30);
+      const bw = isArcade ? (e.isBoss ? 72 : e.isSwarmMite ? 16 : 26) : (e.isBoss ? 76 : e.isSwarmMite ? 18 : 30);
       const bh = isArcade ? (e.isBoss ? 7 : 4) : (e.isBoss ? 7 : 4);
       const bx = e.x - bw / 2;
       const topFrac = isArcade
@@ -2681,7 +2810,15 @@ export class LegacyCanvasRenderer {
               ? '#fb7e3c'
               : e.biomeSignature === 'cosmic'
                 ? '#c084fc'
-                : '#ef3e36';
+                : e.tacticalRole === 'ranged'
+                  ? '#a3e635'
+                  : e.tacticalRole === 'aura'
+                    ? '#f59e0b'
+                    : e.tacticalRole === 'splitter'
+                      ? '#f43f5e'
+                      : e.isSwarmMite
+                        ? '#fb7185'
+                        : '#ef3e36';
         ctx.fillStyle = e.isBoss ? bossHpFill : unitHpFill;
         ctx.beginPath();
         ctx.roundRect(bx, by, bw * pct, bh, 1.4);
@@ -3627,6 +3764,36 @@ export class LegacyCanvasRenderer {
       }
 
       ctx.restore();
+    }
+
+    // Enemy acid projectiles
+    if (Array.isArray(engine.enemyProjectiles) && engine.enemyProjectiles.length > 0) {
+      for (const p of engine.enemyProjectiles) {
+        const ang = Math.atan2(p.vy, p.vx);
+        const tx = p.x - Math.cos(ang) * 11;
+        const ty = p.y - Math.sin(ang) * 11;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(132, 204, 22, 0.45)';
+        ctx.lineWidth = 4.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.fillStyle = '#0d0f14';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a3e635';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ecfccb';
+        ctx.beginPath();
+        ctx.arc(p.x - 1, p.y - 1, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }
 

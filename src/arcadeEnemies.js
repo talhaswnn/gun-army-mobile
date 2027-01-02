@@ -4,41 +4,81 @@
 // with rigid-body torso joint attachment, 3/4 stepping & Boss cape wave
 // ============================================================================
 
-export const ARCADE_RIG_IDS = ['walker', 'runner', 'armored', 'boss', 'boss_t2', 'boss_bio', 'boss_magma', 'boss_cosmic', 'boss_bone'];
+export const ARCADE_RIG_IDS = ['walker', 'runner', 'armored', 'acid_spitter', 'banner_bearer', 'swarm_pod', 'boss', 'boss_t2', 'boss_bio', 'boss_magma', 'boss_cosmic', 'boss_bone'];
 
 export const ARCADE_RIG_SPECS = {
   walker: {
-    aspect: 0.5953,
-    bodyCenterY: -0.6872,
-    atlasW: 280,
-    atlasH: 149,
-    torso: { wFrac: 0.7519, hFrac: 0.6295, px: 0.4816, py: 0.5, ax: 0.0, ay: 0.0, sx: 4, sy: 4, sw: 100, sh: 141 },
-    arm_l: { wFrac: 0.3008, hFrac: 0.3616, px: 0.7442, py: 0.1856, ax: -0.2857, ay: 0.0796, sx: 108, sy: 4, sw: 40, sh: 81 },
-    arm_r: { wFrac: 0.2932, hFrac: 0.317, px: 0.125, py: 0.2826, ax: 0.2442, ay: 0.07, sx: 152, sy: 4, sw: 39, sh: 71 },
-    leg_l: { wFrac: 0.2632, hFrac: 0.4286, px: 0.4696, py: 0.164, ax: -0.1382, ay: 0.3333, sx: 195, sy: 4, sw: 35, sh: 96, soleGapFrac: 0.0 },
-    leg_r: { wFrac: 0.3158, hFrac: 0.308, px: 0.4559, py: 0.2277, ax: 0.1336, ay: 0.3333, sx: 234, sy: 4, sw: 42, sh: 69, soleGapFrac: 0.1193 },
+    aspect: 0.6882,
+    bodyCenterY: -0.5296,
+    atlasW: 324,
+    atlasH: 92,
+    head: { wFrac: 0.5234, hFrac: 0.3871, px: 0.4925, py: 0.8912, ax: -0.0039, ay: -0.1254, sx: 4, sy: 4, sw: 67, sh: 72 },
+    torso: { wFrac: 0.4609, hFrac: 0.3387, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 75, sy: 4, sw: 59, sh: 63 },
+    arm_l: { wFrac: 0.3203, hFrac: 0.4516, px: 0.8898, py: 0.1271, ax: -0.2189, ay: -0.0904, sx: 138, sy: 4, sw: 41, sh: 84 },
+    arm_r: { wFrac: 0.3125, hFrac: 0.4516, px: 0.088, py: 0.1271, ax: 0.2111, ay: -0.0904, sx: 183, sy: 4, sw: 40, sh: 84 },
+    leg_l: { wFrac: 0.3516, hFrac: 0.414, px: 0.608, py: 0.0942, ax: -0.1339, ay: 0.1546, sx: 227, sy: 4, sw: 45, sh: 77, soleGapFrac: 0.0 },
+    leg_r: { wFrac: 0.3438, hFrac: 0.414, px: 0.3782, py: 0.0942, ax: 0.1261, ay: 0.1546, sx: 276, sy: 4, sw: 44, sh: 77, soleGapFrac: 0.0 },
   },
   runner: {
-    aspect: 0.7641,
-    bodyCenterY: -0.6852,
-    atlasW: 297,
-    atlasH: 148,
-    torso: { wFrac: 0.5476, hFrac: 0.6364, px: 0.5672, py: 0.5, ax: 0.0, ay: 0.0, sx: 4, sy: 4, sw: 92, sh: 140 },
-    arm_l: { wFrac: 0.2381, hFrac: 0.4364, px: 0.7521, py: 0.0681, ax: -0.274, ay: 0.0242, sx: 100, sy: 4, sw: 40, sh: 96 },
-    arm_r: { wFrac: 0.369, hFrac: 0.3364, px: 0.0447, py: 0.2047, ax: 0.2045, ay: -0.0227, sx: 144, sy: 4, sw: 62, sh: 74 },
-    leg_l: { wFrac: 0.25, hFrac: 0.4318, px: 0.4628, py: 0.1818, ax: -0.1022, ay: 0.3367, sx: 210, sy: 4, sw: 42, sh: 95, soleGapFrac: 0.0 },
-    leg_r: { wFrac: 0.2202, hFrac: 0.2682, px: 0.367, py: 0.2807, ax: 0.1022, ay: 0.3336, sx: 256, sy: 4, sw: 37, sh: 59, soleGapFrac: 0.1625 },
+    aspect: 0.7097,
+    bodyCenterY: -0.5887,
+    atlasW: 350,
+    atlasH: 96,
+    head: { wFrac: 0.4924, hFrac: 0.3387, px: 0.4923, py: 0.871, ax: -0.0038, ay: -0.1163, sx: 4, sy: 4, sw: 65, sh: 63 },
+    torso: { wFrac: 0.447, hFrac: 0.3387, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 73, sy: 4, sw: 59, sh: 63 },
+    arm_l: { wFrac: 0.3409, hFrac: 0.4731, px: 0.8653, py: 0.1317, ax: -0.2088, ay: -0.0963, sx: 136, sy: 4, sw: 45, sh: 88 },
+    arm_r: { wFrac: 0.3333, hFrac: 0.4731, px: 0.115, py: 0.1317, ax: 0.2012, ay: -0.0963, sx: 185, sy: 4, sw: 44, sh: 88 },
+    leg_l: { wFrac: 0.4167, hFrac: 0.4677, px: 0.6698, py: 0.0914, ax: -0.1338, ay: 0.1637, sx: 233, sy: 4, sw: 55, sh: 87, soleGapFrac: 0.0 },
+    leg_r: { wFrac: 0.4091, hFrac: 0.4677, px: 0.3178, py: 0.0914, ax: 0.1262, ay: 0.1637, sx: 292, sy: 4, sw: 54, sh: 87, soleGapFrac: 0.0 },
   },
   armored: {
-    aspect: 0.7721,
-    bodyCenterY: -0.6866,
-    atlasW: 341,
-    atlasH: 162,
-    torso: { wFrac: 0.5585, hFrac: 0.6311, px: 0.4986, py: 0.5, ax: 0.0, ay: 0.0, sx: 4, sy: 4, sw: 105, sh: 154 },
-    arm_l: { wFrac: 0.3191, hFrac: 0.582, px: 0.7109, py: 0.2371, ax: -0.2771, ay: -0.0587, sx: 113, sy: 4, sw: 60, sh: 142 },
-    arm_r: { wFrac: 0.3191, hFrac: 0.582, px: 0.2857, py: 0.2371, ax: 0.2771, ay: -0.0587, sx: 177, sy: 4, sw: 60, sh: 142 },
-    leg_l: { wFrac: 0.2447, hFrac: 0.418, px: 0.472, py: 0.1816, ax: -0.1235, ay: 0.3483, sx: 241, sy: 4, sw: 46, sh: 102, soleGapFrac: 0.0 },
-    leg_r: { wFrac: 0.2447, hFrac: 0.3402, px: 0.5217, py: 0.2234, ax: 0.1235, ay: 0.3483, sx: 291, sy: 4, sw: 46, sh: 83, soleGapFrac: 0.0779 },
+    aspect: 0.7784,
+    bodyCenterY: -0.5567,
+    atlasW: 379,
+    atlasH: 120,
+    head: { wFrac: 0.5298, hFrac: 0.3557, px: 0.4938, py: 0.8857, ax: -0.0033, ay: -0.1283, sx: 4, sy: 4, sw: 80, sh: 69 },
+    torso: { wFrac: 0.5033, hFrac: 0.4433, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 88, sy: 4, sw: 76, sh: 86 },
+    arm_l: { wFrac: 0.3046, hFrac: 0.5773, px: 0.8042, py: 0.2775, ax: -0.2583, ay: -0.1233, sx: 168, sy: 4, sw: 46, sh: 112 },
+    arm_r: { wFrac: 0.298, hFrac: 0.5773, px: 0.1779, py: 0.2775, ax: 0.2517, ay: -0.1233, sx: 218, sy: 4, sw: 45, sh: 112 },
+    leg_l: { wFrac: 0.351, hFrac: 0.3969, px: 0.5728, py: 0.093, ax: -0.1433, ay: 0.1967, sx: 267, sy: 4, sw: 53, sh: 77, soleGapFrac: 0.0 },
+    leg_r: { wFrac: 0.3377, hFrac: 0.3969, px: 0.4047, py: 0.093, ax: 0.1367, ay: 0.1967, sx: 324, sy: 4, sw: 51, sh: 77, soleGapFrac: 0.0 },
+  },
+  acid_spitter: {
+    aspect: 0.7527,
+    bodyCenterY: -0.5296,
+    atlasW: 327,
+    atlasH: 127,
+    head: { wFrac: 0.5214, hFrac: 0.4194, px: 0.4932, py: 0.8465, ax: -0.0036, ay: -0.1154, sx: 4, sy: 4, sw: 73, sh: 78 },
+    torso: { wFrac: 0.4929, hFrac: 0.3817, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 81, sy: 4, sw: 69, sh: 71 },
+    arm_l: { wFrac: 0.2643, hFrac: 0.6398, px: 0.8514, py: 0.3712, ax: -0.2786, ay: -0.1254, sx: 154, sy: 4, sw: 37, sh: 119 },
+    arm_r: { wFrac: 0.2571, hFrac: 0.6344, px: 0.125, py: 0.3743, ax: 0.2714, ay: -0.1254, sx: 195, sy: 4, sw: 36, sh: 118 },
+    leg_l: { wFrac: 0.3, hFrac: 0.3978, px: 0.5429, py: 0.0951, ax: -0.1336, ay: 0.1696, sx: 235, sy: 4, sw: 42, sh: 74, soleGapFrac: 0.0 },
+    leg_r: { wFrac: 0.3, hFrac: 0.3226, px: 0.4333, py: 0.1173, ax: 0.1264, ay: 0.1696, sx: 281, sy: 4, sw: 42, sh: 60, soleGapFrac: 0.0753 },
+  },
+  banner_bearer: {
+    aspect: 0.6799,
+    bodyCenterY: -0.5007,
+    atlasW: 452,
+    atlasH: 154,
+    head: { wFrac: 0.6822, hFrac: 0.4164, px: 0.4943, py: 0.8673, ax: -0.0039, ay: -0.1396, sx: 4, sy: 4, sw: 88, sh: 79 },
+    torso: { wFrac: 0.5736, hFrac: 0.3689, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 96, sy: 4, sw: 74, sh: 70 },
+    arm_l: { wFrac: 0.2636, hFrac: 0.4902, px: 0.8347, py: 0.1718, ax: -0.2839, ay: -0.1108, sx: 174, sy: 4, sw: 34, sh: 93 },
+    arm_r: { wFrac: 0.2481, hFrac: 0.3847, px: 0.1444, py: 0.2188, ax: 0.2761, ay: -0.1108, sx: 212, sy: 4, sw: 32, sh: 73 },
+    leg_l: { wFrac: 0.2713, hFrac: 0.3795, px: 0.5066, py: 0.1279, ax: -0.1339, ay: 0.1698, sx: 248, sy: 4, sw: 35, sh: 72, soleGapFrac: 0.0 },
+    leg_r: { wFrac: 0.2791, hFrac: 0.2793, px: 0.4797, py: 0.1738, ax: 0.1261, ay: 0.1698, sx: 287, sy: 4, sw: 36, sh: 53, soleGapFrac: 0.1001 },
+    cape: { wFrac: 0.938, hFrac: 0.7695, px: 0.1578, py: 0.9349, ax: -0.2939, ay: -0.2187, sx: 327, sy: 4, sw: 121, sh: 146 },
+  },
+  swarm_pod: {
+    aspect: 0.8041,
+    bodyCenterY: -0.5541,
+    atlasW: 357,
+    atlasH: 125,
+    head: { wFrac: 0.4808, hFrac: 0.3454, px: 0.4933, py: 0.8687, ax: -0.0032, ay: -0.1459, sx: 4, sy: 4, sw: 75, sh: 67 },
+    torso: { wFrac: 0.5321, hFrac: 0.4278, px: 0.5, py: 0.5, ax: 0.0, ay: 0.0, sx: 83, sy: 4, sw: 83, sh: 83 },
+    arm_l: { wFrac: 0.2756, hFrac: 0.6031, px: 0.8888, py: 0.2822, ax: -0.2582, ay: -0.1159, sx: 170, sy: 4, sw: 43, sh: 117 },
+    arm_r: { wFrac: 0.2692, hFrac: 0.6031, px: 0.09, py: 0.2822, ax: 0.2518, ay: -0.1159, sx: 217, sy: 4, sw: 42, sh: 117 },
+    leg_l: { wFrac: 0.2756, hFrac: 0.4021, px: 0.5051, py: 0.1046, ax: -0.1332, ay: 0.1941, sx: 263, sy: 4, sw: 43, sh: 78, soleGapFrac: 0.0 },
+    leg_r: { wFrac: 0.2756, hFrac: 0.3299, px: 0.4716, py: 0.1275, ax: 0.1268, ay: 0.1941, sx: 310, sy: 4, sw: 43, sh: 64, soleGapFrac: 0.0722 },
   },
   boss: {
     aspect: 0.8405,
@@ -112,166 +152,232 @@ export const ARCADE_RIG_SPECS = {
 // Character-tuned 3/4 perspective gait profiles (all sockets strictly locked to torso!)
 export const ARCADE_GAIT_PROFILES = {
   walker: {
-    dwell: 1.35,
-    limp: 0.28,
-    limpLean: 0.042,
-    lift: 0.042,
-    strideY: 0.020,
-    strideDepthScale: 0.08,
-    kneeBendShrink: 0.15,
-    legRot: 0.14,
-    outwardFlare: 0.05,
-    armRot: 0.17,
-    armReach: 0.015,
-    armScale: 0.065,
-    bounce: 0.036,
-    plantSquash: 0.032,
-    swayX: 0.040,
-    roll: 0.082,
+    dwell: 1.42,
+    limp: 0.36,
+    limpLean: 0.062,
+    lift: 0.068,
+    strideY: 0.032,
+    strideDepthScale: 0.11,
+    kneeBendShrink: 0.22,
+    legRot: 0.24,
+    outwardFlare: 0.075,
+    armRot: 0.28,
+    armReach: 0.024,
+    armScale: 0.085,
+    bounce: 0.052,
+    plantSquash: 0.048,
+    swayX: 0.056,
+    roll: 0.118,
+    headRot: 0.125,
+    headBob: 0.015,
   },
   runner: {
-    dwell: 1.08,
+    dwell: 1.12,
+    limp: 0.0,
+    limpLean: 0.0,
+    lift: 0.088,
+    strideY: 0.040,
+    strideDepthScale: 0.15,
+    kneeBendShrink: 0.26,
+    legRot: 0.32,
+    outwardFlare: 0.105,
+    armRot: 0.38,
+    armReach: 0.030,
+    armScale: 0.110,
+    bounce: 0.082,
+    plantSquash: 0.068,
+    swayX: 0.042,
+    roll: 0.105,
+    headRot: 0.11,
+    headBob: 0.018,
+  },
+  armored: {
+    dwell: 1.95,
+    limp: 0.0,
+    limpLean: 0.0,
+    lift: 0.054,
+    strideY: 0.026,
+    strideDepthScale: 0.085,
+    kneeBendShrink: 0.16,
+    legRot: 0.18,
+    outwardFlare: 0.048,
+    armRot: 0.18,
+    armReach: 0.018,
+    armScale: 0.060,
+    bounce: 0.040,
+    plantSquash: 0.056,
+    swayX: 0.044,
+    roll: 0.072,
+    headRot: 0.065,
+    headBob: 0.009,
+  },
+  acid_spitter: {
+    dwell: 1.38,
+    limp: 0.16,
+    limpLean: 0.028,
+    lift: 0.064,
+    strideY: 0.030,
+    strideDepthScale: 0.105,
+    kneeBendShrink: 0.20,
+    legRot: 0.22,
+    outwardFlare: 0.068,
+    armRot: 0.24,
+    armReach: 0.022,
+    armScale: 0.075,
+    bounce: 0.048,
+    plantSquash: 0.045,
+    swayX: 0.050,
+    roll: 0.102,
+    headRot: 0.115,
+    headBob: 0.014,
+  },
+  banner_bearer: {
+    dwell: 1.92,
     limp: 0.0,
     limpLean: 0.0,
     lift: 0.056,
-    strideY: 0.024,
-    strideDepthScale: 0.12,
-    kneeBendShrink: 0.19,
+    strideY: 0.027,
+    strideDepthScale: 0.088,
+    kneeBendShrink: 0.165,
     legRot: 0.19,
-    outwardFlare: 0.075,
-    armRot: 0.25,
-    armReach: 0.020,
-    armScale: 0.085,
-    bounce: 0.058,
-    plantSquash: 0.052,
-    swayX: 0.028,
-    roll: 0.078,
+    outwardFlare: 0.050,
+    armRot: 0.17,
+    armReach: 0.018,
+    armScale: 0.058,
+    bounce: 0.042,
+    plantSquash: 0.054,
+    swayX: 0.042,
+    roll: 0.068,
+    headRot: 0.068,
+    headBob: 0.010,
   },
-  armored: {
-    dwell: 1.85,
-    limp: 0.0,
-    limpLean: 0.0,
-    lift: 0.032,
-    strideY: 0.016,
-    strideDepthScale: 0.06,
-    kneeBendShrink: 0.11,
-    legRot: 0.10,
-    outwardFlare: 0.03,
-    armRot: 0.11,
-    armReach: 0.012,
-    armScale: 0.04,
-    bounce: 0.026,
-    plantSquash: 0.036,
-    swayX: 0.032,
-    roll: 0.046,
+  swarm_pod: {
+    dwell: 1.72,
+    limp: 0.18,
+    limpLean: 0.030,
+    lift: 0.052,
+    strideY: 0.025,
+    strideDepthScale: 0.082,
+    kneeBendShrink: 0.155,
+    legRot: 0.175,
+    outwardFlare: 0.045,
+    armRot: 0.19,
+    armReach: 0.018,
+    armScale: 0.062,
+    bounce: 0.046,
+    plantSquash: 0.060,
+    swayX: 0.054,
+    roll: 0.086,
+    headRot: 0.095,
+    headBob: 0.012,
   },
   boss: {
     dwell: 1.90,
     limp: 0.0,
     limpLean: 0.0,
-    lift: 0.040,
-    strideY: 0.018,
-    strideDepthScale: 0.075,
-    kneeBendShrink: 0.13,
-    legRot: 0.12,
-    outwardFlare: 0.035,
-    armRot: 0.15,
-    armReach: 0.014,
-    armScale: 0.05,
-    bounce: 0.034,
-    plantSquash: 0.042,
-    swayX: 0.030,
-    roll: 0.050,
+    lift: 0.058,
+    strideY: 0.026,
+    strideDepthScale: 0.10,
+    kneeBendShrink: 0.18,
+    legRot: 0.19,
+    outwardFlare: 0.050,
+    armRot: 0.22,
+    armReach: 0.020,
+    armScale: 0.070,
+    bounce: 0.048,
+    plantSquash: 0.060,
+    swayX: 0.042,
+    roll: 0.074,
   },
   boss_t2: {
     dwell: 2.0,
     limp: 0.0,
     limpLean: 0.0,
-    lift: 0.038,
-    strideY: 0.018,
-    strideDepthScale: 0.07,
-    kneeBendShrink: 0.12,
-    legRot: 0.11,
-    outwardFlare: 0.03,
-    armRot: 0.14,
-    armReach: 0.014,
-    armScale: 0.045,
-    bounce: 0.030,
-    plantSquash: 0.040,
-    swayX: 0.028,
-    roll: 0.044,
+    lift: 0.054,
+    strideY: 0.025,
+    strideDepthScale: 0.095,
+    kneeBendShrink: 0.165,
+    legRot: 0.17,
+    outwardFlare: 0.044,
+    armRot: 0.20,
+    armReach: 0.019,
+    armScale: 0.064,
+    bounce: 0.043,
+    plantSquash: 0.056,
+    swayX: 0.039,
+    roll: 0.066,
   },
   boss_bio: {
     dwell: 1.75,
-    limp: 0.14,
-    limpLean: 0.024,
-    lift: 0.042,
-    strideY: 0.020,
-    strideDepthScale: 0.08,
-    kneeBendShrink: 0.13,
-    legRot: 0.125,
-    outwardFlare: 0.035,
-    armRot: 0.16,
-    armReach: 0.016,
-    armScale: 0.052,
-    bounce: 0.034,
-    plantSquash: 0.042,
-    swayX: 0.034,
-    roll: 0.056,
+    limp: 0.20,
+    limpLean: 0.036,
+    lift: 0.060,
+    strideY: 0.028,
+    strideDepthScale: 0.108,
+    kneeBendShrink: 0.18,
+    legRot: 0.195,
+    outwardFlare: 0.050,
+    armRot: 0.23,
+    armReach: 0.022,
+    armScale: 0.072,
+    bounce: 0.048,
+    plantSquash: 0.060,
+    swayX: 0.046,
+    roll: 0.080,
   },
   boss_magma: {
     dwell: 2.18,
     limp: 0.0,
     limpLean: 0.0,
-    lift: 0.034,
-    strideY: 0.016,
-    strideDepthScale: 0.065,
-    kneeBendShrink: 0.10,
-    legRot: 0.10,
-    outwardFlare: 0.028,
-    armRot: 0.12,
-    armReach: 0.012,
-    armScale: 0.038,
-    bounce: 0.028,
-    plantSquash: 0.048,
-    swayX: 0.026,
-    roll: 0.040,
+    lift: 0.048,
+    strideY: 0.023,
+    strideDepthScale: 0.088,
+    kneeBendShrink: 0.145,
+    legRot: 0.155,
+    outwardFlare: 0.040,
+    armRot: 0.18,
+    armReach: 0.017,
+    armScale: 0.054,
+    bounce: 0.040,
+    plantSquash: 0.068,
+    swayX: 0.036,
+    roll: 0.060,
   },
   boss_cosmic: {
     dwell: 1.55,
     limp: 0.0,
     limpLean: 0.0,
-    lift: 0.046,
-    strideY: 0.022,
-    strideDepthScale: 0.08,
-    kneeBendShrink: 0.14,
-    legRot: 0.13,
-    outwardFlare: 0.04,
-    armRot: 0.16,
-    armReach: 0.016,
-    armScale: 0.055,
-    bounce: 0.024,
-    plantSquash: 0.028,
-    swayX: 0.022,
-    roll: 0.036,
+    lift: 0.064,
+    strideY: 0.030,
+    strideDepthScale: 0.108,
+    kneeBendShrink: 0.19,
+    legRot: 0.20,
+    outwardFlare: 0.056,
+    armRot: 0.23,
+    armReach: 0.022,
+    armScale: 0.076,
+    bounce: 0.034,
+    plantSquash: 0.040,
+    swayX: 0.032,
+    roll: 0.054,
   },
   boss_bone: {
     dwell: 2.1,
     limp: 0.0,
     limpLean: 0.0,
-    lift: 0.036,
-    strideY: 0.017,
-    strideDepthScale: 0.068,
-    kneeBendShrink: 0.11,
-    legRot: 0.105,
-    outwardFlare: 0.03,
-    armRot: 0.13,
-    armReach: 0.014,
-    armScale: 0.042,
-    bounce: 0.028,
-    plantSquash: 0.046,
-    swayX: 0.026,
-    roll: 0.042,
+    lift: 0.052,
+    strideY: 0.024,
+    strideDepthScale: 0.092,
+    kneeBendShrink: 0.155,
+    legRot: 0.165,
+    outwardFlare: 0.044,
+    armRot: 0.19,
+    armReach: 0.019,
+    armScale: 0.060,
+    bounce: 0.040,
+    plantSquash: 0.064,
+    swayX: 0.036,
+    roll: 0.062,
   },
 };
 
@@ -356,22 +462,41 @@ export function computeArcadeEnemyPose(e, bw, bh, depthScale, anchorY, time, isA
   const liftR = liftNormR * gait.lift * bh;
 
   const stunFrac = e.landingStun > 0 ? Math.min(1, e.landingStun / 0.28) : 0;
+  const wounded = (!e.isBoss && !isAirborne && (e.maxHp || 0) > 0 && (e.hp / e.maxHp) < 0.35)
+    ? (1 - Math.max(0, (e.hp / e.maxHp) / 0.35))
+    : 0;
   const bounceY = isAirborne ? 0 : computeArcadeBounce(e, bh);
-  const swayX = isAirborne ? 0 : Math.sin(p) * gait.swayX * bw * blend;
+  const swayX = isAirborne
+    ? 0
+    : Math.sin(p) * gait.swayX * bw * blend + Math.cos(p) * 0.022 * bw * wounded * blend;
   const torsoRoll = isAirborne
     ? 0
-    : Math.sin(p) * gait.roll * blend + gait.limpLean * blend + (e.hitRecoil || 0);
+    : Math.sin(p) * gait.roll * blend + gait.limpLean * blend + (e.hitRecoil || 0)
+      + (Math.sin(p + 0.45) * 0.065 + 0.045) * wounded * blend;
+
+  // Attack windup -> strike poses driven by attackCooldown / attackLunge
+  const isAttackingPos = !isAirborne && (e.atBarricade || e.atRangedPos);
+  const windup = (isAttackingPos && (e.attackCooldown ?? 1) > 0 && e.attackCooldown <= 0.24 && (e.attackLunge || 0) < 0.25)
+    ? Math.max(0, Math.min(1, 1 - e.attackCooldown / 0.24))
+    : 0;
+  const strike = isAirborne ? 0 : Math.pow(Math.max(0, Math.min(1, e.attackLunge || 0)), 0.72);
+  const isRangedRole = e.tacticalRole === 'ranged';
+  const extraSx = isRangedRole ? (windup * 0.11 - strike * 0.08) : (-windup * 0.06 + strike * 0.13);
+  const extraSy = isRangedRole ? (-windup * 0.07 + strike * 0.12) : (windup * 0.08 - strike * 0.10);
+  const attackOffsetY = isRangedRole
+    ? (-windup * bh * 0.04 + strike * bh * 0.05)
+    : (-windup * bh * 0.05 + strike * bh * 0.045);
 
   const plantFrac = isAirborne ? 0 : Math.pow(Math.abs(Math.sin(p)), 2.2) * blend;
   const squash = (e.hitSquash || 0) * (e.isBoss ? 0.13 : 0.15)
     + stunFrac * 0.11
     + plantFrac * gait.plantSquash * 0.65;
-  const bodySx = 1 + squash;
-  const bodySy = Math.max(0.81, 1 - squash * 0.78);
+  const bodySx = 1 + squash + extraSx;
+  const bodySy = Math.max(0.78, 1 - squash * 0.78 + extraSy);
 
   const squashDropY = (1 - bodySy) * Math.max(0.28, sp.leg_l.ay) * bh * 0.85;
   const bodyCx = e.x + swayX;
-  const bodyCy = anchorY + bounceY + (e.hitKnockY || 0) + sp.bodyCenterY * bh + squashDropY;
+  const bodyCy = anchorY + bounceY + (e.hitKnockY || 0) + sp.bodyCenterY * bh + squashDropY + attackOffsetY;
   const cosR = Math.cos(torsoRoll);
   const sinR = Math.sin(torsoRoll);
 
@@ -466,14 +591,21 @@ export function computeArcadeEnemyPose(e, bw, bh, depthScale, anchorY, time, isA
   const buildArmPose = (part, oppStride, sideSign) => {
     const j = getSocketPos(part);
     const reach = isAirborne ? -0.02 * bh : oppStride * gait.armReach * bh;
+    const armAttackRot = isRangedRole
+      ? sideSign * (windup * 0.34 - strike * 0.24)
+      : (-sideSign * windup * 0.56 + sideSign * strike * 0.62);
+    const armAttackReach = isRangedRole
+      ? (-windup * 0.03 + strike * 0.04) * bh
+      : (-windup * 0.05 + strike * 0.075) * bh;
+    const bannerHold = (e.tacticalRole === 'aura' && sideSign === 1) ? -0.20 : 0;
     const rot = isAirborne
       ? sideSign * -0.24
-      : sideSign * oppStride * gait.armRot + torsoRoll;
+      : sideSign * oppStride * gait.armRot + torsoRoll + armAttackRot + bannerHold;
     const stretchY = isAirborne ? 0.94 : 1 + oppStride * gait.armScale;
     return {
       part,
       x: j.x,
-      y: j.y + reach,
+      y: j.y + reach + (isAirborne ? 0 : armAttackReach),
       w: part.wFrac * bw,
       h: part.hFrac * bh,
       rot,
@@ -493,6 +625,29 @@ export function computeArcadeEnemyPose(e, bw, bh, depthScale, anchorY, time, isA
     scaleY: bodySy,
   };
 
+  let headPose = null;
+  if (sp.head) {
+    const hp = sp.head;
+    const hj = getSocketPos(hp);
+    const headPhase = p - 0.55;
+    const headGaitRot = Math.sin(headPhase) * (gait.headRot ?? 0.085) * blend;
+    const headGaitBob = Math.cos(headPhase * 2) * (gait.headBob ?? 0.012) * bh * blend;
+    const headWounded = wounded * 0.14 * blend;
+    const headHitSnap = -(e.hitRecoil || 0) * 2.2;
+    const headAttackRot = isRangedRole ? (-windup * 0.16 + strike * 0.24) : (-windup * 0.18 + strike * 0.22);
+    const headAttackScale = isRangedRole ? (1 + windup * 0.09 - strike * 0.04) : 1;
+    headPose = {
+      part: hp,
+      x: hj.x,
+      y: hj.y + (isAirborne ? 0 : headGaitBob) + (isRangedRole ? (-windup * 0.02 + strike * 0.035) * bh : 0),
+      w: hp.wFrac * bw,
+      h: hp.hFrac * bh,
+      rot: isAirborne ? 0 : (torsoRoll * 0.65 + headGaitRot + headWounded + headHitSnap + headAttackRot),
+      scaleX: bodySx * headAttackScale,
+      scaleY: bodySy * headAttackScale,
+    };
+  }
+
   return {
     rigKey,
     spec: sp,
@@ -505,6 +660,7 @@ export function computeArcadeEnemyPose(e, bw, bh, depthScale, anchorY, time, isA
     bodySx,
     bodySy,
     torsoPose,
+    headPose,
     legPoseL,
     legPoseR,
     armPoseL: buildArmPose(sp.arm_l, strideR, -1),
@@ -569,6 +725,9 @@ export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, t
   drawPartPose(pose.armPoseL);
   drawPartPose(pose.armPoseR);
 
+  // 4. Independent bobbing head layered cleanly over collar & neck overlap
+  if (pose.headPose) drawPartPose(pose.headPose);
+
   // Boss chest reactor / core energy pulse keyed by boss archetype (cached glow sprite — 0 per-frame gradients)
   if (e.isBoss && (e.bossTier || 1) >= 2) {
     const chestGlowMeta = e.typeId === 'boss_bio'
@@ -606,13 +765,31 @@ export function drawArcadeEnemy(ctx, atlasImg, e, bw, bh, depthScale, anchorY, t
     }
   }
 
-  // Lightweight torso-only additive impact flash (cuts hit-flash drawImage count nearly in half)
+  // Lightweight torso+head additive impact flash (cuts hit-flash drawImage count nearly in half)
   if (e.hitFlash > 0.14) {
     const tr = sp.torso;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(0.52, (e.hitFlash - 0.10) * 1.25);
     drawAtlasPart(ctx, atlasImg, tr, bodyCx, bodyCy, tr.wFrac * bw, tr.hFrac * bh, torsoRoll, bodySx, bodySy);
+    if (pose.headPose) drawPartPose(pose.headPose);
+    ctx.restore();
+  } else if (e.blastFlash > 0.08) {
+    const tr = sp.torso;
+    const bGlow = _getEnemyGlowCanvas('blast_flash_warm', 'rgba(253, 224, 71, 0.85)', 'rgba(251, 146, 60, 0)');
+    if (bGlow) {
+      const r = bw * 0.56;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.55, e.blastFlash * 0.62);
+      ctx.drawImage(bGlow, bodyCx - r, bodyCy - r, r * 2, r * 2);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.min(0.32, e.blastFlash * 0.36);
+    drawAtlasPart(ctx, atlasImg, tr, bodyCx, bodyCy, tr.wFrac * bw, tr.hFrac * bh, torsoRoll, bodySx, bodySy);
+    if (pose.headPose) drawPartPose(pose.headPose);
     ctx.restore();
   }
 }

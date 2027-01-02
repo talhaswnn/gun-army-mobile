@@ -24,7 +24,7 @@ import {
   WEAPON_SPEC_TIERS,
   WEAPON_SPECIALIZATIONS,
   WEAPONS_BY_ID,
-} from './data.js?v=188';
+} from './data.js?v=191';
 
 const SAVE_KEY = 'gun_army_mobile_save_v2';
 

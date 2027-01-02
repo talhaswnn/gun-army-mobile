@@ -49,6 +49,7 @@ import {
   getPowerReadinessState,
   getRecommendedWaveDps,
   getRegionProgressForWave,
+  getStageWaveProfile,
   getTotalActiveWeaponSpecCount,
   getTotalUnlockedWeaponSpecSlots,
   getTotalUnpickedWeaponSpecCount,
@@ -92,7 +93,7 @@ import {
   WEAPONS,
   WEAPONS_BY_ID,
   FORMATION_UNLOCK_WAVE,
-} from './data.js?v=188';
+} from './data.js?v=191';
 import { sound } from './sound.js?v=136';
 import {
   applyActiveFormation,
@@ -103,7 +104,7 @@ import {
   getSlotByWeaponId,
   getUnlockedWeaponCount,
   saveState,
-} from './state.js?v=188';
+} from './state.js?v=191';
 import { getArcadeWeaponDataUrl } from './arcadeWeapons.js?v=133';
 import {
   createArcadeAttachmentSvg,
@@ -1274,15 +1275,25 @@ export class UIController {
     const cmdCritFactor = cmdCritChance > 0 ? 1 + cmdCritChance * (cmdCritMult - 1) : 1;
     const count = 6 + Math.min(34, Math.floor(Math.max(1, wave) * 2.3));
     const density = Math.max(0.2, Math.min(1, (count - 4) / 36));
+    const stageProf = getStageWaveProfile(wave);
+    const regMix = stageProf.regInfo.region.enemyMix;
+    const pArmoredWave = regMix ? (regMix.armored || 0) : (wave >= 4 ? 0.24 : 0);
+    const magmaShareWave = stageProf.signatureType === 'magma_brute' ? stageProf.signatureShare : 0;
+    const cmdArmorShare = Math.min(0.45, pArmoredWave * (1 - stageProf.signatureShare) * 0.20 + magmaShareWave * 0.30);
+    const cmdArmorFactor = Math.max(0.55, 1 - cmdArmorShare);
+
     const cmdSplash = bonuses.cmdSplash || 0;
     const cmdPierce = bonuses.cmdPierce || 0;
     const cmdMultiTarget = cmdSplash > 0
-      ? 1 + Math.min(1.10, (cmdSplash / 48) * density)
-      : (cmdPierce > 0 ? 1 + Math.min(0.85, Math.sqrt(cmdPierce) * 0.32 * density) : 1);
+      ? 1 + Math.min(2.10, (cmdSplash / 26) * density)
+      : (cmdPierce > 0 ? 1 + Math.min(1.40, Math.sqrt(cmdPierce) * 0.50 * density) : 1);
     const cmdWaveTargetFactor = isBossWave
       ? (0.35 * cmdMultiTarget + 0.65 * (bonuses.bossDmgMult || 1))
       : cmdMultiTarget;
-    const cmdDps = Math.round(cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult * cmdCritFactor * cmdWaveTargetFactor * 0.76);
+    const cmdDps = Math.round(
+      cmdShot * bonuses.cmdFireRate * bonuses.armyFireRateMult *
+      cmdCritFactor * cmdArmorFactor * cmdWaveTargetFactor * 0.92
+    );
     const rawTotalDps = scaledTurretDps + cmdDps;
     barricadeReachDps += cmdDps;
     const barricadeReachShare = rawTotalDps > 0 ? barricadeReachDps / rawTotalDps : 1;
